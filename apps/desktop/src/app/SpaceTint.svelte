@@ -3,6 +3,7 @@
   import { fade } from 'svelte/transition';
   import { springEase } from '$shared/ui/motion';
   import type { Space } from '$features/browser/types';
+  import { accentPreview } from '$features/settings/accent-preview.svelte';
 
   let { space }: { space: Space | undefined } = $props();
 </script>
@@ -10,7 +11,7 @@
 {#key space?.id}
   <div
     class="space-bg"
-    style:--space-c={space?.color ?? '#8b7cf6'}
+    style:--space-c={accentPreview.colorFor(space)}
     in:fade={{ duration: 250, easing: springEase }}
     out:fade={{ duration: 250, easing: springEase }}
   ></div>

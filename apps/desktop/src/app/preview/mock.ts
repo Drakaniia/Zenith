@@ -15,8 +15,9 @@ import { handleNotes } from "./notes";
 import { handleProfiles } from "./profiles";
 import { handlePasswords } from "./passwords";
 import { handleOther } from "./stubs";
+import { handleMedia } from "./media";
 
-const handlers: Handler[] = [handleSession, handleBookmarks, handleNotes, handleProfiles, handlePasswords, handleOther];
+const handlers: Handler[] = [handleSession, handleBookmarks, handleNotes, handleProfiles, handlePasswords, handleMedia, handleOther];
 
 export function installPreviewMock() {
   document.documentElement.dataset.preview = "true";

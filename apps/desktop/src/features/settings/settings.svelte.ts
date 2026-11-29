@@ -21,6 +21,8 @@ export type WindowMaterial = "mica" | "acrylic" | "solid";
 
 export interface Settings {
   theme: "system" | "light" | "dark";
+  /** Recently applied space accent colors; absent until the first is saved. */
+  recentAccentColors?: string[];
   material: WindowMaterial;
   contentScheme: "system" | "light" | "dark";
   compact: boolean;
