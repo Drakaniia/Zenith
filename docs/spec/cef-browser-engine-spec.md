@@ -370,8 +370,9 @@ Preview may temporarily omit advanced media features, but the UI must label them
 
 These are release gates unless a spike produces measured evidence and an explicitly approved spec revision:
 
-- Self-contained NSIS installer: **≤150 MB**.
-- Installed application and runtime files: **≤400 MB**, excluding user data, cache, symbols, and optional FFmpeg.
+- NSIS installer for the offline-capable browser, excluding media helpers: **≤150 MiB**.
+- Installed browser, UI and CEF runtime: **≤400 MiB**, excluding user data, cache, symbols, and optional media tools.
+- FFmpeg and yt-dlp are separate, verified background downloads after normal launch on an unmetered connection. Browser startup and native downloads must work without them.
 - Process start to visible trusted UI: **<1 second** under the documented reference workload.
 - App-owned overhead with one ordinary tab: **≤120 MB**, defined as Rust/browser host + trusted UI renderer + CEF browser process private bytes.
 - Total one-tab memory: lower than current stable Chrome, Edge, Firefox, and Zen under matched fresh-profile conditions on the reference machine.

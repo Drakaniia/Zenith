@@ -7,6 +7,8 @@ sidebar:
 
 Zenith keeps your tabs in a vertical sidebar. From top to bottom it shows **Essentials**, the current space's **pinned tabs**, and then its regular tabs.
 
+Hover over a toolbar icon, or press `Tab` to focus it, to see its Zenith tooltip. Right-click a tab for actions on that tab, or open the **⋯** app menu for window actions. These menus use Windows controls: navigate with the arrow keys, choose with `Enter`, or dismiss with `Esc`. Menus and tooltips inside websites are unchanged.
+
 ## Tabs
 
 - **New tab**: `Ctrl+T`, or the **New Tab** row in the sidebar. New tabs go to the top of the list unless you turn off **Settings › General › Open new tabs at the top**.
@@ -50,7 +52,7 @@ A space is a separate set of tabs with its own name, emoji and accent colour, fo
 - **Reorder**: drag spaces in the switcher.
 - **Edit**: right-click a space for **Edit space…**, **Unload all tabs**, **Close unpinned tabs** and **Delete space**. You can't delete the last space.
 
-The accent colour you choose in **Settings › Appearance** applies to the current space.
+In **Settings › Appearance › Accent colour**, pick a preset or select **Custom**. Drag the hue slider and colour square, enter a hex or RGB value, or choose a recent colour. The window previews the colour for the current space. Select **Apply** to keep it, or press `Esc` to leave the space unchanged.
 
 ## Sleeping tabs
 

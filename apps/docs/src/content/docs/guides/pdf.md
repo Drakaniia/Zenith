@@ -18,9 +18,11 @@ A PDF from the web is downloaded first, with the same sign-in the page had, and 
 ## Read
 
 - Use the page box to jump to a page, or scroll.
-- **Zoom in** and **Zoom out** change the size. Click the zoom percentage to fit the page to the width of the tab.
+- **Zoom in** and **Zoom out** change the size one step at a time. Open the zoom percentage menu to choose a fixed scale or **Fit to width**.
 - **Pages** (the button at the far left) shows a thumbnail of every page; click one to go to it.
 - Links in the PDF open in a new tab.
+
+Hover over a toolbar or page-panel icon, or focus it with `Tab`, to see its Zenith tooltip. `Esc` dismisses the tooltip without moving focus. Right-click a blank part of a PDF page for viewer commands such as **Zoom in**. Right-clicking selected text, a link, or an editable field keeps the usual context menu for that item.
 
 ## Annotate
 

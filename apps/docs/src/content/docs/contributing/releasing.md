@@ -27,11 +27,25 @@ git push origin v0.2.0      # the tag starts the release build
 The tag starts `.github/workflows/release.yml` on GitHub Actions (Windows):
 
 1. Checks that the tag matches the version in all three files.
-2. Exports the pinned CEF runtime, builds the release bundle + `runtime-manifest.json`, packages the NSIS installer (`package-nsis.ps1`, checking the ≤400 MB unpacked and ≤150 MB installer budgets), signs it with minisign, and publishes the GitHub Release with the installer, `.sig`, `runtime-manifest.json`, and `latest.json` (or `preview.json` for pre-releases).
+2. Checks that the corresponding-source archive for the pinned media tools is available (see below).
+3. Exports the pinned CEF runtime and builds the browser bundle and `runtime-manifest.json`. The NSIS installer excludes both helpers, must fit in 150 MiB compressed, and must install no more than 400 MiB of browser files. First-launch downloads are not required by startup integrity checks.
+4. Signs the installer with minisign and attaches it, the source archive, `.sig`, `runtime-manifest.json`, and `latest.json` (or `preview.json`) to the release.
 
 A separate CI workflow runs frontend checks and tests, builds the frontend, and runs Rust tests on pushes to `main` and pull requests.
 
 A failed build can be re-run from the Actions tab (**Release › Run workflow** with the tag).
+
+## Background media tools
+
+Neither the web setup stub nor the full Windows installer carries FFmpeg or yt-dlp. The browser fetches enabled helpers from the upstream publishers after normal launch on an unmetered connection, verifies the pinned digests, and stores the tools outside the installation directory. A browser update does not have to redownload unchanged pinned helpers. Native media downloads do not depend on these files.
+
+Update the URLs, SHA-256 digests and notices in `apps/desktop/scripts/media-tools/windows-x64.json` together. For offline inspection of the exact upstream binaries, use `scripts/media-tools/stage.ps1 -StageRoot <scratch-directory>`. It is not part of a normal build.
+
+From the desktop workspace, `scripts/media-tools/prepare-source-inputs.ps1 -OutputDirectory <new-folder>` collects the exact FFmpeg core Git revision and verifies yt-dlp’s release source tarball. These are **inputs, not a publishable combined source archive**. For the pinned Gyan 9.1 static build, ask the publisher at [Gyan’s builds page](https://www.gyan.dev/ffmpeg/builds/#discussion) for the corresponding source of the essentials x64 binary, including linked libraries, applied patches and build scripts. Check the standalone yt-dlp dependency inventory against the sources before publishing.
+
+**Before distributing a new pair of binaries**, obtain and review their complete matching corresponding source. For the static FFmpeg build this includes its linked libraries, patches, and build scripts. For the yt-dlp standalone executable include its bundled dependencies and build scripts. The upstream FFmpeg tarball or a set of website links alone is not the complete source distribution.
+
+Upload the reviewed ZIP to a GitHub **prerelease** named `media-tool-sources` (not the latest stable release). The asset name is `media-tools-source-<yt-dlp hash prefix>-<ffmpeg hash prefix>.zip`, using the first 16 lowercase hex characters of each **executable’s** SHA-256 from the pin file, not the FFmpeg ZIP hash. The workflow fetches that exact asset and publishes it beside each installer. If it is missing, both stable and preview publication stop. Local builds and tests do not need the source archive.
 
 ## One-time setup
 

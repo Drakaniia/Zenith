@@ -3,7 +3,7 @@ title: Settings
 description: What each section of Zenith's Settings page controls, with the default values.
 ---
 
-Open Settings with `Ctrl+,`, from the menu, or by typing "settings" in the command palette. The search box at the top filters the page as you type. Settings save as soon as you change them.
+Open Settings with `Ctrl+,`, from the menu, or by typing "settings" in the command palette. The search box at the top filters the page as you type. Most settings save as soon as you change them.
 
 Passwords, payment cards and the start page have their own settings, described in [Passwords and payment cards](../../guides/passwords/) and [Start page](../../guides/start-page/).
 
@@ -24,7 +24,7 @@ Passwords, payment cards and the start page have their own settings, described i
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Theme | Windows (follows the system), Light or Dark. | Windows |
-| Accent colour | Tints the window and highlights for the current space. Each space can have its own. | |
+| Accent colour | Tints the current space. Choose a preset, or open **Custom** to preview a colour and select **Apply** to keep it. | |
 | Website appearance | The colour scheme websites are asked to use: Windows, Light or Dark. | Windows |
 | Sidebar position | Left, Right, Top or Bottom. Top and bottom turn the sidebar into a horizontal tab strip. You can also right-click the sidebar to move it. | Left |
 | Layout | **Single toolbar** puts the address bar in the sidebar. **Multiple toolbars** adds a toolbar above the page. **Collapsed** is an icon-only sidebar with a toolbar above the page. | Single toolbar |
@@ -74,13 +74,15 @@ Under **Manage** you can open the bookmarks library, import from another browser
 | --- | --- | --- |
 | Save files to | The download folder. **Reset** goes back to your Windows Downloads folder. | Downloads |
 | Show a download button on videos | Appears when you point at a video, opening an inline quality and audio picker. Individual sites can be hidden from the dropdown and cleared here. | On |
-| FFmpeg (audio extraction & stream muxing) | One-click managed install, `PATH` discovery, or manual `ffmpeg.exe` path. Adds audio extraction (M4A/MP3/Opus), `.ts` to `.mp4` conversion and WebM/mixed-track merging. | On |
-| yt-dlp (complex sites & pasted URLs) | One-click managed install, `PATH` discovery, or manual `yt-dlp.exe` path. Fallback extractor for complex video sites and pasted URLs. | On |
+| Video downloader › Advanced › FFmpeg | Converts audio to M4A, MP3 or Opus and merges tracks that the native downloader cannot combine. | On |
+| Video downloader › Advanced › yt-dlp | Checks supported video sites when native stream detection finds nothing. Turning it off does not disable native downloads. | On |
 | Download torrents in Zenith | Magnet links you click and `.torrent` files you download start in the downloads list. Off: magnet links go to another app. | On |
 | Ask which files to download | For torrents with several files. | On |
 | Seed after downloading | Share a finished torrent until it uploaded half, once, twice or five times its size, or not at all. | Its size (ratio 1) |
 | Download speed limit | KB/s for all torrents together; 0 is unlimited. | 0 |
 | Upload speed limit | KB/s for all torrents together; 0 is unlimited. | 0 |
+
+The Windows setup does not include these optional helpers. On the first normal launch, Zenith fetches enabled helpers on an unmetered connection unless a usable custom executable is selected. **Advanced** shows the download status and the executable in use. Turning a helper off keeps its custom path. **Use automatic path** clears that override; **Remove legacy copy** deletes only the old managed file. Native downloads work with both helpers off.
 
 See [Downloads and video](../../guides/downloads-and-video/).
 

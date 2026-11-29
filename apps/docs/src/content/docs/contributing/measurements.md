@@ -11,8 +11,9 @@ From `apps/desktop`:
 
 - `powershell -ExecutionPolicy Bypass -File scripts/measure.ps1` measures memory and startup and appends to `measurements/memory.csv`.
 - `node scripts/measure-blocking.mjs` measures ad blocking and writes `measurements/blocking.md`. It needs the test instance from `scripts/dev/run.ps1`.
+- `python -B scripts/measure-visited.py` restores 15 local tabs against the staged release build and writes one JSON per run to a new `measurements/visited-15-<time>/` folder. It needs Python 3.11+, `psutil` and an `ffmpeg` on `PATH` (or `--ffmpeg <path>`).
 
-Both use a throwaway profile and never touch your own.
+All of them use a throwaway profile and never touch your own.
 
 ## Size
 

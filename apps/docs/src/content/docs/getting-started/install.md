@@ -22,7 +22,7 @@ If you are upgrading from an older WebView2 release (v0.1.x), Zenith backs up an
 The installer isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Choose **More info › Run anyway**. Updates aren't affected; Zenith verifies each update with its own signing key.
 :::
 
-When Zenith opens for the first time, the [setup assistant](../first-run/) walks you through a few choices.
+When Zenith opens for the first time, the [setup assistant](../first-run/) walks you through a few choices. The Windows setup leaves out the optional FFmpeg and yt-dlp video helpers. On the first normal launch, Zenith fetches enabled helpers on an unmetered connection. You can browse and save direct streams without waiting; there’s no additional installer. See [Downloads and video](../../guides/downloads-and-video/#ffmpeg-and-yt-dlp) for status and controls.
 
 ## Make Zenith your default browser
 

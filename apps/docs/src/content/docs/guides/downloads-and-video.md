@@ -69,22 +69,26 @@ Media downloads appear in the regular downloads list. Finished files are named a
 
 ### FFmpeg and yt-dlp
 
-Zenith runs its native Rust extractor and fMP4 merger first, with no external tools required. In **Settings › Downloads › Video downloader** you can install or point Zenith at two optional tools with one click:
+Zenith can save direct files, HLS and DASH streams and merge compatible MP4 tracks without either helper. To keep the Windows setup small, the helpers aren't part of the installer. On the first normal launch, Zenith automatically downloads and verifies the enabled helpers on an unmetered connection. There’s no second installer to run.
 
 - **[FFmpeg](https://ffmpeg.org/)**: adds MP3/Opus/M4A audio extraction from videos, `.ts` to `.mp4` conversion, and merging of audio and video tracks Zenith can't merge itself (such as WebM).
-- **[yt-dlp](https://github.com/yt-dlp/yt-dlp)**: acts as a fallback when a page doesn't expose a direct stream (such as YouTube, TikTok, X, or Twitch) and powers pasted URLs from those sites.
+- **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** checks supported video sites when a pasted URL has no direct stream. In the on-page picker, **Check page URL** tries this fallback if the list is empty; **More formats** checks for alternatives when streams are already listed.
 
 ### Settings
 
-**Settings › Downloads › Show a download button on videos** toggles the floating button globally. You can also hide it on individual sites from the **Hide on …** button in the video dropdown, and re-enable hidden sites in Settings.
+Under **Settings › Downloads › Video downloader**, turn **Show a download button on videos** off to hide the floating button everywhere. **Hide on …** in the picker hides it for just that site. Other download entry points still work.
+
+Expand **Advanced** to see each helper’s download status and which executable is in use. **Choose executable…** selects an existing copy instead. Turning a helper off keeps your saved path; **Use automatic path** clears the override. **Remove legacy copy** only removes the separately managed copy from an older version.
+
+If a helper is waiting, connect to an unmetered network and check that **Data saver** is off. If a transfer fails, Zenith retries the helper download automatically; you can also choose a working executable in **Advanced**. In the meantime, original files and available audio-only qualities can still be saved. Once the helper is ready, select the audio format you want or inspect the page URL again. Zenith doesn't queue a conversion or page lookup while its helper is missing.
 
 ## Limitations
 
 - DRM-protected video (Netflix, Disney+ and similar, or anything using encrypted streams) is never downloaded.
-- Sites that use proprietary streaming protocols require optional **yt-dlp** to be installed in Settings.
+- Site support varies. For example, some YouTube videos or formats require a JavaScript runtime to solve playback challenges. That runtime is not included with Zenith’s two media helpers.
 - Live DASH streams can't be recorded.
 - Video downloads don't survive a restart of Zenith. Torrents do.
 - Torrents saved into a folder that already holds files with the same names continue from those files.
 - Torrents started in an incognito window are kept out of the download history, but they continue after a restart like any torrent until you remove them.
 
-The downloader only contacts the site you're on, sending that site's cookies as the page would. See [Privacy](../../reference/privacy/).
+Checking a page URL or downloading a stream can contact the video provider and its media hosts. See [Privacy](../../reference/privacy/).
