@@ -88,6 +88,7 @@ pub async fn dispatch(
         "window_undo_close" => call!(crate::session::commands::window_undo_close, (@app), app, win, args),
         "windows_restore" => call!(crate::session::commands::windows_restore, (@app, @win, keep: bool), app, win, args),
         "chrome_devtools" => call!(super::commands::chrome_devtools, (@app, @win), app, win, args),
+        "chrome_popup_menu" => call!(crate::platform::win::commands::chrome_popup_menu, (@app, @win, x: f64, y: f64, items: Vec<crate::platform::win::popup_menu::MenuItem>), app, win, args),
         "pick_file" => call!(super::commands::pick_file, (@app), app, win, args),
         "open_path" => call!(super::commands::open_path, (path: String), app, win, args),
         "show_in_folder" => call!(super::commands::show_in_folder, (path: String), app, win, args),

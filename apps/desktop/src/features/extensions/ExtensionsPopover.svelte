@@ -102,6 +102,7 @@
                   class="icon-btn gear"
                   title="Extension actions"
                   aria-label={`Actions for ${ext.name}`}
+                  aria-haspopup="menu"
                   onclick={(e) => openRowMenu(e, ext)}
                 >
                   <Icon name="more" size={14} />

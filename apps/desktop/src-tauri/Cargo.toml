@@ -45,6 +45,8 @@ base64 = "0.22"
 aes-gcm = "0.10"
 argon2 = "0.5"
 sha2 = "0.10"
+# Read only the manifest's pinned entries from the verified FFmpeg ZIP.
+zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2"] }
 zeroize = "1"
 getrandom = "0.2"
 
@@ -55,6 +57,7 @@ features = [
   "Win32_Graphics_Gdi",
   "Win32_Graphics_Dwm",
   "Win32_NetworkManagement_WiFi",
+  "Win32_Networking_NetworkListManager",
   "Win32_Networking_WinHttp",
   "Win32_Security",
   "Win32_Security_Cryptography",

@@ -1,297 +1,260 @@
-//! Optional external tools for the media downloader (`ffmpeg.exe` and `yt-dlp.exe`):
-//! discovery (settings path → Zenith's managed tools directory → `PATH`), one-click HTTPS
-//! installation from official releases, and removal.
+//! Windows media helpers. A user override takes priority over the verified per-user cache.
+//! Older managed copies and PATH remain fallbacks; only the legacy managed copy is removable.
 
-use std::fs::{self, File};
+use std::ffi::OsString;
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use super::http;
+use crate::host::RuntimeConfig;
 
-const YTDLP_URL: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
-const FFMPEG_URL: &str = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip";
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Tool {
+    Ffmpeg,
+    Ytdlp,
+}
 
-static INSTALLING_FFMPEG: AtomicBool = AtomicBool::new(false);
-static INSTALLING_YTDLP: AtomicBool = AtomicBool::new(false);
+impl Tool {
+    fn parse(id: &str) -> Result<Self, String> {
+        match id {
+            "ffmpeg" => Ok(Self::Ffmpeg),
+            "ytdlp" => Ok(Self::Ytdlp),
+            _ => Err(format!("Unknown tool: {id}")),
+        }
+    }
 
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct ToolProgress {
-    pub tool: &'static str,
-    pub stage: String,
-    pub received: u64,
-    pub total: u64,
+    pub(super) fn exe(self) -> &'static str {
+        match self {
+            Self::Ffmpeg => "ffmpeg.exe",
+            Self::Ytdlp => "yt-dlp.exe",
+        }
+    }
+
+    pub(super) fn settings(self, cfg: &RuntimeConfig) -> (bool, Option<&Path>) {
+        match self {
+            Self::Ffmpeg => (cfg.use_ffmpeg, cfg.ffmpeg_path.as_deref()),
+            Self::Ytdlp => (cfg.use_ytdlp, cfg.ytdlp_path.as_deref()),
+        }
+    }
+
+    pub(super) fn unavailable(self) -> String {
+        let name = match self {
+            Self::Ffmpeg => "FFmpeg",
+            Self::Ytdlp => "yt-dlp",
+        };
+        if self.settings(&crate::host::config()).0 {
+            format!("{name} isn't ready. Check helper status in Settings → Downloads, or choose {} there.", self.exe())
+        } else {
+            format!("{name} is turned off. Enable it in Settings → Downloads.")
+        }
+    }
+}
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Source {
+    Custom,
+    Pinned,
+    Bundled,
+    Managed,
+    Path,
 }
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Tools {
     pub ffmpeg: Option<String>,
+    pub ffmpeg_source: Option<Source>,
     pub ffmpeg_managed: bool,
     pub ytdlp: Option<String>,
+    pub ytdlp_source: Option<Source>,
     pub ytdlp_managed: bool,
+    pub ffmpeg_delivery: super::delivery::Delivery,
+    pub ytdlp_delivery: super::delivery::Delivery,
 }
 
-pub fn tools_dir() -> PathBuf {
-    crate::host::paths().local.join("tools")
+struct Locations {
+    current_exe: Option<PathBuf>,
+    managed_dir: PathBuf,
+    path: Option<OsString>,
+    pinned: [Option<PathBuf>; 2],
 }
 
-pub fn managed_path(tool: &str) -> Option<PathBuf> {
-    match tool {
-        "ffmpeg" => Some(tools_dir().join("ffmpeg.exe")),
-        "ytdlp" => Some(tools_dir().join("yt-dlp.exe")),
-        _ => None,
+impl Locations {
+    fn runtime() -> Self {
+        Self {
+            current_exe: std::env::current_exe().ok(),
+            managed_dir: crate::host::paths().local.join("tools"),
+            path: std::env::var_os("PATH"),
+            pinned: super::delivery::verified_paths(),
+        }
+    }
+
+    fn resolve(&self, tool: Tool, cfg: &RuntimeConfig) -> Option<(PathBuf, Source)> {
+        let (enabled, custom) = tool.settings(cfg);
+        if !enabled {
+            return None;
+        }
+        let exe = tool.exe();
+        let bundled = self.current_exe.as_deref().and_then(Path::parent).map(|p| p.join("media-tools").join(exe));
+        let candidates = [
+            (custom.map(Path::to_owned), Source::Custom),
+            (self.pinned[tool as usize].clone(), Source::Pinned),
+            (bundled, Source::Bundled),
+            (Some(self.managed_dir.join(exe)), Source::Managed),
+        ];
+        candidates.into_iter().filter_map(|(p, source)| Some((p?, source)))
+            .chain(self.path.iter().flat_map(std::env::split_paths)
+                .filter(|dir| !dir.as_os_str().is_empty()).map(|dir| (dir.join(exe), Source::Path)))
+            .find_map(|(p, source)| {
+                // Even a relative setting/PATH entry must launch the file we checked, not a bare name.
+                let p = std::path::absolute(p).ok()?;
+                p.is_file().then_some((p, source))
+            })
+    }
+
+    fn status(&self, cfg: &RuntimeConfig) -> Tools {
+        let selected = |tool| match self.resolve(tool, cfg) {
+            Some((p, s)) => (Some(p.display().to_string()), Some(s)),
+            None => (None, None),
+        };
+        let (ffmpeg, ffmpeg_source) = selected(Tool::Ffmpeg);
+        let (ytdlp, ytdlp_source) = selected(Tool::Ytdlp);
+        Tools {
+            ffmpeg, ffmpeg_source,
+            ffmpeg_managed: self.managed_dir.join(Tool::Ffmpeg.exe()).is_file(),
+            ytdlp, ytdlp_source,
+            ytdlp_managed: self.managed_dir.join(Tool::Ytdlp.exe()).is_file(),
+            ffmpeg_delivery: super::delivery::status(Tool::Ffmpeg, cfg, ffmpeg_source),
+            ytdlp_delivery: super::delivery::status(Tool::Ytdlp, cfg, ytdlp_source),
+        }
     }
 }
 
-fn find_in_path(exe: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).map(|d| d.join(exe)).find(|p| p.is_file())
+fn find(tool: Tool) -> Option<PathBuf> {
+    Locations::runtime().resolve(tool, &crate::host::config()).map(|(path, _)| path)
 }
 
-fn resolve_binary(enabled: bool, configured: Option<PathBuf>, managed: PathBuf, exe: &str) -> Option<PathBuf> {
-    if !enabled {
-        return None;
-    }
-    if let Some(p) = configured.filter(|p| p.is_file()) {
-        return Some(p);
-    }
-    if managed.is_file() {
-        return Some(managed);
-    }
-    find_in_path(exe)
-}
-
-/// FFmpeg from settings, Zenith's managed tools folder, or `PATH`, if enabled.
 pub fn find_ffmpeg() -> Option<PathBuf> {
-    let cfg = crate::host::config();
-    resolve_binary(cfg.use_ffmpeg, cfg.ffmpeg_path, tools_dir().join("ffmpeg.exe"), "ffmpeg.exe")
+    find(Tool::Ffmpeg)
 }
 
-/// yt-dlp from settings, Zenith's managed tools folder, or `PATH`, if enabled.
 pub fn find_ytdlp() -> Option<PathBuf> {
-    let cfg = crate::host::config();
-    resolve_binary(cfg.use_ytdlp, cfg.ytdlp_path, tools_dir().join("yt-dlp.exe"), "yt-dlp.exe")
+    find(Tool::Ytdlp)
 }
 
 pub fn status() -> Tools {
-    let ff_managed = tools_dir().join("ffmpeg.exe").is_file();
-    let yt_managed = tools_dir().join("yt-dlp.exe").is_file();
-    Tools {
-        ffmpeg: find_ffmpeg().map(|p| p.display().to_string()),
-        ffmpeg_managed: ff_managed,
-        ytdlp: find_ytdlp().map(|p| p.display().to_string()),
-        ytdlp_managed: yt_managed,
-    }
+    Locations::runtime().status(&crate::host::config())
 }
 
-fn emit_progress(tool: &'static str, stage: impl Into<String>, received: u64, total: u64) {
-    crate::host::emit(
-        "media-tool-progress",
-        ToolProgress { tool, stage: stage.into(), received, total },
-    );
-}
-
-struct InstallGuard(&'static AtomicBool);
-impl Drop for InstallGuard {
-    fn drop(&mut self) {
-        self.0.store(false, Ordering::Release);
-    }
-}
-
-fn claim_install(tool: &str) -> Result<(&'static str, InstallGuard), String> {
-    let (name, flag): (&'static str, &'static AtomicBool) = match tool {
-        "ffmpeg" => ("ffmpeg", &INSTALLING_FFMPEG),
-        "ytdlp" => ("ytdlp", &INSTALLING_YTDLP),
-        _ => return Err(format!("Unknown tool: {tool}")),
-    };
-    if flag.swap(true, Ordering::AcqRel) {
-        return Err(format!("{name} is already being installed"));
-    }
-    Ok((name, InstallGuard(flag)))
-}
-
-fn is_pe_executable(path: &Path) -> bool {
-    use std::io::Read;
-    let Ok(mut f) = File::open(path) else { return false };
-    let mut magic = [0u8; 2];
-    f.read_exact(&mut magic).is_ok() && &magic == b"MZ"
-}
-
-fn find_file_recursive(root: &Path, name: &str, depth: usize) -> Option<PathBuf> {
-    if depth == 0 {
-        return None;
-    }
-    let entries = fs::read_dir(root).ok()?;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_file() && path.file_name().is_some_and(|n| n.eq_ignore_ascii_case(name)) {
-            return Some(path);
-        }
-        if path.is_dir() {
-            if let Some(found) = find_file_recursive(&path, name, depth - 1) {
-                return Some(found);
-            }
-        }
-    }
-    None
-}
-
-fn download_file(tool: &'static str, url: &str, dest: &Path) -> Result<(), String> {
-    let policy: http::Policy = Box::new(|u: &str| u.starts_with("https://"));
-    let client = http::Client::with_policy("Zenith-Browser/1.0", policy).map_err(|e| e.to_string())?;
-    let headers = |_: &str| Vec::new();
-    let mut resp = client.get(url, &headers, None, false).map_err(|e| e.to_string())?;
-    let total = resp.total.or(resp.content_length).unwrap_or(0);
-    let mut file = File::create(dest).map_err(|e| format!("Could not create file: {e}"))?;
-    let mut received = 0u64;
-    let mut last_emit = Instant::now() - Duration::from_secs(1);
-    emit_progress(tool, "Downloading…", 0, total);
-    let stop = || false;
-    resp.copy_to(&mut file, 0, None, &stop, &mut |n| {
-        received += n;
-        if last_emit.elapsed() >= Duration::from_millis(180) {
-            last_emit = Instant::now();
-            emit_progress(tool, "Downloading…", received, total);
-        }
-    })
-    .map_err(|e| e.to_string())?;
-    emit_progress(tool, "Downloading…", received, total.max(received));
-    Ok(())
-}
-
-fn extract_zip(archive: &Path, dest: &Path) -> Result<(), String> {
-    fs::create_dir_all(dest).map_err(|e| e.to_string())?;
-    let tar = Path::new(&std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into()))
-        .join("System32")
-        .join("tar.exe");
-    use std::os::windows::process::CommandExt as _;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let status = std::process::Command::new(tar)
-        .args(["-xf"])
-        .arg(archive)
-        .arg("-C")
-        .arg(dest)
-        .creation_flags(CREATE_NO_WINDOW)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status()
-        .map_err(|e| format!("Could not run tar.exe: {e}"))?;
-    if !status.success() {
-        return Err("Failed to extract the FFmpeg archive".into());
-    }
-    Ok(())
-}
-
-fn replace_file(src: &Path, dest: &Path) -> Result<(), String> {
-    let _ = fs::remove_file(dest);
-    if fs::rename(src, dest).is_err() {
-        fs::copy(src, dest).map_err(|e| format!("Could not move binary into place: {e}"))?;
-        let _ = fs::remove_file(src);
-    }
-    Ok(())
-}
-
-/// Downloads and installs a managed copy of `"ffmpeg"` or `"ytdlp"` into Zenith's tools directory.
-pub fn install(tool: &str) -> Result<String, String> {
-    let (name, _guard) = claim_install(tool)?;
-    let dir = tools_dir();
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let result = match name {
-        "ytdlp" => {
-            let tmp = dir.join("yt-dlp.exe.part");
-            let dest = dir.join("yt-dlp.exe");
-            let r = download_file("ytdlp", YTDLP_URL, &tmp).and_then(|()| {
-                if !is_pe_executable(&tmp) {
-                    return Err("Downloaded yt-dlp file is not a valid Windows executable".into());
-                }
-                replace_file(&tmp, &dest)?;
-                Ok(dest.display().to_string())
-            });
-            let _ = fs::remove_file(&tmp);
-            r
-        }
-        "ffmpeg" => {
-            let zip = dir.join("ffmpeg.zip.part");
-            let stage = dir.join("ffmpeg-extract");
-            let dest = dir.join("ffmpeg.exe");
-            let _ = fs::remove_dir_all(&stage);
-            let r = download_file("ffmpeg", FFMPEG_URL, &zip).and_then(|()| {
-                emit_progress("ffmpeg", "Extracting FFmpeg…", 0, 0);
-                extract_zip(&zip, &stage)?;
-                let found = find_file_recursive(&stage, "ffmpeg.exe", 5)
-                    .ok_or_else(|| "ffmpeg.exe was not found inside the downloaded archive".to_string())?;
-                if !is_pe_executable(&found) {
-                    return Err("Extracted ffmpeg.exe is not a valid Windows executable".into());
-                }
-                replace_file(&found, &dest)?;
-                Ok(dest.display().to_string())
-            });
-            let _ = fs::remove_file(&zip);
-            let _ = fs::remove_dir_all(&stage);
-            r
-        }
-        _ => unreachable!(),
-    };
-    emit_progress(name, "", 0, 0);
+/// Compatibility for older clients: return the usable helper without fetching executable code.
+pub fn install(id: &str) -> Result<String, String> {
+    let tool = Tool::parse(id)?;
+    let result = find(tool).map(|p| p.display().to_string()).ok_or_else(|| tool.unavailable());
+    // Older clients listen for this terminal event to clear their progress indicator.
+    crate::host::emit("media-tool-progress", serde_json::json!({
+        "tool": id, "stage": "", "received": 0, "total": 0
+    }));
     result
 }
 
-/// Removes Zenith's managed copy of `"ffmpeg"` or `"ytdlp"`.
-pub fn remove(tool: &str) -> Result<(), String> {
-    let path = managed_path(tool).ok_or_else(|| format!("Unknown tool: {tool}"))?;
-    if path.exists() {
-        fs::remove_file(&path).map_err(|e| format!("Could not remove {tool}: {e}"))?;
+fn remove_managed(dir: &Path, tool: Tool) -> Result<(), String> {
+    match fs::remove_file(dir.join(tool.exe())) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("Could not remove {}: {e}", tool.exe())),
     }
-    Ok(())
+}
+
+/// Never remove the selected path: it may be bundled or supplied by the user.
+pub fn remove(id: &str) -> Result<(), String> {
+    let tool = Tool::parse(id)?;
+    remove_managed(&Locations::runtime().managed_dir, tool)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn temp_dir(tag: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("zenith-tools-{tag}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&p);
-        fs::create_dir_all(&p).unwrap();
-        p
+    #[test]
+    fn helper_resolution_and_legacy_removal() {
+        let mut random = [0u8; 8];
+        getrandom::getrandom(&mut random).unwrap();
+        let dir = std::env::temp_dir().join(format!("zenith-media-helpers-{:x}", u64::from_ne_bytes(random)));
+        let custom_dir = dir.join("user folder");
+        let app_dir = dir.join("Zenith");
+        let bundled_dir = app_dir.join("media-tools");
+        let managed_dir = dir.join("tools");
+        let path_dir = dir.join("path");
+        for p in [&custom_dir, &bundled_dir, &managed_dir, &path_dir] {
+            fs::create_dir_all(p).unwrap();
+        }
+        let mut locations = Locations {
+            current_exe: Some(app_dir.join("zenith.exe")),
+            managed_dir: managed_dir.clone(),
+            path: Some(std::env::join_paths([&path_dir]).unwrap()),
+            pinned: [None, None],
+        };
+        for tool in [Tool::Ffmpeg, Tool::Ytdlp] {
+            let exe = tool.exe();
+            let custom = custom_dir.join("override.exe");
+            let bundled = bundled_dir.join(exe);
+            let managed = managed_dir.join(exe);
+            let on_path = path_dir.join(exe);
+            for p in [&custom, &bundled, &managed, &on_path] {
+                fs::write(p, b"fixture").unwrap();
+            }
+            let mut cfg = RuntimeConfig {
+                ffmpeg_path: Some(custom.clone()), ytdlp_path: Some(custom.clone()), ..Default::default()
+            };
+            let pinned = dir.join(exe);
+            fs::write(&pinned, b"verified fixture").unwrap();
+            locations.pinned[tool as usize] = Some(pinned.clone());
+            assert_eq!(locations.resolve(tool, &cfg), Some((custom.clone(), Source::Custom)));
+            fs::remove_file(custom).unwrap();
+            assert_eq!(locations.resolve(tool, &cfg), Some((pinned.clone(), Source::Pinned)));
+            let delivery = match tool { Tool::Ffmpeg => "ffmpegDelivery", Tool::Ytdlp => "ytdlpDelivery" };
+            assert_eq!(serde_json::to_value(locations.status(&cfg)).unwrap()[delivery]["state"], "ready");
+            locations.pinned[tool as usize] = None;
+            assert_eq!(locations.resolve(tool, &cfg), Some((bundled.clone(), Source::Bundled)));
+            let (source, exists) = match tool {
+                Tool::Ffmpeg => ("ffmpegSource", "ffmpegManaged"),
+                Tool::Ytdlp => ("ytdlpSource", "ytdlpManaged"),
+            };
+            let status = serde_json::to_value(locations.status(&cfg)).unwrap();
+            assert_eq!(status[source], "bundled");
+            assert_eq!(status[exists], true);
+            cfg.use_ffmpeg = false;
+            cfg.use_ytdlp = false;
+            assert_eq!(locations.resolve(tool, &cfg), None);
+            let status = serde_json::to_value(locations.status(&cfg)).unwrap();
+            assert!(status[source].is_null());
+            assert_eq!(status[delivery]["state"], "disabled");
+            assert_eq!(status[exists], true);
+            let cfg = RuntimeConfig::default();
+            remove_managed(&managed_dir, tool).unwrap();
+            remove_managed(&managed_dir, tool).unwrap();
+            assert!(!managed.exists());
+            assert_eq!(locations.resolve(tool, &cfg), Some((bundled.clone(), Source::Bundled)));
+            fs::remove_file(&bundled).unwrap();
+            // A directory in the bundle isn't an executable.
+            fs::create_dir(&bundled).unwrap();
+            fs::write(&managed, b"legacy").unwrap();
+            assert_eq!(locations.resolve(tool, &cfg), Some((managed.clone(), Source::Managed)));
+            fs::remove_file(managed).unwrap();
+            assert_eq!(locations.resolve(tool, &cfg), Some((on_path.clone(), Source::Path)));
+            fs::remove_file(on_path).unwrap();
+            assert_eq!(locations.resolve(tool, &cfg), None);
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
-    fn resolve_prefers_configured_then_managed() {
-        let dir = temp_dir("resolve");
-        let custom = dir.join("custom.exe");
-        let managed = dir.join("managed.exe");
-        fs::write(&custom, b"MZcustom").unwrap();
-        fs::write(&managed, b"MZmanaged").unwrap();
-
-        assert_eq!(resolve_binary(false, Some(custom.clone()), managed.clone(), "nope-xyz.exe"), None);
-        assert_eq!(resolve_binary(true, Some(custom.clone()), managed.clone(), "nope-xyz.exe"), Some(custom));
-        assert_eq!(resolve_binary(true, None, managed.clone(), "nope-xyz.exe"), Some(managed));
-        assert_eq!(resolve_binary(true, Some(dir.join("missing.exe")), dir.join("missing2.exe"), "nope-xyz.exe"), None);
-
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn pe_magic_and_recursive_search_work() {
-        let dir = temp_dir("search");
-        let nested = dir.join("ffmpeg-7.1").join("bin");
-        fs::create_dir_all(&nested).unwrap();
-        let exe = nested.join("ffmpeg.exe");
-        fs::write(&exe, b"MZ\x90\x00").unwrap();
-        let bad = nested.join("readme.txt");
-        fs::write(&bad, b"hello").unwrap();
-
-        assert!(is_pe_executable(&exe));
-        assert!(!is_pe_executable(&bad));
-        assert_eq!(find_file_recursive(&dir, "ffmpeg.exe", 4), Some(exe));
-        assert_eq!(find_file_recursive(&dir, "ffmpeg.exe", 1), None);
-
-        let _ = fs::remove_dir_all(&dir);
+    fn helper_commands_reject_unknown_ids_before_accessing_files() {
+        for bad in ["", "../ffmpeg", "yt-dlp.exe", "tools/other"] {
+            assert!(install(bad).unwrap_err().starts_with("Unknown tool"));
+            assert!(remove(bad).unwrap_err().starts_with("Unknown tool"));
+        }
     }
 }

@@ -5,6 +5,8 @@
   import { applyPageOp, placeStamp, type PageOp } from './pages';
   import SignaturePad, { type Signature } from './SignaturePad.svelte';
   import PagesPanel from './PagesPanel.svelte';
+  import { pdfTooltipScope } from './pdf-tooltips';
+  import { dispatchPdfCommand, zoomChoice, zoomPresets, type PdfCommand } from './viewer-menu';
 
   const q = new URLSearchParams(location.search);
   const token = q.get('t') ?? '';
@@ -24,11 +26,11 @@
   const fileLabel = q.get('name') || safeDecode(src.split(/[?#]/)[0].split('/').pop() || 'PDF');
   document.title = fileLabel;
 
-  const TOOLS: [ToolName, string][] = [
-    ['none', 'Select'],
-    ['text', 'Text'],
-    ['draw', 'Draw'],
-    ['highlight', 'Highlight'],
+  const TOOLS: [ToolName, string, string][] = [
+    ['none', 'Select', 'Select text or an annotation'],
+    ['text', 'Text', 'Add a text box'],
+    ['draw', 'Draw', 'Draw freehand'],
+    ['highlight', 'Highlight', 'Highlight selected text'],
   ];
 
   let container: HTMLDivElement;
@@ -191,6 +193,44 @@
     if (view && n >= 1 && n <= info.pages) view.viewer.currentPageNumber = n;
   }
 
+  const ready = $derived(info.pages > 0 && !busy && !signing && !password && !error);
+  const zoomValue = $derived(zoomPresets.some((p) => p === info.zoom) ? String(info.zoom) : 'current');
+
+  function fitWidth() {
+    if (view?.doc) view.viewer.currentScaleValue = 'page-width';
+  }
+
+  function chooseZoom(e: Event) {
+    const control = e.currentTarget as HTMLSelectElement;
+    const scale = zoomChoice(control.value);
+    if (ready && view?.doc) {
+      if (scale === 'fit') fitWidth();
+      else if (scale !== undefined) view.viewer.currentScale = scale;
+    }
+    // Fit can leave the percentage unchanged, in which case no scale event re-renders it.
+    control.value = zoomValue;
+  }
+
+  function stepPage(by: number) {
+    if (view?.doc) view.viewer.currentPageNumber = Math.min(info.pages, Math.max(1, info.page + by));
+  }
+
+  const commands: Readonly<Record<PdfCommand, () => void>> = {
+    'previous-page': () => stepPage(-1), 'next-page': () => stepPage(1),
+    'zoom-in': () => view?.zoom(1.2), 'zoom-out': () => view?.zoom(1 / 1.2), 'fit-width': fitWidth,
+    'toggle-pages': () => (panel = !panel),
+    'tool-select': () => setTool('none'), 'tool-text': () => setTool('text'),
+    'tool-draw': () => setTool('draw'), 'tool-highlight': () => setTool('highlight'),
+    sign: () => (signing = true), undo: () => { if (info.canUndo) void undo(); },
+    save: () => { if (!local || dirty) void save(); }, 'save-as': () => void saveAs(),
+  };
+
+  onMount(() => {
+    const onCommand = (event: Event) => dispatchPdfCommand((event as CustomEvent).detail, commands, ready);
+    window.addEventListener('zenith-pdf-command', onCommand);
+    return () => window.removeEventListener('zenith-pdf-command', onCommand);
+  });
+
   function keys(e: KeyboardEvent) {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 's') {
@@ -205,7 +245,7 @@
 <svelte:window onkeydown={keys} />
 
 <div class="app">
-  <header class="bar">
+  <header class="bar" use:pdfTooltipScope>
     <button class="icon" class:on={panel} title="Pages" onclick={() => (panel = !panel)}><Icon name="layers" /></button>
     <span class="pages">
       <input aria-label="Page" type="number" min="1" max={info.pages} value={info.page} onchange={goTo} />
@@ -213,14 +253,18 @@
     </span>
     <span class="sep"></span>
     <button class="icon" title="Zoom out" onclick={() => view?.zoom(1 / 1.2)}><Icon name="zoomOut" /></button>
-    <button class="zoom" title="Fit to width" onclick={() => view && (view.viewer.currentScaleValue = 'page-width')}>{info.zoom}%</button>
+    <select class="zoom" title="Zoom level" aria-label="Zoom level" disabled={!ready} value={zoomValue} onchange={chooseZoom}>
+      <option value="fit">Fit to width</option>
+      {#if zoomValue === 'current'}<option value="current" disabled>{info.zoom}%</option>{/if}
+      {#each zoomPresets as percent (percent)}<option value={String(percent)}>{percent}%</option>{/each}
+    </select>
     <button class="icon" title="Zoom in" onclick={() => view?.zoom(1.2)}><Icon name="zoomIn" /></button>
     <span class="sep"></span>
     <div class="tools" role="group" aria-label="Tools">
-      {#each TOOLS as [t, label] (t)}
-        <button class:on={info.tool === t && !stamp} aria-pressed={info.tool === t && !stamp} onclick={() => setTool(t)}>{label}</button>
+      {#each TOOLS as [t, label, hint] (t)}
+        <button title={hint} class:on={info.tool === t && !stamp} aria-pressed={info.tool === t && !stamp} onclick={() => setTool(t)}>{label}</button>
       {/each}
-      <button class:on={signing || !!stamp} aria-pressed={signing || !!stamp} onclick={() => (signing = true)}>Sign</button>
+      <button title="Create a signature" class:on={signing || !!stamp} aria-pressed={signing || !!stamp} onclick={() => (signing = true)}>Sign</button>
     </div>
     <input class="color" type="color" title="Colour" aria-label="Colour" bind:value={color} onchange={pickColor} />
     <button class="icon" title="Undo" disabled={!info.canUndo} onclick={undo}><Icon name="undo" /></button>
@@ -341,7 +385,8 @@
     background: var(--field);
   }
   button:focus-visible,
-  input:focus-visible {
+  input:focus-visible,
+  select:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
@@ -381,8 +426,15 @@
     background: var(--line);
   }
   .zoom {
-    min-width: 52px;
+    flex: none;
+    width: 78px;
     height: 30px;
+    padding-inline: 4px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font: inherit;
+    color: inherit;
+    background: var(--bar);
   }
   .tools {
     display: flex;

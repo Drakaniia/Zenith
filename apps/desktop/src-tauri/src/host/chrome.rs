@@ -212,6 +212,14 @@ wrap_keyboard_handler! {
     }
 }
 
+fn allowed_chrome_edit_item(id: i32, editable: bool, selected: bool) -> bool {
+    if !editable { return selected && id == MenuId::COPY.get_raw(); }
+    [MenuId::UNDO, MenuId::REDO, MenuId::CUT, MenuId::COPY, MenuId::PASTE,
+     MenuId::PASTE_MATCH_STYLE, MenuId::DELETE, MenuId::SELECT_ALL, MenuId::ADD_TO_DICTIONARY,
+     MenuId::NO_SPELLING_SUGGESTIONS].iter().any(|cmd| cmd.get_raw() == id)
+        || (MenuId::SPELLCHECK_SUGGESTION_0.get_raw()..=MenuId::SPELLCHECK_SUGGESTION_4.get_raw()).contains(&id)
+}
+
 wrap_context_menu_handler! {
     struct ChromeContextMenuHandler;
 
@@ -219,17 +227,32 @@ wrap_context_menu_handler! {
         fn on_before_context_menu(
             &self,
             _browser: Option<&mut Browser>,
-            _frame: Option<&mut Frame>,
-            _params: Option<&mut ContextMenuParams>,
+            frame: Option<&mut Frame>,
+            params: Option<&mut ContextMenuParams>,
             model: Option<&mut MenuModel>,
         ) {
-            // Suppress default Chromium context menu on the app chrome in release builds.
-            #[cfg(not(debug_assertions))]
-            if let Some(m) = model {
-                let _ = m.clear();
+            let Some(menu) = model else { return };
+            let trusted = frame.is_some_and(|f| f.is_main() != 0 && is_trusted_origin(&cef_str(f.url())));
+            let Some(p) = params.filter(|_| trusted) else { menu.clear(); return };
+            let editable = p.is_editable() != 0;
+            let selected = !editable && !cef_str(p.selection_text()).is_empty();
+            if !editable && !selected { menu.clear(); return; }
+
+            // Keep Alloy's localized text, enabled state and default edit/spell dispatch.
+            // Do not forward navigation/debug items or any unfiltered submenu.
+            for i in (0..menu.count()).rev() {
+                let ty = menu.type_at(i);
+                if ty != MenuItemType::SEPARATOR && !(ty == MenuItemType::COMMAND
+                    && allowed_chrome_edit_item(menu.command_id_at(i), editable, selected)) {
+                    menu.remove_at(i);
+                }
             }
-            #[cfg(debug_assertions)]
-            let _ = model;
+            for i in (0..menu.count()).rev() {
+                if menu.type_at(i) == MenuItemType::SEPARATOR && (i == 0 || i + 1 == menu.count()
+                    || menu.type_at(i - 1) == MenuItemType::SEPARATOR) {
+                    menu.remove_at(i);
+                }
+            }
         }
     }
 }
@@ -485,4 +508,22 @@ pub fn close_all_for_exit() {
     crate::app::runtime::post_ui_delayed(2500, || {
         cef::quit_message_loop();
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn alloy_menu_only_exposes_edit_and_spelling_or_selected_copy() {
+        for cmd in [MenuId::ADD_TO_DICTIONARY, MenuId::SPELLCHECK_SUGGESTION_3, MenuId::PASTE] {
+            assert!(allowed_chrome_edit_item(cmd.get_raw(), true, false));
+            assert!(!allowed_chrome_edit_item(cmd.get_raw(), false, true));
+        }
+        assert!(allowed_chrome_edit_item(MenuId::COPY.get_raw(), false, true));
+        assert!(!allowed_chrome_edit_item(MenuId::COPY.get_raw(), false, false));
+        for cmd in [MenuId::BACK, MenuId::VIEW_SOURCE, MenuId::USER_FIRST] {
+            assert!(!allowed_chrome_edit_item(cmd.get_raw(), true, true));
+        }
+    }
 }

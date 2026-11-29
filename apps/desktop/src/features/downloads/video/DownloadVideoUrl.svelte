@@ -1,11 +1,12 @@
-<!-- Paste-URL video downloader: probes any link (native HTTP/HLS/DASH/HTML first, optional
-     yt-dlp fallback) and starts downloading video or audio directly into Zenith's downloads list. -->
+<!-- Shared by the Downloads page and toolbar popover. Pasted links always use native probing first. -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import Icon from '$shared/ui/Icon.svelte';
   import { downloadsApi } from '../api';
   import { mediaMeta, mediaTitle } from '../media';
-  import { openInternal } from '$features/browser/target';
+  import { settings } from '$features/settings/settings.svelte';
+  import { canConvertAudio, helperHint, toolAvailable } from './media-tools';
+  import { watchTools } from './watch-tools.svelte';
   import { ui } from '$shared/ui/ui.svelte';
   import type { AudioFormat, MediaItem, UrlProbeResult } from '../types';
 
@@ -20,9 +21,16 @@
   let started = $state<Record<number, boolean>>({});
   let input: HTMLInputElement | undefined = $state();
 
+  const tools = watchTools(() => !!result);
+  const ffmpeg = $derived(toolAvailable('ffmpeg', tools.snapshot, settings.value.useFfmpeg, !!result?.ffmpeg));
+  const ytdlp = $derived(toolAvailable('ytdlp', tools.snapshot, settings.value.useYtdlp, !!result?.ytdlp));
+  $effect(() => {
+    if (!ffmpeg) for (const p of Object.values(picks)) if (p.audioFormat) p.audioFormat = '';
+  });
+
   onMount(() => input?.focus());
 
-  async function inspect(preferYtdlp = false) {
+  async function inspect() {
     const target = url.trim();
     if (!target || probing) return;
     probing = true;
@@ -31,7 +39,7 @@
     picks = {};
     started = {};
     try {
-      const r = await downloadsApi.mediaProbeUrl(target, preferYtdlp);
+      const r = await downloadsApi.mediaProbeUrl(target);
       for (const item of r.items) {
         picks[item.id] = {
           variant: item.variants[0]?.id ?? '',
@@ -53,39 +61,22 @@
     try {
       const p = picks[item.id];
       const fmt: AudioFormat | null = p?.audioFormat || null;
-      const isAudio = !!fmt || !!item.variants.find((v) => v.id === p?.variant)?.audioOnly;
+      const isAudioVariant = item.variants.find((v) => v.id === p?.variant)?.audioOnly;
       await downloadsApi.mediaDownloadProbed(
         result.probeId,
         item.id,
         p?.variant || null,
-        isAudio ? null : p?.audio || null,
+        isAudioVariant && !fmt ? null : p?.audio || null,
         fmt,
       );
       started[item.id] = true;
     } catch (e) {
-      const msg = String(e);
-      ui.toast(msg, {
-        icon: 'alert',
-        timeout: 6500,
-        action: msg.includes('Install FFmpeg')
-          ? {
-              label: 'Settings',
-              run: () => {
-                onclose();
-                openInternal('settings', 'downloads');
-              },
-            }
-          : undefined,
-      });
+      ui.toast(String(e), { icon: 'alert', timeout: 6500 });
     } finally {
       busy[item.id] = false;
     }
   }
 
-  function openToolsSettings() {
-    onclose();
-    openInternal('settings', 'downloads');
-  }
 </script>
 
 <div class="wrap" class:compact>
@@ -93,14 +84,14 @@
     class="bar"
     onsubmit={(e) => {
       e.preventDefault();
-      void inspect(false);
+      void inspect();
     }}
   >
     <Icon name="film" size={16} />
     <input
       bind:this={input}
       bind:value={url}
-      placeholder={compact ? 'Paste a video URL…' : 'Paste a video URL (MP4, HLS, DASH, YouTube, TikTok, X…)'}
+      placeholder={compact ? 'Paste a video URL…' : 'Paste a video page or direct stream URL…'}
       spellcheck="false"
       aria-label="Video URL"
       onkeydown={(e) => {
@@ -138,7 +129,7 @@
                     {#each item.audioTracks as a (a.id)}<option value={a.id}>{a.label}</option>{/each}
                   </select>
                 {/if}
-                {#if !item.live}
+                {#if canConvertAudio(item, ffmpeg)}
                   <select class="field" aria-label="Format" bind:value={p.audioFormat}>
                     <option value="">{item.audioOnly ? 'Original audio' : 'Video'}</option>
                     <option value="m4a">Audio · M4A</option>
@@ -154,7 +145,7 @@
           </div>
           <button
             class="btn primary sm"
-            disabled={item.protected || busy[item.id]}
+            disabled={item.protected || busy[item.id] || (item.kind === 'ytdlp' && !ytdlp) || (item.live && item.kind === 'dash')}
             onclick={() => void download(item)}
           >
             {#if started[item.id]}
@@ -165,16 +156,23 @@
           </button>
         </div>
       {/each}
+      {#if !ffmpeg && result.items.some((item) => !item.live && !item.protected)}
+        <p class="msg">Audio conversion needs FFmpeg. {helperHint('ffmpeg', tools.snapshot, settings.value.useFfmpeg)}</p>
+      {/if}
+      {#if result.engine === 'ytdlp' && !ytdlp}
+        <p class="msg">This download needs yt-dlp. {helperHint('ytdlp', tools.snapshot, settings.value.useYtdlp)}</p>
+      {/if}
     </div>
   {:else if result}
     <div class="empty-hint">
-      <p class="msg">{result.hint}</p>
-      {#if !result.ytdlp}
-        <button class="btn sm" onclick={openToolsSettings}><Icon name="download" size={13} />Install yt-dlp</button>
+      {#if !result.ytdlp && result.engine === 'none'}
+        <p class="msg">No direct stream found. {ytdlp ? 'yt-dlp is ready. Select Inspect to check the URL again.' : helperHint('ytdlp', tools.snapshot, settings.value.useYtdlp)}</p>
+      {:else}
+        <p class="msg">{result.hint || 'No downloadable stream found at this URL.'}</p>
       {/if}
     </div>
   {:else if !compact}
-    <p class="hint">Uses Zenith's built-in native extractor first, with optional yt-dlp fallback for complex sites.</p>
+    <p class="hint">Zenith looks for a direct stream first. Which formats are available depends on the site.</p>
   {/if}
 </div>
 

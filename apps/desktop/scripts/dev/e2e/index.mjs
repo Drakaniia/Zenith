@@ -10,6 +10,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { sessions, ui, waitUi } from "./harness.mjs";
 import * as basics from "./cases/basics.mjs";
+import * as tooltips from "./cases/tooltips.mjs";
+import * as pdf from "./cases/pdf.mjs";
 import * as tabs from "./cases/tabs.mjs";
 import * as pages from "./cases/pages.mjs";
 import * as downloads from "./cases/downloads.mjs";
@@ -78,6 +80,8 @@ await waitUi(
 
 // The scenarios run in this order: later ones start from the state earlier ones leave behind.
 const scenarios = [
+  ...tooltips.scenarios,
+  ...pdf.scenarios,
   ...basics.scenarios,
   ...tabs.scenarios,
   ...pages.scenarios,

@@ -76,7 +76,7 @@ test("popup-blocking-and-user-popups", async () => {
 
 test("crash-recovery", async () => {
   await ui(
-    `[...document.querySelectorAll('.list .tab')].find((t) => t.title === 'Example Domain').click()`,
+    `[...document.querySelectorAll('.list .tab .title')].find((t) => t.textContent === 'Example Domain').closest('.tab').click()`,
   );
   const t = await pageOf(await waitFor(activeTabId, "active tab"));
   const s = await session(t);
@@ -109,7 +109,7 @@ test("zoom", async () => {
     "zoom badge shows 150%",
   ).catch(async (e) => {
     const dump = await ui(
-      `JSON.stringify({ active: document.querySelector('.list .tab.active')?.title, badge: document.querySelector('.pill .zoom')?.textContent ?? null, buttons: [...document.querySelectorAll('.pill .actions > *')].map((b) => b.className) })`,
+      `JSON.stringify({ active: document.querySelector('.list .tab.active .title')?.textContent, badge: document.querySelector('.pill .zoom')?.textContent ?? null, buttons: [...document.querySelectorAll('.pill .actions > *')].map((b) => b.className) })`,
     );
     throw new Error(`${e.message}; set=${set}; id=${id}; ${dump}`);
   });

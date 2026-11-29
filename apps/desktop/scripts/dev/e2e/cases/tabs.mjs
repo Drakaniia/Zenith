@@ -17,6 +17,7 @@ import {
   layout,
   activeTabId,
   tabSel,
+  tabMenuItem,
   pageMenuItem,
   openSettings,
 } from "../harness.mjs";
@@ -80,7 +81,7 @@ test("split-pane-close", async () => {
     "split group in the sidebar",
   );
   const [first, second] = await ui(
-    `[...document.querySelectorAll('.split-group .tab')].map((t) => t.title.split('\\n')[0])`,
+    `[...document.querySelectorAll('.split-group .tab')].map((t) => t.dataset.tabId)`,
   );
   await ui(`document.querySelector('.split-group .unsplit').click()`);
   await waitUi(
@@ -91,12 +92,10 @@ test("split-pane-close", async () => {
     async () => (await layout()).tabs.filter((x) => x.visible).length === 1,
     "one visible webview",
   );
-  const active = await ui(
-    `document.querySelector('.list .tab.active')?.title.split('\\n')[0]`,
-  );
+  const active = await activeTabId();
   if (active !== first)
     throw new Error(`expected "${first}" active, got "${active}"`);
-  if (!(await tabTitles()).includes(second))
+  if (!(await ui(`!!document.querySelector(${JSON.stringify(tabSel(second))})`)))
     throw new Error(
       `"${second}" was closed instead of returned to the tab list`,
     );
@@ -106,7 +105,7 @@ test("split-pane-close", async () => {
 test("drag-to-pin", async () => {
   const s = await session(await chrome());
   const from = await ui(
-    `(() => { const t = document.querySelector('[data-zone=tabs] .tab'); const b = t.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, id: t.dataset.tabId, title: t.title }; })()`,
+    `(() => { const t = document.querySelector('[data-zone=tabs] .tab'); const b = t.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, id: t.dataset.tabId }; })()`,
   );
   const mouse = (type, x, y, buttons) =>
     s.send("Input.dispatchMouseEvent", {
@@ -132,39 +131,29 @@ test("drag-to-pin", async () => {
     `!!document.querySelector(${JSON.stringify("[data-zone=pinned] " + tabSel(from.id))})`,
     "tab in the pinned list",
   );
-  return `dragged "${from.title}" into Pinned with real mouse input`;
+  return `dragged tab ${from.id} into Pinned with real mouse input`;
 });
 
 test("sleep-and-wake", async () => {
   // Activate the iana tab, then put the example tab to sleep from its menu.
   await ui(
-    `[...document.querySelectorAll('.list .tab')].find((t) => t.title.includes('IANA') || t.title.includes('Example Domains'))?.click()`,
+    `[...document.querySelectorAll('.list .tab .title')].find((e) => /IANA|Example Domains/.test(e.textContent)).closest('.tab').click()`,
   );
-  await sleep(400);
-  await ui(
-    `(() => { const t = [...document.querySelectorAll('.list .tab')].find((t) => t.title === 'Example Domain'); t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 })); })()`,
+  const id = await waitUi(
+    `[...document.querySelectorAll('.list .tab:not(.active) .title')].find((e) => e.textContent === 'Example Domain')?.closest('.tab').dataset.tabId`,
+    "inactive Example Domain tab",
   );
-  await waitUi(`!!document.querySelector('.menu')`, "tab menu");
-  await ui(
-    `[...document.querySelectorAll('.menu .item')].find((b) => b.textContent.includes('Put to sleep')).click()`,
-  );
-  await waitUi(
-    `[...document.querySelectorAll('.list .tab')].some((t) => t.title === 'Example Domain' && t.classList.contains('sleeping'))`,
-    "sleeping class",
-  );
+  const tab = `document.querySelector(${JSON.stringify(tabSel(id))})`;
+  await tabMenuItem(id, "Put to sleep");
+  await waitUi(`${tab}.classList.contains('sleeping')`, "sleeping class");
   await waitFor(
     async () =>
       !(await targets()).some((x) => x.url === "https://example.com/"),
     "webview destroyed",
   );
-  await ui(
-    `[...document.querySelectorAll('.list .tab')].find((t) => t.title === 'Example Domain').click()`,
-  );
+  await ui(`${tab}.click()`);
   await page("example.com");
-  await waitUi(
-    `![...document.querySelectorAll('.list .tab')].some((t) => t.classList.contains('sleeping') && t.title === 'Example Domain')`,
-    "awake",
-  );
+  await waitUi(`!${tab}.classList.contains('sleeping')`, "awake");
   return "webview freed and recreated";
 });
 
@@ -198,13 +187,9 @@ test("sleep-timeout-scroll-audio", async () => {
   await openUrl("https://example.org/?audio-check");
   const audioPage = await page("audio-check");
   const audioId = await waitFor(activeTabId, "audio tab id");
-  await ui(
-    `document.querySelector(${JSON.stringify(tabSel(audioId))}).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))`,
-  );
-  await waitUi(`!!document.querySelector('.menu')`, "tab menu");
-  await ui(
-    `[...document.querySelectorAll('.menu .item')].find((b) => b.textContent.includes('Mute tab')).click()`,
-  );
+  await tabMenuItem(audioId, "Mute tab");
+  // Before audio starts, the mute button is visible only if the menu action ran.
+  await waitUi(`!!document.querySelector(${JSON.stringify(tabSel(audioId, " .audio"))})`, "tab muted");
   await evalIn(
     audioPage,
     `(() => { const b = document.createElement('button'); b.id = 'zaudio'; b.textContent = 'play'; b.style.cssText = 'position:fixed;left:10px;top:10px;font-size:30px;z-index:9'; b.onclick = () => { const ctx = new AudioContext(); const o = ctx.createOscillator(); const g = ctx.createGain(); g.gain.value = 0.001; o.connect(g).connect(ctx.destination); o.start(); window.__zctx = ctx; }; document.body.append(b); })()`,

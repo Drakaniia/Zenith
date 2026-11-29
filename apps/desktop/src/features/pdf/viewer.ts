@@ -2,5 +2,9 @@
 // It is an ordinary untrusted page: no IPC bridge, only its document and save endpoints.
 import { mount } from "svelte";
 import PdfApp from "./PdfApp.svelte";
+import ZenithTooltip from "../../shared/ui/ZenithTooltip.svelte";
+import { pdfTooltipTarget } from "./pdf-tooltips";
 
-mount(PdfApp, { target: document.getElementById("app")! });
+const root = document.getElementById("app")!;
+mount(PdfApp, { target: root });
+mount(ZenithTooltip, { target: root, props: { root, id: "zenith-pdf-tooltip", findTarget: pdfTooltipTarget } });

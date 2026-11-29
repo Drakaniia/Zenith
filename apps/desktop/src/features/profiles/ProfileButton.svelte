@@ -66,6 +66,7 @@
     title={`Profile: ${profile.name}`}
     aria-label={`Profile: ${profile.name}. Switch or manage profiles`}
     data-action="profiles"
+    aria-haspopup="menu"
     onclick={openMenu}
   >
     <ProfileAvatar name={profile.name} color={profile.color} avatar={profile.avatar} image={profile.image} size={18} ring />

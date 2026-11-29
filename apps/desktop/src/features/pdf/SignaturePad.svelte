@@ -8,6 +8,7 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { pdfTooltipScope } from './pdf-tooltips';
 
   let { ondone }: { ondone: (sig: Signature | null) => void } = $props();
 
@@ -87,12 +88,12 @@
 </script>
 
 <div class="scrim" role="presentation" onkeydown={(e) => e.key === 'Escape' && ondone(null)}>
-  <div class="dialog" role="dialog" aria-modal="true" aria-label="Signature">
+  <div class="dialog" role="dialog" aria-modal="true" aria-label="Signature" use:pdfTooltipScope>
     <div class="head">
       <h2>Signature</h2>
       <div class="seg" role="tablist">
-        <button role="tab" aria-selected={mode === 'draw'} class:on={mode === 'draw'} onclick={() => { mode = 'draw'; clear(); }}>Draw</button>
-        <button role="tab" aria-selected={mode === 'type'} class:on={mode === 'type'} onclick={() => { mode = 'type'; render(); }}>Type</button>
+        <button role="tab" title="Draw your signature by hand" aria-selected={mode === 'draw'} class:on={mode === 'draw'} onclick={() => { mode = 'draw'; clear(); }}>Draw</button>
+        <button role="tab" title="Use your typed name as a signature" aria-selected={mode === 'type'} class:on={mode === 'type'} onclick={() => { mode = 'type'; render(); }}>Type</button>
       </div>
     </div>
     {#if mode === 'type'}
@@ -109,11 +110,11 @@
       onpointermove={move}
     ></canvas>
     <div class="row">
-      <label class="ink">Ink <input type="color" bind:value={ink} onchange={() => mode === 'type' && render()} /></label>
-      <button class="btn" onclick={clear}>Clear</button>
+      <label class="ink">Ink <input type="color" title="Ink colour" bind:value={ink} onchange={() => mode === 'type' && render()} /></label>
+      <button class="btn" title="Clear the signature preview" onclick={clear}>Clear</button>
       <span class="grow"></span>
-      <button class="btn" onclick={() => ondone(null)}>Cancel</button>
-      <button class="btn primary" disabled={!drawn} onclick={done}>Place</button>
+      <button class="btn" title="Discard this signature" onclick={() => ondone(null)}>Cancel</button>
+      <button class="btn primary" title="Choose where to place this signature" disabled={!drawn} onclick={done}>Place</button>
     </div>
   </div>
 </div>

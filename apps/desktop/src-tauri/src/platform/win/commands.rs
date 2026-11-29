@@ -1,7 +1,28 @@
 //! Commands for Windows integration: Zenith as the default browser, and memory use.
 
-use crate::app::command::{blocking, CmdResult};
+use super::popup_menu::{self, MenuItem, Selection};
+use crate::app::command::{blocking, on_main, CmdResult};
+use crate::app::runtime::{AppHandle, WindowHandle};
 use crate::platform::win;
+
+/// `win` comes from the authenticated chrome frame, never the command's arguments.
+pub(crate) async fn chrome_popup_menu(
+    app: AppHandle,
+    win: WindowHandle,
+    x: f64,
+    y: f64,
+    items: Vec<MenuItem>,
+) -> CmdResult<Option<Selection>> {
+    popup_menu::validate(&items)?;
+    on_main(&app, move || {
+        // The caller may have closed between IPC authorization and the posted UI task.
+        if !AppHandle.get_window(win.label()).is_some_and(|w| w.hwnd() == win.hwnd()) || !win.is_focused() {
+            return Ok(None);
+        }
+        popup_menu::show(&win, x, y, &items)
+    })
+    .await?
+}
 
 pub async fn default_browser_status() -> CmdResult<win::DefaultBrowserStatus> {
     blocking(win::default_browser_status).await

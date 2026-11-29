@@ -19,7 +19,7 @@
   import BookmarkImport from '$features/bookmarks/BookmarkImport.svelte';
   import ProfileDialog from '$features/profiles/ProfileDialog.svelte';
   import Palette from '$features/palette/Palette.svelte';
-  import Menu from './Menu.svelte';
+  import MenuHost from './MenuHost.svelte';
   import BookmarkGhost from '$features/bookmarks/BookmarkGhost.svelte';
   import Toasts from './Toasts.svelte';
   import DownloadFlights from '$features/downloads/DownloadFlights.svelte';
@@ -44,7 +44,7 @@
 <BookmarkImport />
 <ProfileDialog />
 <Palette />
-<Menu />
+<MenuHost />
 <BookmarkGhost />
 <Toasts />
 <DownloadFlights />

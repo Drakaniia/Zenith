@@ -206,6 +206,7 @@
       class="icon-btn"
       title="More tools"
       data-action="overflow"
+      aria-haspopup="menu"
       onclick={(e) => {
         const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
         ui.openMenu(Math.max(4, r.right - 220), r.bottom + 6, overflowItems());
@@ -218,6 +219,7 @@
     class="icon-btn"
     title="Menu"
     data-action="app-menu"
+    aria-haspopup="menu"
     onclick={(e) => {
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
       ui.openMenu(Math.max(4, r.right - 240), r.bottom + 6, appMenu());

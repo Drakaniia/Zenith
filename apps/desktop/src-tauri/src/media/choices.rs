@@ -106,10 +106,10 @@ pub(super) fn dash_choices(mpd: &dash::Mpd) -> (Vec<Choice>, Vec<Choice>, Option
     (variants, tracks, best)
 }
 
-pub(super) fn fold_media_info(item: &mut MediaItem, p: &hls::MediaPlaylist) -> bool {
+pub(super) fn fold_media_info(item: &mut MediaItem, p: &hls::MediaSummary) -> bool {
     let before = (item.duration, item.live, item.protected);
-    item.live = p.live();
-    item.duration = if item.live { None } else { Some(p.duration()).filter(|d| *d > 0.0) };
+    item.live = p.live;
+    item.duration = p.duration;
     item.protected |= p.encrypted;
     before != (item.duration, item.live, item.protected)
 }

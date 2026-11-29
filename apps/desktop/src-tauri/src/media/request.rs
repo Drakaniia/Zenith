@@ -30,9 +30,9 @@ impl TabMedia {
                 e.item.audio_only,
             ),
             Manifest::HlsMedia(p) => (
-                Plan { main: Source::Hls(e.item.url.clone()), audio: None, live: p.live() },
+                Plan { main: Source::Hls(e.item.url.clone()), audio: None, live: p.live },
                 String::new(),
-                p.container().to_string(),
+                p.container.to_string(),
                 e.item.audio_only,
             ),
             Manifest::HlsMaster(m) => {

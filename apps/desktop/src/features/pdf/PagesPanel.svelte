@@ -2,6 +2,7 @@
   import type { PDFDocumentProxy } from 'pdfjs-dist';
   import Icon from '$shared/ui/Icon.svelte';
   import type { PageOp } from './pages';
+  import { pdfTooltipScope } from './pdf-tooltips';
 
   let {
     doc,
@@ -44,7 +45,7 @@
   }
 </script>
 
-<aside aria-label="Pages">
+<aside aria-label="Pages" use:pdfTooltipScope>
   <label class="add" class:disabled={busy}>
     <Icon name="plus" size={14} /> Add pages from a PDF
     <input type="file" accept="application/pdf,.pdf" disabled={busy} onchange={merge} />

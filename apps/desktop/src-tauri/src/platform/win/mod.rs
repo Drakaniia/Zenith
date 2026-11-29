@@ -1,8 +1,10 @@
 //! Windows platform services: default-browser registration, shell integration, memory stats.
 
 pub mod commands;
+pub(crate) mod network_cost;
 pub mod dialog;
 pub mod drag;
+pub(crate) mod popup_menu;
 pub mod window_icon;
 
 use std::collections::{HashMap, HashSet};

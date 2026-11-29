@@ -46,10 +46,6 @@ export function openFind(tab: Tab | undefined) {
   requestAnimationFrame(() => document.getElementById("find-input")?.focus());
 }
 
-/** Zoom for the app menu's zoom row: -1, 0 (reset) or +1 step. */
-export function zoomActive(dir: -1 | 0 | 1) {
-  zoomStep(browser.activeTab, dir);
-}
 
 /** Opens the page in Google Translate, into the UI language, in a new tab. Web pages only. */
 export function translatePage(tab: Tab | undefined) {

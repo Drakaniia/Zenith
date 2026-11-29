@@ -20,9 +20,9 @@ fn hls_media_playlists_fold_into_their_master() {
     let page = "https://site.example/watch/1";
     let media = "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\na.ts\n#EXTINF:4,\nb.ts\n#EXT-X-ENDLIST\n";
     // The player may fetch a variant before we have read the master.
-    let early = hls::parse(media, "https://cdn.example/v/1080.m3u8").unwrap();
+    let early = hls::parse_for_detection(media, "https://cdn.example/v/1080.m3u8").unwrap();
     assert!(m.add_hls("https://cdn.example/v/1080.m3u8", early, found(page)));
-    let master = hls::parse(MASTER, "https://cdn.example/v/master.m3u8").unwrap();
+    let master = hls::parse_for_detection(MASTER, "https://cdn.example/v/master.m3u8").unwrap();
     assert!(m.add_hls("https://cdn.example/v/master.m3u8", master, found(page)));
     assert_eq!(m.count(), 1, "the early variant folded into the master");
     let item = &m.items()[0];
@@ -37,7 +37,7 @@ fn hls_media_playlists_fold_into_their_master() {
     assert!(m.wants_manifest("https://cdn.example/v/360.m3u8"));
     assert!(!m.wants_manifest("https://cdn.example/v/1080.m3u8"), "folded when the master arrived");
     assert!(!m.wants_manifest("https://cdn.example/v/master.m3u8"));
-    let again = hls::parse(media, "https://cdn.example/v/360.m3u8").unwrap();
+    let again = hls::parse_for_detection(media, "https://cdn.example/v/360.m3u8").unwrap();
     assert!(!m.add_hls("https://cdn.example/v/360.m3u8", again, found(page)), "same facts: no change");
     assert!(!m.wants_manifest("https://cdn.example/v/360.m3u8"));
 
@@ -56,6 +56,58 @@ fn hls_media_playlists_fold_into_their_master() {
     assert!(audio_req.source_is_audio);
     assert_eq!(audio_req.plan.main, Source::Hls("https://cdn.example/v/fr.m3u8".into()));
     assert!(audio_req.plan.audio.is_none());
+}
+
+#[test]
+fn standalone_hls_retains_only_a_summary_and_downloads_by_playlist_url() {
+    use std::fmt::Write;
+
+    let url = "https://cdn.example/audio/playlist.m3u8?token=temporary";
+    let mut text = String::from("#EXTM3U\n#EXT-X-TARGETDURATION:3\n");
+    for n in 0..10_000 {
+        writeln!(text, "#EXTINF:2.5,\nchunk-{n}.aac?token=transient").unwrap();
+    }
+    text.push_str("#EXT-X-ENDLIST\n");
+    // Compare the old retained payload with detection, not allocator capacity or process RSS.
+    let segment_bytes = match hls::parse(&text, url).unwrap() {
+        hls::Playlist::Media(p) => {
+            std::mem::size_of_val(p.segments.as_slice()) + p.segments.iter().map(|s| s.uri.len()).sum::<usize>()
+        }
+        _ => panic!("expected media segments"),
+    };
+    let mut m = TabMedia::default();
+    m.add_hls(url, hls::parse_for_detection(&text, url).unwrap(), found(url));
+    let entry = &m.entries[0];
+    let Manifest::HlsMedia(summary) = &entry.manifest else { panic!("expected a media summary") };
+    assert_eq!(*summary, hls::MediaSummary { live: false, duration: Some(25_000.0), encrypted: false, container: "aac" });
+    let summary_bytes = std::mem::size_of_val(summary);
+    assert!(!std::mem::needs_drop::<hls::MediaSummary>());
+    println!("10,000 segments: {segment_bytes} bytes of segment records + URI text vs {summary_bytes} bytes of inline summary");
+    let req = m.request("t", entry.item.id, None, None, None, "UA").unwrap();
+    assert_eq!(req.plan.main, Source::Hls(url.to_string()));
+    assert!(req.source_is_audio && !req.plan.live);
+    assert_eq!(req.ext, "aac");
+}
+
+#[test]
+fn standalone_hls_handles_live_protected_and_ended_updates() {
+    let url = "https://cdn.example/live.m3u8";
+    let mut m = TabMedia::default();
+    let live = "#EXTM3U\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:4,\na.m4s\n";
+    m.add_hls(url, hls::parse_for_detection(live, url).unwrap(), found(url));
+    let id = m.entries[0].item.id;
+    assert_eq!(m.entries[0].item.duration, None);
+    let req = m.request("t", id, None, None, None, "UA").unwrap();
+    assert!(req.plan.live);
+    assert_eq!(req.ext, "mp4");
+
+    let ended = format!("{live}#EXT-X-KEY:METHOD=AES-128,URI=\"key\"\n#EXTINF:3,\nb.m4s\n#EXT-X-ENDLIST\n");
+    assert!(m.add_hls(url, hls::parse_for_detection(&ended, url).unwrap(), found(url)));
+    assert_eq!(m.count(), 1);
+    let item = &m.entries[0].item;
+    assert_eq!(item.duration, Some(7.0));
+    assert!(item.protected && !item.live);
+    assert_eq!(m.request("t", id, None, None, None, "UA").unwrap_err(), job::PROTECTED);
 }
 
 #[test]
@@ -98,7 +150,7 @@ fn files_are_deduplicated_and_enriched_by_scans() {
 #[test]
 fn protected_and_dash_items() {
     let mut m = TabMedia::default();
-    let enc = hls::parse("#EXTM3U\n#EXT-X-SESSION-KEY:METHOD=SAMPLE-AES,URI=\"skd://k\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n", "https://a.example/m.m3u8").unwrap();
+    let enc = hls::parse_for_detection("#EXTM3U\n#EXT-X-SESSION-KEY:METHOD=SAMPLE-AES,URI=\"skd://k\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n", "https://a.example/m.m3u8").unwrap();
     m.add_hls("https://a.example/m.m3u8", enc, found("https://a.example/"));
     let id = m.items()[0].id;
     assert!(m.items()[0].protected);

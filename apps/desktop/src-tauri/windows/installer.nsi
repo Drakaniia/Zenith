@@ -87,6 +87,7 @@ Section "Install"
   Delete "$INSTDIR\*.json"
   RMDir /r "$INSTDIR\locales"
   RMDir /r "$INSTDIR\ui"
+  RMDir /r "$INSTDIR\media-tools"
 
   ; Copy complete verified CEF runtime + UI bundle.
   File "${STAGE_DIR}\zenith.exe"
@@ -111,6 +112,7 @@ Section "Install"
 
   SetOutPath "$INSTDIR\ui"
   File /r "${STAGE_DIR}\ui\*.*"
+
 
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -151,6 +153,7 @@ Section "Uninstall"
 
   RMDir /r "$INSTDIR\locales"
   RMDir /r "$INSTDIR\ui"
+  RMDir /r "$INSTDIR\media-tools"
   Delete "$INSTDIR\uninstall.exe"
   Delete "$INSTDIR\*.*"
   RMDir "$INSTDIR"

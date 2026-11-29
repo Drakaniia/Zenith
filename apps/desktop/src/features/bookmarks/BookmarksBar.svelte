@@ -92,6 +92,7 @@
   {:else}
     <button
       class="bm"
+      aria-haspopup={n.kind === 'folder' ? 'menu' : undefined}
       class:open={openId === n.id}
       class:dragging={bmDnd.dragging(n.id)}
       data-bm-node={n.id}
@@ -138,13 +139,14 @@
     {/if}
   </div>
   {#if cut >= 0}
-    <button class="bm more" title="More bookmarks" aria-label="More bookmarks" onclick={overflowMenu}>
+    <button class="bm more" title="More bookmarks" aria-label="More bookmarks" aria-haspopup="menu" onclick={overflowMenu}>
       <Icon name="chevronsRight" size={15} />
     </button>
   {/if}
   {#if other}
     <button
       class="bm other"
+      aria-haspopup="menu"
       class:open={openId === ROOT_OTHER}
       data-bm-node={ROOT_OTHER}
       data-mark={bmDnd.markFor(ROOT_OTHER)}

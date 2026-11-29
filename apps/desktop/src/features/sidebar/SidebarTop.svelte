@@ -33,6 +33,7 @@
       class="icon-btn"
       title="Menu"
       data-action="app-menu"
+      aria-haspopup="menu"
       onclick={(e) => {
         const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
         ui.openMenu(r.left, r.bottom + 4, appMenu());

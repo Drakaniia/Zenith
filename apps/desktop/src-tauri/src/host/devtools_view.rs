@@ -352,7 +352,8 @@ pub fn open_tab_devtools(id: &str, inspect_at: Option<Point>, activate: bool) ->
         cef::sys::HWND(container_hwnd.0.cast()),
         &Rect { x: 0, y: 0, width: w.max(1), height: h.max(1) },
     );
-    win_info.runtime_style = RuntimeStyle::ALLOY;
+    // CEF requires Chrome style for DevTools inspecting a Chrome-style website tab.
+    win_info.runtime_style = RuntimeStyle::CHROME;
 
     let mut settings = BrowserSettings::default();
     settings.background_color = 0xFF000000 | ((bg.0 as u32) << 16) | ((bg.1 as u32) << 8) | (bg.2 as u32);

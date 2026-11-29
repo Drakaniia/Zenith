@@ -24,19 +24,22 @@ if (-not (Test-Path $manifestPath)) {
   throw "runtime-manifest.json missing at $manifestPath"
 }
 
-# Verify unpacked runtime budget (<= 400 MB per spec Section 12.1).
+# The offline browser is complete without an optional first-launch download.
 $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+if (@($manifest.files.PSObject.Properties.Name -match '^media-tools[/\\]').Count -or
+    (Test-Path -LiteralPath (Join-Path $stageDir 'media-tools'))) {
+  throw 'Old bundled media-tools stage detected; rebuild the browser before using -SkipBuild.'
+}
 $unpackedBytes = 0L
 foreach ($prop in $manifest.files.PSObject.Properties) {
   $p = Join-Path $stageDir ($prop.Name -replace '/', '\')
-  if (Test-Path $p) { $unpackedBytes += (Get-Item $p).Length }
+  if (-not $prop.Name.StartsWith('ui/') -and (Test-Path $p)) { $unpackedBytes += (Get-Item $p).Length }
 }
 $uiBytes = (Get-ChildItem -Recurse -File (Join-Path $stageDir 'ui') | Measure-Object -Property Length -Sum).Sum
-$totalUnpackedMb = [math]::Round(($unpackedBytes + $uiBytes) / 1MB, 1)
-Write-Output "Unpacked app + CEF runtime: ${totalUnpackedMb} MB (budget <= 400 MB)"
-if ($totalUnpackedMb -gt 400) {
-  throw "Unpacked bundle (${totalUnpackedMb} MB) exceeds 400 MB spec budget"
-}
+$browserBytes = $unpackedBytes + $uiBytes
+Write-Output ('Staged browser: {0:N1} / 400 MiB; no media helpers in setup' -f ($browserBytes / 1MB))
+if ($browserBytes -gt 400MB) { throw 'Browser exceeds the 400 MiB budget' }
+
 
 $makensis = Get-Command makensis -ErrorAction SilentlyContinue
 if (-not $makensis) {
@@ -61,10 +64,11 @@ $iconPath = Join-Path $desktopRoot 'src-tauri\icons\icon.ico'
   $nsiPath
 if ($LASTEXITCODE -ne 0) { throw "makensis failed ($LASTEXITCODE)" }
 
-$installerMb = [math]::Round((Get-Item $installerPath).Length / 1MB, 1)
-Write-Output "NSIS installer: $installerPath (${installerMb} MB, budget <= 150 MB)"
-if ($installerMb -gt 150) {
-  throw "Installer (${installerMb} MB) exceeds 150 MB spec budget"
+$installerBytes = (Get-Item $installerPath).Length
+$installerMb = [math]::Round($installerBytes / 1MB, 1)
+Write-Output "NSIS installer: $installerPath (${installerMb} MiB, budget <= 150 MiB)"
+if ($installerBytes -gt 150MB) {
+  throw "Installer (${installerMb} MiB) exceeds 150 MiB spec budget"
 }
 
 Copy-Item -Path $manifestPath -Destination (Join-Path $outDir 'runtime-manifest.json') -Force

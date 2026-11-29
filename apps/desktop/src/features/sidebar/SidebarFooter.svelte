@@ -9,6 +9,7 @@
   import { openNotes } from '$features/notes/actions';
 
   import { settings } from '$features/settings/settings.svelte';
+  import { accentPreview } from '$features/settings/accent-preview.svelte';
   import { internalPage } from '$shared/url';
 
   const notesKey = $derived(settings.value.shortcuts.openNotes?.[0]);
@@ -77,7 +78,7 @@
         class:drop={dnd.drag?.started && dnd.drag.target?.zone === 'space' && dnd.drag.target.spaceId === s.id}
         role="tab"
         aria-selected={s.id === browser.activeSpaceId}
-        style:--c={s.color}
+        style:--c={accentPreview.colorFor(s)}
         data-drop-space={s.id}
         data-space-btn={s.id}
         title={s.name}
@@ -100,6 +101,7 @@
     class="icon-btn"
     title="Create new…"
     data-action="create-new"
+    aria-haspopup="menu"
     onclick={(e) => {
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
       // In a tab strip at the top of the window the menu opens below the button.

@@ -174,7 +174,7 @@ impl Client {
                 ),
                 "WinHttpOpen",
             )?;
-            let _ = WinHttpSetTimeouts(session.0, 15_000, 15_000, 30_000, 30_000);
+            WinHttpSetTimeouts(session.0, 15_000, 15_000, 30_000, 30_000).map_err(net)?;
             // HTTP/2 where the server offers it (many CDNs behave better with it).
             let _ = WinHttpSetOption(
                 Some(session.0),
@@ -251,7 +251,7 @@ impl Client {
             // Cookies come from the browser profile (passed in `headers`), never from WinHTTP, and
             // redirects are followed by `get` so every hop gets headers of its own.
             let disabled: u32 = WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_REDIRECTS;
-            let _ = WinHttpSetOption(Some(request.0), WINHTTP_OPTION_DISABLE_FEATURE, Some(&disabled.to_ne_bytes()));
+            WinHttpSetOption(Some(request.0), WINHTTP_OPTION_DISABLE_FEATURE, Some(&disabled.to_ne_bytes())).map_err(net)?;
             if decompress {
                 let d: u32 = WINHTTP_DECOMPRESSION_FLAG_GZIP | WINHTTP_DECOMPRESSION_FLAG_DEFLATE;
                 let _ = WinHttpSetOption(Some(request.0), WINHTTP_OPTION_DECOMPRESSION, Some(&d.to_ne_bytes()));

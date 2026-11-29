@@ -5,11 +5,13 @@
   import { ui } from '$shared/ui/ui.svelte';
   import { shortcutHint } from '$features/shortcuts/hints';
   import { SIDEBAR_POSITIONS, isStrip, positionHint } from '$features/sidebar/sidebar-position';
-  import { onboarding } from '$features/onboarding/onboarding.svelte';
+  import CustomAccentSwatch from '../CustomAccentSwatch.svelte';
   import { ACCENT_NAMES } from '$features/onboarding/onboarding-flow';
   import { browser, SPACE_COLORS } from '$features/browser/browser.svelte';
 
   const s = $derived(settings.value);
+  const space = $derived(browser.activeSpace);
+  const presetGroup = $props.id();
 
   function set<K extends keyof Settings>(key: K, value: Settings[K]) {
     settings.update({ [key]: value } as Partial<Settings>);
@@ -47,25 +49,30 @@
         onchange={(v) => set('material', v)}
       />
     </div>
-    {#if browser.activeSpace}
-      <div class="row">
+    {#if space}
+      <div class="row accent-row">
         <div class="text">
           <b>Accent colour</b>
-          <span>Tints the window and highlights for the “{browser.activeSpace.name}” space. Each space can have its own.</span>
+          <span>Tints the window and highlights for the “{space.name}” space. Each space can have its own.</span>
         </div>
-        <div class="swatches" role="radiogroup" aria-label="Accent colour">
-          {#each SPACE_COLORS as c (c)}
-            <label class="swatch" style:--c={c} title={ACCENT_NAMES[c] ?? c}>
-              <input
-                type="radio"
-                name="settings-accent"
-                value={c}
-                checked={onboarding.accent === c}
-                aria-label={ACCENT_NAMES[c] ?? c}
-                onchange={() => onboarding.setAccent(c)}
-              />
-            </label>
-          {/each}
+        <div class="accent-options">
+          <div class="swatches" role="radiogroup" aria-label="Preset accent colours">
+            {#each SPACE_COLORS as c (c)}
+              <label class="swatch" style:--c={c} title={ACCENT_NAMES[c] ?? c}>
+                <input
+                  type="radio"
+                  name={presetGroup}
+                  value={c}
+                  checked={space.color.toLowerCase() === c}
+                  aria-label={ACCENT_NAMES[c] ?? c}
+                  onchange={() => (space.color = c)}
+                />
+              </label>
+            {/each}
+          </div>
+          {#key space.id}
+            <CustomAccentSwatch {space} onapply={(color) => (space.color = color)} />
+          {/key}
         </div>
       </div>
     {/if}
@@ -189,6 +196,17 @@
     font-size: 12px;
     color: var(--text-3);
     line-height: 1.4;
+  }
+  .accent-row {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .accent-options {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    margin-inline-start: auto;
   }
   .swatches {
     display: flex;

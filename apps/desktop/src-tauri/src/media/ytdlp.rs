@@ -174,26 +174,36 @@ pub fn parse_probe_json(json: &str, url: &str) -> Result<MediaItem, String> {
     })
 }
 
-/// Runs `yt-dlp --dump-single-json` on a validated URL.
-pub fn probe(ytdlp: &Path, raw_url: &str) -> Result<MediaItem, String> {
-    let url = validate_url(raw_url)?;
+/// Both operations must use Zenith's helpers/policy, not settings, plugins or cookies
+/// from a separate yt-dlp installation on this machine.
+fn helper_command(ytdlp: &Path, ffmpeg: Option<&Path>) -> Command {
     use std::os::windows::process::CommandExt as _;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let mut child = Command::new(ytdlp)
+    let mut cmd = Command::new(ytdlp);
+    cmd.args(["--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-playlist", "--no-warnings"])
+        .arg("--ffmpeg-location")
+        // A nonexistent location tells yt-dlp to continue without FFmpeg rather than search PATH.
+        // A child of the running executable (a regular file) can never exist.
+        .arg(ffmpeg.map(Path::to_owned).unwrap_or_else(|| ytdlp.join("ffmpeg.exe")))
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    cmd
+}
+
+/// Runs `yt-dlp --dump-single-json` on a validated URL.
+pub fn probe(ytdlp: &Path, ffmpeg: Option<&Path>, raw_url: &str) -> Result<MediaItem, String> {
+    let url = validate_url(raw_url)?;
+    let mut child = helper_command(ytdlp, ffmpeg)
         .args([
             "--dump-single-json",
-            "--no-playlist",
-            "--no-warnings",
             "--skip-download",
             "--socket-timeout",
             "15",
             "--",
             &url,
         ])
-        .creation_flags(CREATE_NO_WINDOW)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("Could not start yt-dlp: {e}"))?;
 
@@ -319,14 +329,9 @@ fn run_ytdlp(
     progress: &Progress,
 ) -> Result<Output, Halt> {
     let _ = std::fs::create_dir_all(dir);
-    use std::os::windows::process::CommandExt as _;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
-    let mut cmd = Command::new(ytdlp);
+    let mut cmd = helper_command(ytdlp, ffmpeg);
     cmd.args([
         "--newline",
-        "--no-playlist",
-        "--no-warnings",
         "--no-overwrites",
         "--progress",
         "--progress-template",
@@ -338,10 +343,6 @@ fn run_ytdlp(
     ])
     .arg("-P")
     .arg(dir);
-
-    if let Some(ff) = ffmpeg {
-        cmd.arg("--ffmpeg-location").arg(ff);
-    }
 
     if let Some(fmt) = audio_format {
         if ffmpeg.is_some() {
@@ -356,11 +357,7 @@ fn run_ytdlp(
         }
     }
 
-    cmd.args(["--", url])
-        .creation_flags(CREATE_NO_WINDOW)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    cmd.args(["--", url]);
 
     progress.set_stage("Starting yt-dlp…");
     let mut child = cmd.spawn().map_err(|e| Halt::Failed(format!("Could not start yt-dlp: {e}")))?;
@@ -452,7 +449,7 @@ fn run_ytdlp(
                     .filter(|p| p.is_file())
                     .ok_or_else(|| Halt::Failed("yt-dlp finished without reporting an output file".into()))?;
                 let note = if audio_format.is_some() && ffmpeg.is_none() {
-                    "Saved native audio (install FFmpeg in Settings for MP3/Opus conversion)".into()
+                    format!("Saved the original audio without conversion. {}", super::tools::Tool::Ffmpeg.unavailable())
                 } else {
                     String::new()
                 };
@@ -467,6 +464,22 @@ fn run_ytdlp(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn helper_command_pins_selected_binaries_and_ignores_external_config() {
+        let yt = Path::new(r"C:\Program Files\Zenith\media-tools\yt-dlp.exe");
+        let ff = Path::new(r"D:\My Tools\ffmpeg.exe");
+        for (selected, expected) in [(Some(ff), ff.to_owned()), (None, yt.join("ffmpeg.exe"))] {
+            let cmd = helper_command(yt, selected);
+            assert_eq!(cmd.get_program(), yt.as_os_str());
+            let args: Vec<_> = cmd.get_args().collect();
+            let location = args.iter().position(|&a| a == "--ffmpeg-location").unwrap();
+            assert_eq!(args[location + 1], expected.as_os_str());
+            for flag in ["--ignore-config", "--no-plugin-dirs", "--no-cache-dir"] {
+                assert!(args.iter().any(|&a| a == flag));
+            }
+        }
+    }
 
     #[test]
     fn validates_urls_strictly() {

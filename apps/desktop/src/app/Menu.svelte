@@ -6,13 +6,8 @@
   import { ui } from '$shared/ui/ui.svelte';
   import { type MenuItem, type MenuMods } from '$shared/ui/menu';
   import { overlayLease, overlaySurface } from '$platform/layout.svelte';
-  import { browser } from '$features/browser/browser.svelte';
-  import { zoomActive } from '$features/page/actions';
-  import { getCurrentWindow } from '@tauri-apps/api/window';
 
-  const zoomPct = $derived(browser.activeTab?.live ? Math.round((browser.activeTab.zoom || 1) * 100) : 100);
-
-  // A menu and the submenus opened from it, to any depth. Panel 0 is the menu itself; `subs[i]`
+  // Browser-preview and oversized-tree fallback. Panel 0 is the menu itself; `subs[i]`
   // is panel i + 1 and hangs from item `parentIndex` of the panel before it.
   interface Sub {
     items: MenuItem[];
@@ -29,7 +24,7 @@
   const menu = $derived(ui.menu);
   const panels = $derived(menu ? [menu.items, ...subs.map((s) => s.items)] : []);
 
-  const selectable = (it: MenuItem) => !it.separator && !it.disabled && !it.zoom && !it.heading;
+  const selectable = (it: MenuItem) => !it.separator && !it.disabled && !it.heading;
   const childrenOf = (it: MenuItem) => (typeof it.children === 'function' ? it.children() : it.children);
 
   $effect(() => {
@@ -127,6 +122,7 @@
       run(item, { ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, middle: false });
     } else if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
       ui.closeMenu();
     }
   }
@@ -159,30 +155,7 @@
               <div class="sep"></div>
             {:else if item.heading}
               <div class="heading ellipsis">{item.label}</div>
-            {:else if item.zoom}
-              <!-- Zen's app-menu zoom controls: label, −, percentage (resets), +, full screen. -->
-              <div class="zoom-row" class:disabled={item.disabled}>
-                <span class="label">Zoom</span>
-                <button class="zoom-btn" title="Zoom out" disabled={item.disabled} onclick={() => zoomActive(-1)}>
-                  <Icon name="minimize" size={14} />
-                </button>
-                <button class="zoom-btn pct" title="Reset zoom" disabled={item.disabled} onclick={() => zoomActive(0)}>{zoomPct}%</button>
-                <button class="zoom-btn" title="Zoom in" disabled={item.disabled} onclick={() => zoomActive(1)}>
-                  <Icon name="plus" size={14} />
-                </button>
-                <span class="zoom-sep"></span>
-                <button
-                  class="zoom-btn"
-                  title="Full screen (F11)"
-                  onclick={async () => {
-                    ui.closeMenu();
-                    const w = getCurrentWindow();
-                    await w.setFullscreen(!(await w.isFullscreen()));
-                  }}
-                >
-                  <Icon name="expand" size={14} />
-                </button>
-              </div>
+
             {:else}
               <button
                 class="item"
@@ -285,46 +258,7 @@
     font-size: 12px;
     color: var(--text-3);
   }
-  .zoom-row {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    margin: 2px 4px;
-    padding: 0 4px 0 40px;
-    min-height: 34px;
-    font-size: 13px;
-  }
-  .zoom-row.disabled .label {
-    opacity: 0.4;
-  }
-  .zoom-row .label {
-    flex: 1;
-  }
-  .zoom-btn {
-    display: grid;
-    place-items: center;
-    min-width: 30px;
-    height: 30px;
-    padding: 0 6px;
-    border-radius: var(--r-item);
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-  }
-  .zoom-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, currentColor 9%, transparent);
-  }
-  .zoom-btn:disabled {
-    opacity: 0.4;
-  }
-  .zoom-btn.pct {
-    min-width: 50px;
-  }
-  .zoom-sep {
-    width: 1px;
-    height: 20px;
-    margin: 0 4px;
-    background: color-mix(in srgb, currentColor 15%, transparent);
-  }
+
   .item:disabled {
     opacity: 0.4;
   }

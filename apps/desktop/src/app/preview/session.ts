@@ -270,8 +270,7 @@ export function handleSession(cmd: string, a: Record<string, unknown>): unknown 
       return [];
     case "default_browser_status":
       return { registered: false, isDefault: false };
-    case "apply_settings":
-      return null;
+
     case "ui_ready":
       return {
         testProfile: false,

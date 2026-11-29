@@ -139,9 +139,9 @@ impl TabMedia {
     }
 
     /// Adds a parsed HLS playlist; media playlists of a known master enrich it instead.
-    pub fn add_hls(&mut self, url: &str, playlist: hls::Playlist, found: Found) -> bool {
+    pub fn add_hls(&mut self, url: &str, playlist: hls::DetectedPlaylist, found: Found) -> bool {
         match playlist {
-            hls::Playlist::Master(m) => {
+            hls::DetectedPlaylist::Master(m) => {
                 if self.find_mut(url).is_some() {
                     return false;
                 }
@@ -149,7 +149,7 @@ impl TabMedia {
                 let mut absorbed = Vec::new();
                 self.entries.retain(|e| match &e.manifest {
                     Manifest::HlsMedia(p) if children.contains(&e.item.url) => {
-                        absorbed.push((e.item.url.clone(), p.clone()));
+                        absorbed.push((e.item.url.clone(), *p));
                         false
                     }
                     _ => true,
@@ -172,7 +172,7 @@ impl TabMedia {
                 }
                 true
             }
-            hls::Playlist::Media(p) => {
+            hls::DetectedPlaylist::Media(p) => {
                 if let Some(master) = self.entries.iter_mut().find(|e| e.children.iter().any(|c| c == url)) {
                     if !master.folded.iter().any(|c| c == url) {
                         master.folded.push(url.to_string());
@@ -185,7 +185,7 @@ impl TabMedia {
                     return changed;
                 }
                 let mut item = Self::blank("hls", url);
-                item.ext = p.container().to_string();
+                item.ext = p.container.to_string();
                 item.audio_only = item.ext == "aac" || item.ext == "mp3";
                 fold_media_info(&mut item, &p);
                 self.push(item, Manifest::HlsMedia(p), found, Vec::new());

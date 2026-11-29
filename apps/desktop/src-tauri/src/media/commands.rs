@@ -42,7 +42,7 @@ pub async fn media_pick_ytdlp(_app: AppHandle) -> CmdResult<Option<String>> {
     .await
 }
 
-/// Downloads and installs Zenith's managed copy of `ffmpeg` or `ytdlp`.
+/// Legacy command: returns the available helper without downloading or replacing executables.
 pub async fn media_install_tool(tool: String) -> CmdResult<String> {
     blocking(move || crate::media::tools::install(&tool)).await?
 }

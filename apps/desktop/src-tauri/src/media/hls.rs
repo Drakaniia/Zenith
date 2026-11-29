@@ -157,6 +157,37 @@ pub enum Playlist {
     Media(MediaPlaylist),
 }
 
+/// The only media-playlist facts detection keeps. Segment URLs belong to the download job,
+/// which fetches the playlist afresh when the user chooses to download or record.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MediaSummary {
+    pub live: bool,
+    pub duration: Option<f64>,
+    pub encrypted: bool,
+    pub container: &'static str,
+}
+
+pub enum DetectedPlaylist {
+    Master(Master),
+    Media(MediaSummary),
+}
+
+/// Compact on the parsing thread, before the result can be queued for the UI or cached by a tab.
+pub fn parse_for_detection(text: &str, base: &str) -> Result<DetectedPlaylist, String> {
+    Ok(match parse(text, base)? {
+        Playlist::Master(m) => DetectedPlaylist::Master(m),
+        Playlist::Media(p) => {
+            let live = p.live();
+            DetectedPlaylist::Media(MediaSummary {
+                live,
+                duration: if live { None } else { Some(p.duration()).filter(|d| *d > 0.0) },
+                encrypted: p.encrypted,
+                container: p.container(),
+            })
+        }
+    })
+}
+
 /// Lower-case extension of a URL's path (no query or fragment).
 pub fn path_ext(url: &str) -> String {
     let path = url.split(['?', '#']).next().unwrap_or("");

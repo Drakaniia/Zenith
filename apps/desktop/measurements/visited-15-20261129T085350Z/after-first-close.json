@@ -1,0 +1,16 @@
+{
+  "run": 5,
+  "phase": "three seconds after the saved session first showed 14 tabs; closing/shutdown in progress",
+  "utc": "2026-11-29T09:06:26.080743+00:00",
+  "remainingTabsInSession": 14,
+  "remainingFixtureIdsInSession": [2,3,4,5,6,7,8,9,10,11,12,13,14,15],
+  "documentsRechallenged": false,
+  "hostLoadPct": 100.0,
+  "processes": 14,
+  "privateBytes": 651444224,
+  "workingSetBytes": 202682368,
+  "roleColumns": ["processCount","privateBytes","workingSetBytes"],
+  "roles": {"zenith+browser":[1,91029504,90406912],"gpu-process":[1,274423808,32530432],"utility":[2,23166976,17010688],"renderer":[10,262823936,62734336]},
+  "pidColumns": ["pid","role","privateBytes","workingSetBytes"],
+  "pids": [[8720,"zenith+browser",91029504,90406912],[9344,"gpu-process",274423808,32530432],[12152,"utility",14405632,13275136],[20676,"utility",8761344,3735552],[11736,"renderer",22327296,2146304],[1988,"renderer",53174272,37318656],[14616,"renderer",23367680,172032],[4508,"renderer",29876224,10764288],[6072,"renderer",24403968,2052096],[19240,"renderer",22720512,1679360],[20388,"renderer",26554368,1654784],[13764,"renderer",22593536,1658880],[3824,"renderer",22523904,3162112],[20752,"renderer",15282176,2125824]]
+}
