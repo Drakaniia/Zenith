@@ -16,7 +16,8 @@ import {
   tabTitles,
   layout,
   activeTabId,
-  tabSel,
+  nativeMenuItem,
+  tabMenuItem,
   openSettings,
 } from "../harness.mjs";
 
@@ -229,11 +230,12 @@ test("incognito-window", async () => {
 });
 
 test("spaces", async () => {
-  await ui(`document.querySelector('[data-action=create-new]').click()`);
-  await waitUi(`!!document.querySelector('.menu')`, "create menu");
-  await ui(
-    `[...document.querySelectorAll('.menu .item')].find((b) => b.textContent.includes('New space')).click()`,
-  );
+  const create = '[data-action=create-new]';
+  await nativeMenuItem(create, "New space", { dismiss: true });
+  if (await ui(`!!document.querySelector('.dialog, .menu, .palette')`)) {
+    throw new Error('Dismissing the native Create menu opened a dialog, palette or fallback menu');
+  }
+  await nativeMenuItem(create, "New space");
   await waitUi(`!!document.querySelector('.dialog input')`, "space editor");
   await ui(
     `(() => { const i = document.querySelector('.dialog input'); i.value = 'Work'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.dialog').requestSubmit(); })()`,
@@ -248,20 +250,14 @@ test("spaces", async () => {
     `document.querySelector('.space-name')?.textContent.includes('Home')`,
     "back to Home",
   );
-  return `Work space had ${tabs.length} tabs; ${await ui(`document.querySelectorAll('.space-btn').length`)} spaces`;
+  return `native Create menu dismissed and reopened; Work created (${tabs.length} tabs), back to Home`;
 });
 
 test("essentials", async () => {
   await openUrl("https://example.com/?essential-check");
   await page("essential-check");
   const id = await waitFor(activeTabId, "tab id");
-  await ui(
-    `document.querySelector(${JSON.stringify(tabSel(id))}).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))`,
-  );
-  await waitUi(`!!document.querySelector('.menu')`, "tab menu");
-  await ui(
-    `[...document.querySelectorAll('.menu .item')].find((b) => b.textContent.includes('Add to Essentials')).click()`,
-  );
+  await tabMenuItem(id, "Add to Essentials");
   const sel = JSON.stringify(`.essentials [data-tab-id="${id}"]`);
   await waitUi(
     `!!document.querySelector(${sel})`,

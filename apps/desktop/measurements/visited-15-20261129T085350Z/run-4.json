@@ -1,0 +1,17 @@
+{
+  "run": 4,
+  "binary": {"version": "0.3.1", "cefVersion": "156.0.31+ge603d97+chromium-156.0.8078.100", "sha256": {"zenith.exe": "319a4408c7a79e90d855f2775f105f9ed54ebd9e2a7ed2e96d01c3b7125ab779", "zenith.dll": "6b15058b77d5b84ba5b960a8b9b094fdf2cd867a68089d2f482ba69cc212e616", "libcef.dll": "058e4ec7e02e2b5f0544463a7f54b1e9b055e62c71407e696d2e89024429c32b", "ui/index.html": "7ff84f7efe0a961b26f01a7cfea4c5c0b330a4ea8271b0a84e3fcc3c10bb4a57"}},
+  "os": "Windows-11-10.0.26200-SP0",
+  "hostPhysicalBytes": 8300781568,
+  "roleColumns": ["processCount", "privateBytes", "workingSetBytes"],
+  "pidColumns": ["pid", "role", "privateBytes", "workingSetBytes"],
+  "hostBeforeLoadPct": 74.0,
+  "startupMs": 1230,
+  "visited": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  "switchMs": [1020.47, 15.43, 18.1, 17.47, 18.2, 15.1],
+  "visitedCheck": {"utc": "2026-11-29T08:55:53.548258+00:00", "hostLoadPct": 88.6, "processes": 21, "privateBytes": 836153344, "workingSetBytes": 1336881152, "roles": {"zenith+browser": [1, 115171328, 176603136], "gpu-process": [1, 283512832, 169926656], "utility": [2, 27119616, 55017472], "renderer": [17, 410349568, 935333888]}, "pids": [[12792, "zenith+browser", 115171328, 176603136], [19664, "gpu-process", 283512832, 169926656], [1956, "utility", 18452480, 37187584], [8068, "utility", 8667136, 17829888], [21192, "renderer", 20692992, 48099328], [19764, "renderer", 50151424, 79572992], [12988, "renderer", 21508096, 47468544], [15180, "renderer", 24272896, 52875264], [15764, "renderer", 23371776, 61181952], [6876, "renderer", 23842816, 48697344], [13076, "renderer", 27828224, 49209344], [18620, "renderer", 22732800, 49057792], [21152, "renderer", 21733376, 56745984], [2872, "renderer", 21741568, 56700928], [17176, "renderer", 24715264, 58937344], [19384, "renderer", 24072192, 60055552], [20764, "renderer", 21323776, 56905728], [20076, "renderer", 21344256, 57872384], [10368, "renderer", 24350720, 60854272], [19072, "renderer", 21209088, 57778176], [3192, "renderer", 15458304, 33320960]], "ageS": 4.13, "documents": 15, "videoFrames": 151, "receivedRtpPackets": 55, "draftIntact": true},
+  "settled": {"utc": "2026-11-29T08:56:06.379307+00:00", "hostLoadPct": 87.5, "processes": 21, "privateBytes": 820187136, "workingSetBytes": 1344360448, "roles": {"zenith+browser": [1, 115265536, 175329280], "gpu-process": [1, 270913536, 180994048], "utility": [2, 27222016, 55205888], "renderer": [17, 406786048, 932831232]}, "pids": [[12792, "zenith+browser", 115265536, 175329280], [19664, "gpu-process", 270913536, 180994048], [1956, "utility", 18554880, 37367808], [8068, "utility", 8667136, 17838080], [21192, "renderer", 20828160, 48189440], [19764, "renderer", 50794496, 80887808], [12988, "renderer", 21516288, 47550464], [15180, "renderer", 24354816, 53084160], [15764, "renderer", 23740416, 62074880], [6876, "renderer", 23937024, 48889856], [13076, "renderer", 27926528, 49418240], [18620, "renderer", 22065152, 49401856], [21152, "renderer", 21094400, 56188928], [2872, "renderer", 21147648, 56180736], [17176, "renderer", 24117248, 58306560], [19384, "renderer", 23695360, 58621952], [20764, "renderer", 20897792, 56328192], [20076, "renderer", 20901888, 57319424], [10368, "renderer", 23863296, 60125184], [19072, "renderer", 20762624, 57262080], [3192, "renderer", 15142912, 33001472]], "ageS": 16.96, "documents": 15, "videoFrames": 306, "receivedRtpPackets": 119, "draftIntact": true},
+  "afterCloseError": "RuntimeError('Owned window no longer available')",
+  "afterCloseCount": 14,
+  "status": "ok"
+}

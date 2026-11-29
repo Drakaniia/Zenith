@@ -5,7 +5,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { spawn, spawnSync } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
+import { promisify } from "node:util";
+
+const exec = promisify(execFile);
 
 export const PORT = Number(process.env.ZENITH_REMOTE_DEBUG_PORT || 9444);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -176,13 +179,13 @@ export async function click(target, x, y, modifiers = 0, button = "left") {
   });
 }
 
-export async function clickSelector(target, selector, modifiers = 0) {
+export async function clickSelector(target, selector, modifiers = 0, button = "left") {
   const r = await evalIn(
     target,
     `(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`,
   );
   if (!r) throw new Error(`no element ${selector}`);
-  await click(target, r.x, r.y, modifiers);
+  await click(target, r.x, r.y, modifiers, button);
 }
 
 export const typeInPalette = (text, key = "Enter", extra = "") =>
@@ -204,7 +207,7 @@ export async function openUrl(url, newTab = true) {
 }
 
 export const tabTitles = () =>
-  ui(`[...document.querySelectorAll('.list .tab')].map((t) => t.title)`);
+  ui(`[...document.querySelectorAll('.list .tab')].map((t) => t.querySelector('.title')?.textContent ?? '')`);
 export const layout = () => invoke("debug_layout");
 export const activeTabId = () =>
   ui(`document.querySelector('.list .tab.active')?.dataset.tabId ?? null`);
@@ -268,21 +271,37 @@ export async function relaunch() {
   );
 }
 
-/** Runs an item of the page-actions menu (the "⋯" in the address bar). */
-export async function pageMenuItem(label) {
-  await ui(`document.querySelector('.pill [data-action=page-menu]').click()`);
-  await waitUi(`!!document.querySelector('.menu')`, "page menu");
-  await ui(
-    `[...document.querySelectorAll('.menu .item')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(label)})).click()`,
-  );
+/** Open a native menu with CDP input. Drive the popup concurrently, not via the renderer.
+ * Chrome uses HMENU; an explicit tab target may instead show a Chromium Views popup. */
+export async function nativeMenuItem(selector, label, { button = "left", dismiss = false, target = null } = {}) {
+  const tabTarget = target && !isChrome(target);
+  target ??= await chrome();
+  // CDP mouse input alone doesn't activate an HWND. Use the regular window API and verify
+  // the same foreground condition as chrome_popup_menu, rather than bypassing its guard.
+  if (!(await invoke("plugin:window|is_focused"))) {
+    await invoke("plugin:window|set_focus");
+    await waitFor(() => invoke("plugin:window|is_focused"), "the test window to be foreground", 3000);
+  }
+  const results = await Promise.allSettled([
+    exec("powershell", [
+      "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+      "scripts/dev/e2e/native-popup.ps1", "-Port", String(PORT), "-Label", label,
+      ...(dismiss ? ["-Dismiss"] : []), ...(tabTarget ? ["-Cef"] : []),
+    ], { windowsHide: true, timeout: tabTarget ? 60000 : 20000 }).catch((err) => {
+      // execFile's default timeout error drops stdout, including our last completed phase.
+      if (tabTarget) throw new Error(`Native tab popup '${label}' (${err.signal || err.code}): ${[err.stdout, err.stderr, err.message].filter(Boolean).join('\n')}`);
+      throw err;
+    }),
+    clickSelector(target, selector, 0, button),
+  ]);
+  for (const result of results) if (result.status === "rejected") throw result.reason;
 }
 
+export const tabMenuItem = (id, label) => nativeMenuItem(tabSel(id), label, { button: "right" });
+export const pageMenuItem = (label) => nativeMenuItem(".pill [data-action=page-menu]", label);
+
 export async function openSettings() {
-  await ui(`document.querySelector('[data-action=app-menu]').click()`);
-  await waitUi(`!!document.querySelector('.menu')`, "app menu");
-  await ui(
-    `[...document.querySelectorAll('.menu .item')].find((b) => b.textContent.includes('Settings')).click()`,
-  );
+  await nativeMenuItem("[data-action=app-menu]", "Settings");
   await waitUi(
     `!!document.querySelector('#settings-tabs select')`,
     "settings page",

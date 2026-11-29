@@ -66,6 +66,61 @@ test("download", async () => {
   return `saved ${readdirSync(downloadDir).join(", ")} (${active.state})`;
 });
 
+test("background-media-tools", async () => {
+  // Default: deterministic offline/native coverage. Opt in to a real first-launch
+  // download only on an unmetered test host, with an isolated fresh profile.
+  const online = process.env.ZENITH_E2E_FETCH_MEDIA_TOOLS === "1";
+  await settleStartupSettings();
+  mkdirSync(downloadDir, { recursive: true });
+  const appearance = { theme: "system", pageBackground: [32, 32, 36], contentScheme: "system" };
+  await invoke("apply_settings", { config: { downloadDir, useFfmpeg: online, useYtdlp: online }, appearance });
+  const reported = await invoke("media_tools");
+  if (!reported.ffmpegDelivery || !reported.ytdlpDelivery ||
+      [reported.ffmpegSource, reported.ytdlpSource].includes("bundled"))
+    throw new Error(`unexpected first-use sources: ${JSON.stringify(reported)}`);
+
+  // One second of mono PCM silence; larger than the interface-sound detection cutoff.
+  const wav = Buffer.alloc(44 + 44100 * 2);
+  wav.write("RIFF", 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(44100, 24); wav.writeUInt32LE(88200, 28); wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(wav.length - 44, 40);
+  const server = createServer((_, res) => {
+    res.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": wav.length }).end(wav);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/first-use.wav`;
+    const probe = () => invoke("media_probe_url", { url });
+    let p = await probe();
+    if (p.engine !== "native" || !p.items.length) throw new Error("Native probe unavailable on first launch");
+    if (online) {
+      await waitFor(async () => {
+        const t = await invoke("media_tools");
+        if ([t.ffmpegDelivery, t.ytdlpDelivery].some(d => d.state === "failed" || d.state === "deferred"))
+          throw new Error(`delivery did not proceed on the test host: ${JSON.stringify(t)}`);
+        return t.ffmpegSource === "pinned" && t.ytdlpSource === "pinned";
+      }, "verified background helpers", 240000);
+      p = await probe();
+    } else if (reported.ffmpeg || reported.ytdlp) throw new Error("Disabled helpers still resolved");
+    const id = await invoke("media_download_probed", {
+      probeId: p.probeId, itemId: p.items[0].id, ...(online ? { audioFormat: "mp3" } : {}),
+    });
+    const result = await waitFor(async () => (await invoke("downloads_history", { limit: 10 }))
+      .find((d) => d.id === id && d.state !== "progress"), "first-use media download");
+    if (result.state !== "completed")
+      throw new Error(`conversion did not complete: ${JSON.stringify(result)}`);
+    const output = readFileSync(result.path);
+    if (online ? output.toString("ascii", 0, 3) !== "ID3" : !wav.equals(output))
+      throw new Error("unexpected first-use download contents");
+    rmSync(result.path);
+    return online ? "both pinned helpers resolved; MP3 conversion completed" : "native file saved with both helpers disabled";
+  } finally {
+    server.close();
+    if (!online) await invoke("apply_settings", { config: { downloadDir }, appearance });
+  }
+}, 260000);
+
 test("media-downloader", async () => {
   // A local site: a page with a <video> (a progressive file) whose player also loads an HLS stream.
   const segments = [0, 1, 2].map((i) =>

@@ -1,0 +1,60 @@
+<!doctype html><meta charset="utf-8"><title>Zenith fixture TAB</title>
+<style>body{font:16px system-ui;max-width:75ch;margin:3em auto}article{border-bottom:1px solid #ccc;padding:.5em}video{width:320px}textarea{width:90%;height:10em}</style>
+<h1>Zenith local workload TAB</h1><main></main>
+<script type="module">
+const id = TAB, root = document.querySelector('main');
+const stamp = crypto.randomUUID(); // catches an unload/reload even if the URL and title survive
+let draft, video, pc, other, received, channel, error = null;
+if (id === 1) {
+  draft = document.createElement('textarea'); root.append(draft);
+  draft.value = 'Unsaved fixture draft (not submitted)';
+  draft.dispatchEvent(new Event('input', { bubbles: true }));
+} else if (id === 2) {
+  video = document.createElement('video'); video.autoplay = video.muted = video.loop = true;
+  video.src = 'clip.webm'; root.append(video);
+  video.play().catch(e => error = String(e));
+} else if (id === 3) {
+  // A silent local WebRTC call: real ICE, DTLS, RTP and a received generated video track.
+  // No STUN/TURN, camera, microphone or audio device is requested.
+  try {
+    const c = document.createElement('canvas'); c.width = 160; c.height = 90; root.append(c);
+    const ctx = c.getContext('2d'); let n = 0;
+    const paint = () => {ctx.fillStyle = `hsl(${(n++ * 15) % 360} 75% 45%)`; ctx.fillRect(0,0,160,90)};
+    paint(); setInterval(paint, 200);
+    pc = new RTCPeerConnection({iceServers:[]}); other = new RTCPeerConnection({iceServers:[]});
+    const stream = c.captureStream(5); pc.addTrack(stream.getVideoTracks()[0], stream);
+    // Keep the receiver alive without trying to render sound.
+    other.ontrack = e => { received = e.track; };
+    async function local(peer, description) {
+      await peer.setLocalDescription(description);
+      if (peer.iceGatheringState !== 'complete') await new Promise(resolve => {
+        peer.onicegatheringstatechange = () => {if (peer.iceGatheringState === 'complete') resolve()};
+      });
+      return peer.localDescription;
+    }
+    void (async () => {
+      await other.setRemoteDescription(await local(pc, await pc.createOffer()));
+      await pc.setRemoteDescription(await local(other, await other.createAnswer()));
+    })().catch(e => error = String(e));
+  } catch(e) {error = String(e)}
+} else {
+  const kinds = ['Reading list','Issue discussion','Catalog','Documentation'];
+  for (let n = 1; n <= 80; n++) {
+    const row = document.createElement('article');
+    row.innerHTML = `<b>${kinds[id % 4]} · ${n}</b><p>Local fixture ${id}: reference notes for item ${n}.</p>`;
+    root.append(row);
+  }
+}
+// A server challenge must be answered by this document at the instant of each memory sample.
+channel = new EventSource('probe');
+channel.onmessage = async ({data}) => {
+  let packets = null;
+  if (other) for (const v of (await other.getStats()).values())
+    if(v.type === 'inbound-rtp' && v.kind === 'video') packets = v.packetsReceived;
+  const proof = {id, stamp, epoch: data, title:document.title, ready:document.readyState,
+    draft:draft?.value, frames:video?.getVideoPlaybackQuality().totalVideoFrames,
+    playing: video ? !video.paused && video.readyState >= 2 : undefined,
+    connection:pc?.connectionState, track:received?.readyState, packets, error};
+  await fetch('proof', {method:'POST', body:JSON.stringify(proof)});
+};
+</script>
