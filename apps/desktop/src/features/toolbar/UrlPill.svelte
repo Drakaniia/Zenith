@@ -105,6 +105,7 @@
         class="icon-btn sm"
         title="Page actions"
         data-action="page-menu"
+        aria-haspopup="menu"
         onclick={(e) => {
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
           ui.openMenu(r.left, r.bottom + 6, pageMenu());

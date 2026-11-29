@@ -4,8 +4,10 @@
   import { windowApi } from '$features/window/api';
   import { browser } from '$features/browser/browser.svelte';
   import { settings, SIDEBAR_MIN } from '$features/settings/settings.svelte';
+  import { accentPreview } from '$features/settings/accent-preview.svelte';
   import { ui } from '$shared/ui/ui.svelte';
   import { barPinned } from '$features/bookmarks/bookmark-actions';
+  import { appMenu } from '$features/toolbar/menus';
   import { bmDnd } from '$features/bookmarks/bookmark-dnd.svelte';
   import { followLayout, overlay, scheduleLayout, setLayoutRegistry } from '$platform/layout.svelte';
   import { incognito } from '$features/window/window.svelte';
@@ -22,6 +24,7 @@
   import CaptionReveal from './CaptionReveal.svelte';
   import CompactReveal from './CompactReveal.svelte';
   import Overlays from './Overlays.svelte';
+  import ChromeTooltip from './tooltips/ChromeTooltip.svelte';
   import { listenBackend } from './events';
   import { startup } from './startup';
   import { followMs, layoutMotion, sameLayout, STILL, type LayoutMotion, type LayoutState } from './layout-motion';
@@ -97,7 +100,7 @@
   let lastSaved = '';
 
   $effect(() => {
-    document.documentElement.style.setProperty('--accent', browser.activeSpace?.color ?? '#8b7cf6');
+    document.documentElement.style.setProperty('--accent', accentPreview.colorFor(space));
   });
 
   // Session autosave: written atomically by the backend, debounced. Incognito windows keep
@@ -277,7 +280,13 @@
   style:--lay-panel-ms="{motion.panel}ms"
   style:--lay-bar-ease={motion.fold ? 'ease-in-out' : 'var(--zen-spring)'}
   oncontextmenu={(e) => {
-    if (!(e.target as HTMLElement).closest('input, textarea, [contenteditable]')) e.preventDefault();
+    // More specific menus win. Leave text editing, spelling and selected text to Chromium.
+    if (e.defaultPrevented || !(e.target instanceof Element)) return;
+    if (e.target.closest('input, textarea, [contenteditable]') || window.getSelection()?.toString()) return;
+    e.preventDefault();
+    if (!e.target.closest('[role="dialog"], [role="alertdialog"], [role="menu"]')) {
+      ui.openMenu(e.clientX, e.clientY, appMenu());
+    }
   }}
 >
   <!-- The space's colour tints the window (Zen's workspace gradient), cross-fading on a switch. -->
@@ -306,6 +315,7 @@
 </div>
 
 <Onboarding />
+<ChromeTooltip glanceId={browser.glance?.tabId} popupId={extensions.activePopup?.tabId} />
 
 <style>
   /* Layout (Zen): the sidebar on the left, the page inset by the element separation (8px) on

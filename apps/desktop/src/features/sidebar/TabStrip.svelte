@@ -185,6 +185,7 @@
   {#if space}
     <button
       class="space"
+      aria-haspopup="menu"
       title={`${space.name} — space options`}
       onclick={(e) => {
         const p = below(e.currentTarget as HTMLElement);
@@ -206,6 +207,7 @@
         {@const members = folderTabs(folder)}
         <button
           class="folder"
+          aria-haspopup="menu"
           class:active={members.some((t) => t.id === activeId)}
           class:dropping={dnd.drag?.started && dnd.drag.target?.zone === 'folder' && dnd.drag.target.folderId === folder.id}
           title={`${folder.name} (${members.length})`}
@@ -257,6 +259,7 @@
       class="icon-btn"
       title="Menu"
       data-action="app-menu"
+      aria-haspopup="menu"
       onclick={(e) => {
         const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
         ui.openMenu(Math.max(4, r.right - 240), r.bottom + 6, appMenu());
