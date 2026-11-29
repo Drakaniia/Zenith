@@ -181,7 +181,16 @@ export function appMenu(): MenuItem[] {
       run: () => browser.reopenClosed(),
     },
     { separator: true },
-    { zoom: true, disabled: !live },
+    {
+      label: `Zoom (${Math.round((live?.zoom || 1) * 100)}%)`,
+      children: [
+        { label: "Zoom out", hint: hintFor("zoomOut"), disabled: !live, run: () => void runAction("zoomOut") },
+        { label: "Reset zoom to 100%", hint: hintFor("zoomReset"), disabled: !live, run: () => void runAction("zoomReset") },
+        { label: "Zoom in", hint: hintFor("zoomIn"), disabled: !live, run: () => void runAction("zoomIn") },
+      ],
+      disabled: !live,
+    },
+    { label: "Full screen", icon: "expand", hint: hintFor("fullscreen"), run: () => void runAction("fullscreen") },
     { separator: true },
     {
       label: "Find in page…",

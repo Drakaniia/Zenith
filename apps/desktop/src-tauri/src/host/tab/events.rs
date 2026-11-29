@@ -587,7 +587,7 @@ wrap_client! {
             Some(TabFindHandler::new(self.shared.clone()))
         }
         fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
-            Some(TabContextMenuHandler::new(self.shared.clone()))
+            Some(TabContextMenuHandler::new(self.shared.clone(), Default::default()))
         }
     }
 }

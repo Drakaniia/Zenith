@@ -15,8 +15,6 @@
     onchange,
   }: { value: number; expanded?: boolean; exclude?: number; onchange?: (id: number) => void } = $props();
 
-  let root: HTMLDivElement | undefined = $state();
-  let listOpen = $state(false);
   let adding = $state(false);
   let newName = $state('');
   let nameInput: HTMLInputElement | undefined = $state();
@@ -62,7 +60,6 @@
 
   function pick(id: number) {
     value = id;
-    listOpen = false;
     onchange?.(id);
   }
 
@@ -93,25 +90,25 @@
     }
   }
 
-  // Closes the menu on a press anywhere else.
-  $effect(() => {
-    if (!listOpen) return;
-    const away = (e: PointerEvent) => {
-      if (!root?.contains(e.target as Node)) listOpen = false;
-    };
-    window.addEventListener('pointerdown', away, true);
-    return () => window.removeEventListener('pointerdown', away, true);
-  });
+  function folderMenu(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const folder = (id: number, label: string) => ({ label, checked: id === value, run: () => pick(id) });
+    ui.openMenu(r.left, r.bottom + 4, [
+      ...ROOTS.filter((id) => id !== exclude).map((id) => folder(id, bookmarks.node(id)?.title || ROOT_TITLES[id])),
+      ...(recents.length ? [{ separator: true }, ...recents.map((f) => folder(f.id, f.title || 'Untitled folder'))] : []),
+      { separator: true },
+      { label: 'Choose…', run: () => (expanded = true) },
+    ]);
+  }
 </script>
 
-<div class="picker" bind:this={root}>
+<div class="picker">
   <div class="row">
     <button
       type="button"
       class="select"
-      aria-haspopup="listbox"
-      aria-expanded={listOpen}
-      onclick={() => (listOpen = !listOpen)}
+      aria-haspopup="menu"
+      onclick={folderMenu}
     >
       <Icon name={rootIcon(value)} size={16} />
       <span class="name ellipsis">{title}</span>
@@ -130,42 +127,6 @@
     </button>
   </div>
 
-  {#if listOpen}
-    <div class="menu glass" role="listbox">
-      {#each ROOTS as r (r)}
-        {#if r !== exclude}
-          <button type="button" role="option" aria-selected={value === r} class="opt" onclick={() => pick(r)}>
-            <span class="mark">{#if value === r}<Icon name="check" size={14} />{/if}</span>
-            <Icon name={rootIcon(r)} size={16} />
-            <span class="ellipsis">{bookmarks.node(r)?.title || ROOT_TITLES[r]}</span>
-          </button>
-        {/if}
-      {/each}
-      {#if recents.length}
-        <div class="sep"></div>
-        {#each recents as f (f.id)}
-          <button type="button" role="option" aria-selected={value === f.id} class="opt" onclick={() => pick(f.id)}>
-            <span class="mark"></span>
-            <Icon name="folder" size={16} />
-            <span class="ellipsis">{f.title || 'Untitled folder'}</span>
-          </button>
-        {/each}
-      {/if}
-      <div class="sep"></div>
-      <button
-        type="button"
-        class="opt"
-        onclick={() => {
-          listOpen = false;
-          expanded = true;
-        }}
-      >
-        <span class="mark"></span>
-        <Icon name="folderOpen" size={16} />
-        <span>Choose…</span>
-      </button>
-    </div>
-  {/if}
 
   {#if expanded}
     <div class="tree" role="tree" aria-label="Folders">
@@ -266,43 +227,7 @@
   .expander.on {
     background: var(--field-focus);
   }
-  .menu {
-    position: absolute;
-    z-index: 5;
-    left: 0;
-    right: 40px;
-    top: 36px;
-    padding: 4px;
-    border-radius: var(--r-panel);
-    corner-shape: var(--sq);
-  }
-  .opt {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 30px;
-    padding: 0 8px;
-    border-radius: var(--r-item);
-    corner-shape: var(--sq);
-    text-align: left;
-    font-size: 13px;
-  }
-  .opt:hover {
-    background: color-mix(in srgb, currentColor 9%, transparent);
-  }
-  .mark {
-    width: 14px;
-    display: grid;
-    place-items: center;
-    flex: none;
-    color: var(--text-2);
-  }
-  .sep {
-    height: 1px;
-    margin: 4px 2px;
-    background: color-mix(in srgb, currentColor 15%, transparent);
-  }
+
   .tree {
     margin-top: 8px;
     max-height: 190px;

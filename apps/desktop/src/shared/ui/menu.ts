@@ -28,8 +28,7 @@ export interface MenuItem {
   separator?: boolean;
   /** A greyed label with no action (a heading, or "(Empty)"). */
   heading?: boolean;
-  /** Zen's app-menu zoom row (− 100% + and full screen) for the active tab. */
-  zoom?: boolean;
+
   run?: (mods?: MenuMods) => void;
   /** A submenu, to any depth. A function builds it when it opens (big bookmark folders). */
   children?: MenuItem[] | (() => MenuItem[]);

@@ -436,7 +436,11 @@ impl Host {
                             }
                         }
                     }
-                } else if win.chrome_raised != Some(false) {
+                } else if win.chrome_raised != Some(false)
+                    || (win.layout.devtools.is_some() && GetWindow(win.chrome_hwnd, GW_HWNDNEXT).is_ok())
+                {
+                    // A newly shown DevTools child can be stacked behind the shell even if
+                    // the overlay flag hasn't changed. Restore the actual sibling order.
                     let _ = SetWindowPos(
                         win.chrome_hwnd,
                         Some(HWND_BOTTOM),

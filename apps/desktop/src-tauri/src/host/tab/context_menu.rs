@@ -1,6 +1,8 @@
 //! Page context menu via CEF `ContextMenuHandler`: "Download video/audio with Zenith…" and
-//! Zenith's link actions (background tab, Glance, split view, incognito window).
+//! Zenith's link actions (background tab, Glance, split view, incognito window), and the
+//! unprivileged PDF viewer's local actions.
 
+use std::cell::RefCell;
 use std::sync::Arc;
 
 use cef::*;
@@ -8,6 +10,7 @@ use cef::*;
 use super::{is_web, OpenRequest, TabShared};
 use crate::host::cef_app::cef_str;
 use crate::host::emit_tab;
+use crate::pdf::context_menu as pdf_menu;
 
 const CMD_DOWNLOAD_MEDIA: i32 = 26500;
 const CMD_LINK_BACKGROUND: i32 = 26501;
@@ -23,17 +26,19 @@ const IDC_INSPECT_ELEMENT: i32 = 50154;
 wrap_context_menu_handler! {
     pub(super) struct TabContextMenuHandler {
         shared: Arc<TabShared>,
+        pdf_target: RefCell<Option<pdf_menu::ViewerTarget>>,
     }
 
     impl ContextMenuHandler {
         fn on_before_context_menu(
             &self,
-            _browser: Option<&mut Browser>,
-            _frame: Option<&mut Frame>,
+            browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
             params: Option<&mut ContextMenuParams>,
             model: Option<&mut MenuModel>,
         ) {
             let (Some(params), Some(model)) = (params, model) else { return };
+            self.pdf_target.replace(pdf_menu::populate(browser.as_deref(), frame.as_deref(), params, model));
             let mtype = params.media_type();
             if mtype == ContextMenuMediaType::VIDEO || mtype == ContextMenuMediaType::AUDIO {
                 let label = if mtype == ContextMenuMediaType::VIDEO {
@@ -79,13 +84,16 @@ wrap_context_menu_handler! {
 
         fn on_context_menu_command(
             &self,
-            _browser: Option<&mut Browser>,
-            _frame: Option<&mut Frame>,
+            browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
             params: Option<&mut ContextMenuParams>,
             command_id: ::std::os::raw::c_int,
             _event_flags: EventFlags,
         ) -> ::std::os::raw::c_int {
             let Some(params) = params else { return 0 };
+            if pdf_menu::handle(self.pdf_target.take(), browser.as_deref(), frame.as_deref(), params, command_id) {
+                return 1;
+            }
             let id = self.shared.id();
             match command_id {
                 CMD_DOWNLOAD_MEDIA => {

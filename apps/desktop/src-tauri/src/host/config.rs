@@ -136,6 +136,9 @@ pub fn apply_config(cfg: RuntimeConfig) {
                 || c.split_trigger != cfg.split_trigger
                 || c.little_window_trigger != cfg.little_window_trigger;
             *c = cfg;
+            // Only a normal window applies config, after loading its saved preferences.
+            // No disk, COM or network work on this thread.
+            crate::media::delivery::configure(&c);
             changed
         }
         Err(_) => false,

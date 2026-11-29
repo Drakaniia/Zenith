@@ -7,6 +7,7 @@
 //! untrusted page with no IPC bridge, which reads and saves the file by that token only
 //! (`scheme.rs`).
 
+pub(crate) mod context_menu;
 pub mod scheme;
 
 use std::collections::HashMap;
