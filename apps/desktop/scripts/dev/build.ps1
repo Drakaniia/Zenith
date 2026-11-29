@@ -1,6 +1,7 @@
 # Builds the frontend and the CEF sandboxed debug (or release) bundle (zenith.dll + bootstrap.exe
 # renamed to zenith.exe + colocated CEF runtime DLLs + pruned en-US.pak locale).
-#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/build.ps1 [-Release]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/build.ps1 [-Release] [-Offline]
+# -Offline uses the local Cargo cache. Neither build profile downloads media tools.
 param(
   [switch]$Release,
   [switch]$Offline,
@@ -121,6 +122,11 @@ try {
   if (Test-Path $uiDst) { Remove-Item -Recurse -Force $uiDst }
   Copy-Item -Path $distSrc -Destination $uiDst -Recurse -Force
 
+  # Remove the previous build's generated bundle. An old helper here would hide
+  # first-launch behavior in development and must never enter the startup manifest.
+  $oldToolStage = Join-Path $dir 'media-tools'
+  if (Test-Path -LiteralPath $oldToolStage) { Remove-Item -LiteralPath $oldToolStage -Recurse -Force -ErrorAction Stop }
+
   if ($Release) {
     $pkg = Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
     $manifestFiles = [ordered]@{}
@@ -131,6 +137,7 @@ try {
         $manifestFiles[$rel] = (Get-FileHash -Path $full -Algorithm SHA256).Hash.ToLowerInvariant()
       }
     }
+
     $rtManifest = [ordered]@{
       version = $pkg.version
       cefVersion = '156.0.31+ge603d97+chromium-156.0.8078.100'

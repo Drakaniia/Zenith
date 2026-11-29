@@ -12,6 +12,8 @@
   import { copyText } from '$shared/clipboard';
   import { openInternal } from '$features/browser/target';
   import { kindLabel, mediaMeta, mediaTitle } from './media';
+  import { canConvertAudio, helperHint, toolAvailable } from './video/media-tools';
+  import { watchTools } from './video/watch-tools.svelte';
   import { displayHost } from '$shared/url';
   import type { AudioFormat, MediaItem, MediaReport } from './types';
   import type { IconName } from '$shared/ui/icons';
@@ -33,6 +35,12 @@
   let busy = $state<Record<string, boolean>>({});
   let anchor = $state<{ left: number; top: number; inline: boolean } | null>(null);
   let listEl: HTMLDivElement | undefined = $state();
+  const tools = watchTools(() => !!open);
+  const ffmpeg = $derived(toolAvailable('ffmpeg', tools.snapshot, settings.value.useFfmpeg, !!report?.ffmpeg));
+  const ytdlp = $derived(toolAvailable('ytdlp', tools.snapshot, settings.value.useYtdlp, !!report?.ytdlp));
+  $effect(() => {
+    if (!ffmpeg) for (const p of Object.values(picks)) if (p.audioFormat) p.audioFormat = '';
+  });
   let seq = 0;
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -65,6 +73,7 @@
       const r = await downloadsApi.mediaList(target.tabId, scan);
       if (mine !== seq) return;
       for (const item of r.items) ensurePick(`n:${item.id}`, item);
+
       report = r;
       if (target.hint) {
         await tick();
@@ -182,10 +191,11 @@
       const p = picks[key];
       const fmt: AudioFormat | null = p?.audioFormat || null;
       const audioOnly = variantIsAudio(key, item);
+      const track = audioOnly && !fmt ? null : p?.audio || null;
       if (probeId) {
-        await downloadsApi.mediaDownloadProbed(probeId, item.id, p?.variant || null, audioOnly ? null : p?.audio || null, fmt, target.tabId);
+        await downloadsApi.mediaDownloadProbed(probeId, item.id, p?.variant || null, track, fmt, target.tabId);
       } else {
-        await downloadsApi.mediaDownload(target.tabId, item.id, p?.variant || null, audioOnly ? null : p?.audio || null, fmt);
+        await downloadsApi.mediaDownload(target.tabId, item.id, p?.variant || null, track, fmt);
       }
       started[key] = true;
       if (thumb) {
@@ -197,19 +207,10 @@
     } catch (e) {
       const message = String(e);
       const already = message.startsWith('Already downloaded');
-      const needsFfmpeg = message.includes('Install FFmpeg');
+
       ui.toast(message, {
         icon: already ? 'check' : 'alert',
         timeout: already ? 4000 : 6500,
-        action: needsFfmpeg
-          ? {
-              label: 'Settings',
-              run: () => {
-                close();
-                openInternal('settings', 'downloads');
-              },
-            }
-          : undefined,
       });
     } finally {
       busy[key] = false;
@@ -264,9 +265,9 @@
           <h3>{anchor?.inline ? 'Download video' : 'Videos on this page'}</h3>
           <span class="sub ellipsis">{tabHost}</span>
         </div>
-        {#if report?.ytdlp && tabHost && shownItems.length > 0 && !probed}
-          <button class="btn ghost sm" title="Inspect this page with yt-dlp for more qualities" disabled={probing} onclick={() => void inspectWithYtdlp()}>
-            {probing ? 'Checking…' : 'yt-dlp'}
+        {#if ytdlp && tabHost && shownItems.some(({ item }) => !item.protected) && !probed}
+          <button class="btn ghost sm" title="Check the page URL for other formats with yt-dlp" disabled={probing} onclick={() => void inspectWithYtdlp()}>
+            {probing ? 'Checking…' : 'More formats'}
           </button>
         {/if}
         <button class="icon-btn sm" title="Search the page again" disabled={loading} onclick={() => void load(true)}>
@@ -276,7 +277,7 @@
       </header>
 
       {#if (!report && loading) || (probing && !shownItems.length)}
-        <div class="state"><span class="spinner"></span><p>{probing ? 'Inspecting with yt-dlp…' : 'Looking for videos…'}</p></div>
+        <div class="state"><span class="spinner"></span><p>{probing ? 'Checking the page URL…' : 'Looking for videos…'}</p></div>
       {:else if error}
         <div class="state"><Icon name="alert" size={22} /><p>{error}</p></div>
       {:else if shownItems.length}
@@ -300,7 +301,7 @@
                         {#each item.audioTracks as a (a.id)}<option value={a.id}>{a.label}</option>{/each}
                       </select>
                     {/if}
-                    {#if !item.live}
+                    {#if canConvertAudio(item, ffmpeg)}
                       <select class="field" aria-label="Format" bind:value={p.audioFormat}>
                         <option value="">{item.audioOnly ? 'Original audio' : 'Video'}</option>
                         <option value="m4a">Audio · M4A</option>
@@ -320,7 +321,7 @@
                 <button class="icon-btn sm" title="Copy media address" onclick={() => void copyLink(item)}><Icon name="link" size={14} /></button>
                 <button
                   class="btn primary go"
-                  disabled={item.protected || busy[key] || (item.live && item.kind === 'dash')}
+                  disabled={item.protected || busy[key] || (item.kind === 'ytdlp' && !ytdlp) || (item.live && item.kind === 'dash')}
                   title={item.live ? 'Record from now until you stop it in Downloads' : `Download ${p?.audioFormat ? p.audioFormat.toUpperCase() + ' audio' : kindLabel(item).toLowerCase()}`}
                   onclick={(e) => void download(key, item, probeId, e.currentTarget)}
                 >
@@ -336,6 +337,12 @@
             </div>
           {/each}
         </div>
+        {#if !ffmpeg && shownItems.some(({ item }) => !item.protected && !item.live)}
+          <p class="foot-note">Audio conversion needs FFmpeg. {helperHint('ffmpeg', tools.snapshot, settings.value.useFfmpeg)}</p>
+        {/if}
+        {#if !ytdlp && tabHost && shownItems.some(({ item }) => !item.protected)}
+          <p class="foot-note">Checking the page URL for more formats needs yt-dlp. {helperHint('ytdlp', tools.snapshot, settings.value.useYtdlp)}</p>
+        {/if}
         {#if report && report.drm > 0}
           <p class="foot-note"><Icon name="shield" size={12} /> A player on this page uses DRM; its video can't be saved.</p>
         {/if}
@@ -345,23 +352,18 @@
           {#if report && report.drm > 0}
             <p>This video is DRM-protected, so it can't be saved.</p>
           {:else if report && report.blobs > 0}
-            <p>This site streams via Media Source. Play the video briefly, or inspect it with yt-dlp.</p>
+            <p>Play the video briefly, then search again for its stream.</p>
           {:else}
-            <p>No direct streams found yet. Start playing the video, or inspect the page with yt-dlp.</p>
+            <p>No direct streams found yet. Start playing the video, then search again.</p>
+          {/if}
+          {#if report && !report.drm && tabHost && !ytdlp}
+            <p>Page URL lookup needs yt-dlp. {helperHint('ytdlp', tools.snapshot, settings.value.useYtdlp)}</p>
           {/if}
           <div class="state-actions">
-            {#if report?.ytdlp && tabHost}
+            {#if report && ytdlp && !report.drm && tabHost}
               <button class="btn primary" disabled={probing} onclick={() => void inspectWithYtdlp()}>
-                <Icon name="download" size={14} />Inspect with yt-dlp
+                <Icon name="film" size={14} />Check page URL
               </button>
-            {:else if tabHost && (!report || report.drm === 0)}
-              <button
-                class="btn primary"
-                onclick={() => {
-                  close();
-                  openInternal('settings', 'downloads');
-                }}>Install yt-dlp</button
-              >
             {/if}
             <button class="btn" disabled={loading} onclick={() => void load(true)}><Icon name="reload" size={14} />Search again</button>
           </div>
@@ -383,16 +385,7 @@
             </button>
           {/if}
         </div>
-        {#if report && !report.ffmpeg && shownItems.some(({ item }) => item.kind !== 'file')}
-          <button
-            class="hint"
-            title="Install FFmpeg in Settings for MP3/audio extraction, .ts conversion and stream merging."
-            onclick={() => {
-              close();
-              openInternal('settings', 'downloads');
-            }}>Install FFmpeg</button
-          >
-        {/if}
+
       </footer>
     </div>
   </div>

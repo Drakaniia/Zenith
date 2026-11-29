@@ -117,18 +117,26 @@ export type AudioFormat = "m4a" | "opus" | "mp3";
 
 export type MediaToolName = "ffmpeg" | "ytdlp";
 
-export interface MediaTools {
-  ffmpeg: string | null;
-  ffmpegManaged: boolean;
-  ytdlp: string | null;
-  ytdlpManaged: boolean;
+export type MediaToolSource = "custom" | "pinned" | "bundled" | "managed" | "path";
+
+/** Automatic helper delivery, independent of whether a fallback executable is usable. */
+export interface MediaToolDelivery {
+  state: "pending" | "checking" | "downloading" | "verifying" | "ready" | "deferred" | "failed" | "disabled";
+  received: number;
+  total: number | null;
+  reason: "offline" | "metered" | "unknownNetwork" | "dataSaver" | "retry" | "unsupported" | null;
 }
 
-export interface MediaToolProgress {
-  tool: MediaToolName;
-  stage: string;
-  received: number;
-  total: number;
+export interface MediaTools {
+  ffmpeg: string | null;
+  ffmpegSource: MediaToolSource | null;
+  /** Whether the old, separately managed copy exists (not necessarily the active copy). */
+  ffmpegManaged: boolean;
+  ffmpegDelivery: MediaToolDelivery;
+  ytdlp: string | null;
+  ytdlpSource: MediaToolSource | null;
+  ytdlpManaged: boolean;
+  ytdlpDelivery: MediaToolDelivery;
 }
 
 export interface MediaReport {

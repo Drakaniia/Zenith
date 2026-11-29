@@ -5,7 +5,6 @@ import type {
   DownloadItem,
   MediaReport,
   MediaToolName,
-  MediaToolProgress,
   MediaTools,
   TorrentFile,
   UrlProbeResult,
@@ -44,8 +43,6 @@ export const downloadsApi = {
   mediaTools: () => invoke<MediaTools>("media_tools"),
   mediaPickFfmpeg: () => invoke<string | null>("media_pick_ffmpeg"),
   mediaPickYtdlp: () => invoke<string | null>("media_pick_ytdlp"),
-  mediaInstallTool: (tool: MediaToolName) =>
-    invoke<string>("media_install_tool", { tool }),
   mediaRemoveTool: (tool: MediaToolName) =>
     invoke<void>("media_remove_tool", { tool }),
   mediaProbeUrl: (url: string, preferYtdlp = false) =>
@@ -90,7 +87,6 @@ declare module "../../platform/ipc" {
       hint: string;
       anchor?: { x: number; y: number; w: number; h: number; dpr: number };
     };
-    "media-tool-progress": MediaToolProgress;
     /** A torrent could not be added or resumed (shown as a toast). */
     "torrent-error": string;
     /** A download was skipped because the file is already downloaded (shown as a toast). */

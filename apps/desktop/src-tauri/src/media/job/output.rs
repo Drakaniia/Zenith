@@ -10,7 +10,7 @@ use super::fetch::{io_halt, Ctx, Halt};
 use super::state::CANCEL;
 use super::track::Track;
 use super::{AudioFormat, Job, Output, Source, PROTECTED};
-use crate::media::mp4;
+use crate::media::{mp4, tools::Tool};
 
 /// True when `ext` (or fMP4 audio) already matches `fmt` natively without needing FFmpeg.
 pub(crate) fn audio_matches_natively(fmt: AudioFormat, ext: &str, mp4: bool, source_is_audio: bool) -> bool {
@@ -98,7 +98,11 @@ impl Job {
         };
         Ok(Output {
             files: vec![v, a],
-            note: "Video and audio were saved as separate files (install FFmpeg to have them merged)".into(),
+            note: if ffmpeg.is_some() {
+                "FFmpeg could not merge these tracks. Video and audio were saved as separate files.".into()
+            } else {
+                format!("Video and audio were saved as separate files. {}", Tool::Ffmpeg.unavailable())
+            },
         })
     }
 
@@ -157,12 +161,10 @@ impl Job {
             let native_ext = if main.mp4 { "m4a" } else { main.ext.as_str() };
             return place(&main.part, dir, stem, native_ext).map(|f| Output {
                 files: vec![f],
-                note: format!("Saved as .{native_ext} (install FFmpeg in Settings for .{} conversion)", target_ext),
+                note: format!("Saved as .{native_ext} without conversion to .{target_ext}. {}", Tool::Ffmpeg.unavailable()),
             });
         }
-        Err(Halt::Failed(
-            "Install FFmpeg in Settings → Downloads to extract audio from this video".into(),
-        ))
+        Err(Halt::Failed(format!("Audio extraction needs FFmpeg. {}", Tool::Ffmpeg.unavailable())))
     }
 }
 

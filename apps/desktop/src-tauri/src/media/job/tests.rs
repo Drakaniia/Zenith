@@ -346,7 +346,7 @@ fn real_stream_from_env() {
     if entry.ends_with(".mpd") {
         media.add_dash(&url, crate::media::dash::parse(&text, &base).unwrap(), found());
     } else {
-        media.add_hls(&url, hls::parse(&text, &base).unwrap(), found());
+        media.add_hls(&url, hls::parse_for_detection(&text, &base).unwrap(), found());
     }
     let item = media.items().remove(0);
     println!("item: {} {:?} variants={:?} audio={:?}", item.kind, item.duration, item.variants.iter().map(|v| &v.label).collect::<Vec<_>>(), item.audio_tracks.len());

@@ -1,6 +1,6 @@
 //! Tiered URL probing and downloading for pasted links and fallback tab inspection:
 //! 1. Native Rust HTTP probe (direct files, HLS `.m3u8`, DASH `.mpd`, HTML `<video>`/`og:video`/JSON-LD)
-//! 2. Optional managed `yt-dlp` fallback for complex video sites (YouTube, TikTok, X, Twitch, etc.).
+//! 2. Optional `yt-dlp` fallback for complex video sites.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -187,7 +187,7 @@ fn probe_native(url: &str) -> Option<TabMedia> {
             Sniffed::Hls => {
                 let bytes = resp.bytes(MAX_MANIFEST_BYTES).ok()?;
                 let text = String::from_utf8_lossy(&bytes);
-                if let Ok(pl) = hls::parse(&text, &final_url) {
+                if let Ok(pl) = hls::parse_for_detection(&text, &final_url) {
                     media.add_hls(&final_url, pl, found(&final_url, ""));
                     return Some(media);
                 }
@@ -219,7 +219,7 @@ fn probe_native(url: &str) -> Option<TabMedia> {
             match detect::guess_from_url(&cand, false) {
                 Some(Sniffed::Hls) => {
                     if let Ok((text, resolved)) = client.text(&cand, &no_headers, MAX_MANIFEST_BYTES) {
-                        if let Ok(pl) = hls::parse(&text, &resolved) {
+                        if let Ok(pl) = hls::parse_for_detection(&text, &resolved) {
                             media.add_hls(&resolved, pl, found(&final_url, &title));
                         }
                     }
@@ -248,7 +248,8 @@ fn probe_native(url: &str) -> Option<TabMedia> {
 /// When `prefer_ytdlp` is true (e.g. "Inspect with yt-dlp" on a tab), tries `yt-dlp` directly.
 pub fn probe_url(raw_url: &str, prefer_ytdlp: bool) -> Result<UrlProbeResult, String> {
     let url = validate_probe_url(raw_url)?;
-    let ffmpeg = tools::find_ffmpeg().is_some();
+    let ffmpeg_bin = tools::find_ffmpeg();
+    let ffmpeg = ffmpeg_bin.is_some();
     let ytdlp_bin = tools::find_ytdlp();
     let ytdlp_ok = ytdlp_bin.is_some();
 
@@ -270,7 +271,7 @@ pub fn probe_url(raw_url: &str, prefer_ytdlp: bool) -> Result<UrlProbeResult, St
     }
 
     if let Some(bin) = ytdlp_bin {
-        let item = ytdlp::probe(&bin, &url)?;
+        let item = ytdlp::probe(&bin, ffmpeg_bin.as_deref(), &url)?;
         let items = vec![item.clone()];
         let probe_id = cache_probe(CachedProbe::Ytdlp(item));
         return Ok(UrlProbeResult {
@@ -289,7 +290,11 @@ pub fn probe_url(raw_url: &str, prefer_ytdlp: bool) -> Result<UrlProbeResult, St
         items: Vec::new(),
         ffmpeg,
         ytdlp: false,
-        hint: "No direct video stream found on this link. Install yt-dlp in Settings → Downloads to download from YouTube, TikTok, X, Twitch and 1,000+ sites.".into(),
+        hint: if prefer_ytdlp {
+            tools::Tool::Ytdlp.unavailable()
+        } else {
+            format!("No direct video stream found. {}", tools::Tool::Ytdlp.unavailable())
+        },
     })
 }
 
@@ -311,12 +316,12 @@ pub fn download_probed(
             let ua = sniff::default_user_agent();
             let req = media.request(&tab, item_id, variant.as_deref(), audio.as_deref(), fmt, &ua)?;
             if req.audio_format.is_some() && !req.source_is_audio && tools::find_ffmpeg().is_none() {
-                return Err("Install FFmpeg in Settings → Downloads to extract audio from this video".into());
+                return Err(format!("Audio extraction needs FFmpeg. {}", tools::Tool::Ffmpeg.unavailable()));
             }
             job::start(req)
         }
         CachedProbe::Ytdlp(item) => {
-            let bin = tools::find_ytdlp().ok_or("yt-dlp is no longer available; install it in Settings → Downloads")?;
+            let bin = tools::find_ytdlp().ok_or_else(|| tools::Tool::Ytdlp.unavailable())?;
             let ff = tools::find_ffmpeg();
             ytdlp::start_download(bin, ff, tab, item, variant.as_deref(), fmt)
         }

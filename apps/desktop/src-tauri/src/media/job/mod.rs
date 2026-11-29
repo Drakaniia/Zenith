@@ -218,7 +218,7 @@ pub fn download_dir() -> PathBuf {
         .unwrap_or_else(|| crate::host::paths().local.join("Downloads"))
 }
 
-/// FFmpeg from settings, Zenith's managed tools folder, or PATH, if the user allows it.
+/// FFmpeg selected by the media helper settings, when enabled and available.
 pub fn find_ffmpeg() -> Option<PathBuf> {
     super::tools::find_ffmpeg()
 }

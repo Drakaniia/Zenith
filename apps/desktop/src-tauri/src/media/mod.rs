@@ -7,7 +7,7 @@
 //!   their master playlist.
 //! - `job` downloads an item: plain files with resume, segmented streams in parallel, live HLS
 //!   recording, and merging of separate audio and video (natively for fragmented MP4, otherwise
-//!   with FFmpeg when it is installed).
+//!   with FFmpeg when available and enabled).
 //! - DRM-protected media (Encrypted Media Extensions, encrypted HLS, DASH ContentProtection,
 //!   Common Encryption) is detected and never downloaded.
 
@@ -23,6 +23,7 @@ pub mod sniff;
 pub mod tools;
 pub mod ytdlp;
 
+pub(crate) mod delivery;
 mod choices;
 mod naming;
 mod request;
@@ -76,7 +77,7 @@ pub struct MediaItem {
 pub enum Manifest {
     None,
     HlsMaster(hls::Master),
-    HlsMedia(hls::MediaPlaylist),
+    HlsMedia(hls::MediaSummary),
     Dash(dash::Mpd),
 }
 
@@ -203,7 +204,7 @@ pub fn download(
         .request(tab_id, item_id, variant.as_deref(), audio.as_deref(), fmt, &ua)?;
     // If extracting audio from a video (not already an audio-only stream) requires FFmpeg, fail fast.
     if request.audio_format.is_some() && !request.source_is_audio && tools::find_ffmpeg().is_none() {
-        return Err("Install FFmpeg in Settings → Downloads to extract audio from this video".into());
+        return Err(format!("Audio extraction needs FFmpeg. {}", tools::Tool::Ffmpeg.unavailable()));
     }
     if !shared.private && request.audio_format.is_none() {
         if let Some(name) = crate::downloads::already_downloaded(&request.source_url) {

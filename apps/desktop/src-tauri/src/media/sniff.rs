@@ -181,13 +181,13 @@ struct PendingManifest {
 }
 
 enum Parsed {
-    Hls(hls::Playlist),
+    Hls(hls::DetectedPlaylist),
     Dash(dash::Mpd),
 }
 
 fn parse_manifest(kind: Sniffed, text: &str, base: &str) -> Option<Parsed> {
     match kind {
-        Sniffed::Hls => hls::parse(text, base).ok().map(Parsed::Hls),
+        Sniffed::Hls => hls::parse_for_detection(text, base).ok().map(Parsed::Hls),
         Sniffed::Dash => dash::parse(text, base).ok().map(Parsed::Dash),
         Sniffed::File => None,
     }

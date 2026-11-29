@@ -62,6 +62,21 @@ jobs:
             exit 1
           }
 
+      # Maintainers audit complete corresponding source once per helper pair. Refuse to
+      # distribute the binaries without the matching archive, including on preview tags.
+      - name: Fetch the matching media-tool source distribution
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $pins = Get-Content apps/desktop/scripts/media-tools/windows-x64.json -Raw | ConvertFrom-Json
+          $yt = ($pins.artifacts | Where-Object installAs -eq 'yt-dlp.exe').sha256.Substring(0, 16)
+          $ff = ($pins.artifacts.members | Where-Object installAs -eq 'ffmpeg.exe').sha256.Substring(0, 16)
+          $name = "media-tools-source-$yt-$ff.zip"
+          gh release download media-tool-sources --pattern $name --dir $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw "Missing approved source archive $name; see the releasing guide." }
+          "MEDIA_SOURCE=$env:RUNNER_TEMP\$name" >> $env:GITHUB_ENV
+
       - name: Install NSIS
         shell: pwsh
         run: |
@@ -106,14 +121,16 @@ jobs:
           **Recommended:** download ``$stubName`` (small web installer — downloads, verifies, and installs the latest Zenith automatically).
           **Offline installer:** ``$($installer.Name)`` (per-user, no administrator rights, bundled CEF Chromium 156 runtime).
           Installed copies update themselves silently on exit and verify signatures against Zenith's pinned minisign key.
+          FFmpeg and yt-dlp are not in the installer. On an unmetered connection Zenith downloads the enabled tools in the background after launch. Their matching source is in the attached ``media-tools-source-*.zip``.
 
           **Upgrading from WebView2 (v0.1.x):** bookmarks, passwords, history, settings, profiles, and open tabs are preserved and backed up automatically. Website sign-ins, cookies, site storage, and extension data start fresh; your old WebView2 folder is left untouched.
           "@
 
-          $createArgs = @('release', 'create', $env:TAG, $stub, $installer.FullName, $sig, $manifest, $feed,
+          $createArgs = @('release', 'create', $env:TAG, $stub, $installer.FullName, $sig, $manifest, $feed, $env:MEDIA_SOURCE,
             '--title', "Zenith $($env:TAG)", '--notes', $notes, '--generate-notes')
           if ($env:IS_PREVIEW -eq 'true') { $createArgs += '--prerelease' }
           gh @createArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           # Mirror `preview.json` onto the rolling `preview` release so opted-in clients can fetch a stable URL.
           if ($env:IS_PREVIEW -eq 'true') {
