@@ -90,10 +90,10 @@ jobs:
           $pm = (Get-Content -Raw package.json | ConvertFrom-Json).packageManager
           Require-Version pnpm --version ('^' + [regex]::Escape($pm.Substring(5)) + '\s*$')
           Require-Version cbindgen --version '^cbindgen 0\.29\.4\b'
-          Require-Version nasm -v '^NASM version 2\.16\.03\b'
+          Require-Version nasm '-v' '^NASM version 2\.16\.03\b'
           Require-Version mozmake --version '^GNU Make 4\.4\.1\b'
           Require-Version makensis /VERSION '^v3\.'
-          Require-Version rustc -vV '(?m)^host: x86_64-pc-windows-msvc\s*$'
+          Require-Version rustc '-vV' '(?m)^host: x86_64-pc-windows-msvc\s*$'
           foreach ($tool in 'cargo','rustc','clang-cl') {
             $text = (& $tool --version | Out-String)
             $min = if ($tool -eq 'clang-cl') { [version]'19.0.0' } else { [version]'1.95.0' }
