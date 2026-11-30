@@ -29,12 +29,9 @@ jobs:
       commit: ${{ steps.version.outputs.commit }}
       setup: ${{ steps.version.outputs.setup }}
     steps:
-      - name: Require a version tag and configured signing secrets
-        env:
-          SIGNING_CONFIGURED: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
+      - name: Require a version tag
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]] || { echo 'Expected a version tag'; exit 1; }
-          [[ "${SIGNING_CONFIGURED,,}" == true ]] || { echo 'Release signing key and password are required'; exit 1; }
 
       - uses: actions/checkout@v4
         with:
@@ -157,17 +154,15 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/gecko-release
 
-      - name: Check transferred bytes and prepare verifier
+      - name: Check transferred bytes
         working-directory: ${{ runner.temp }}/gecko-release
         env:
           SHA256: ${{ needs.build.outputs.sha256 }}
         run: |
           test -s "$SETUP" && test ! -L "$SETUP" || exit 1
           printf '%s  %s\n' "$SHA256" "$SETUP" | sha256sum --strict --check -
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends minisign
 
-      - name: Sign and verify the offline installer
+      - name: Sign and verify the offline installer when configured
         working-directory: ${{ runner.temp }}/gecko-release
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -176,7 +171,15 @@ jobs:
           PUBLIC_KEY: RWStD5Vn+E2VnY8+EakxEGX1avbVhHg5iguv5N84gBsu2j894aiYwWpU
         run: |
           set -euo pipefail
+          if [[ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" && -z "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}" ]]; then
+            echo "Signing secrets not configured; skipping minisign"
+            exit 0
+          fi
           : "${TAURI_SIGNING_PRIVATE_KEY:?Missing signing key}" "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:?Missing password}"
+          if ! command -v minisign >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends minisign
+          fi
           umask 077
           key=$(mktemp)
           trap 'rm -f "$key"' EXIT
@@ -188,12 +191,18 @@ jobs:
           minisign -S -s "$key" -m "$SETUP" -x "$SETUP.sig" <<< "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
           minisign -V -P "$PUBLIC_KEY" -m "$SETUP" -x "$SETUP.sig"
 
-      - name: Publish only the verified Gecko setup and detached signature
+      - name: Publish the verified Gecko setup
         working-directory: ${{ runner.temp }}/gecko-release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          assets=("$SETUP")
+          sig_note="This build is unsigned."
+          if [[ -f "$SETUP.sig" ]]; then
+            assets+=("$SETUP.sig")
+            sig_note="The .sig is a detached minisign signature, not a Windows code-signing certificate."
+          fi
           flags=(--verify-tag --latest=false)
           if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
-          notes="Download $SETUP for a standalone, per-user Windows x64 install of Zenith Gecko. The .sig is a detached minisign signature, not a Windows code-signing certificate. This uses a separate profile; it does not migrate or automatically update existing Zenith installs. Uninstall a previous Gecko build before reinstalling."
-          gh release create "$TAG" "$SETUP" "$SETUP.sig" "${flags[@]}" --title "Zenith Gecko $TAG" --notes "$notes"
+          notes="Download $SETUP for a standalone, per-user Windows x64 install of Zenith Gecko. $sig_note This uses a separate profile; it does not migrate or automatically update existing Zenith installs. Uninstall a previous Gecko build before reinstalling."
+          gh release create "$TAG" "${assets[@]}" "${flags[@]}" --title "Zenith Gecko $TAG" --notes "$notes"

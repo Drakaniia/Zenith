@@ -26,12 +26,12 @@ function run(script: string, env: Record<string, string>) {
   return result;
 }
 
-test('release preflight rejects missing credentials and non-version refs', () => {
-  const script = block('Require a version tag and configured signing secrets');
-  for (const [TAG, SIGNING_CONFIGURED, expected] of [
-    ['v1.2.3', 'true', 0], ['v1.2.3-preview.1', 'true', 0],
-    ['v1.2.3', 'false', 1], ['refs/heads/main', 'true', 1], ['v1.2.3;whoami', 'true', 1],
-  ] as const) assert.equal(run(script, { TAG, SIGNING_CONFIGURED }).status, expected);
+test('release preflight rejects non-version refs', () => {
+  const script = block('Require a version tag');
+  for (const [TAG, expected] of [
+    ['v1.2.3', 0], ['v1.2.3-preview.1', 0],
+    ['refs/heads/main', 1], ['v1.2.3;whoami', 1],
+  ] as const) assert.equal(run(script, { TAG }).status, expected);
   assert.match(workflow, /node scripts\/release\.mjs --check "\$TAG"/);
 });
 
@@ -47,14 +47,17 @@ test('only a source-built, smoke-tested Gecko setup crosses the job boundary', (
   assert.match(commands['gecko:smoke:source'], /smoke\.py --source-build/);
 });
 
-test('publication requires intact transferred bytes and signature against the pinned key', () => {
+test('publication requires intact transferred bytes and verifies signature when configured', () => {
   const publish = workflow.split('\n  publish:\n')[1];
   assert.match(publish, /sha256sum --strict --check -[\s\S]*minisign -S[\s\S]*minisign -V[\s\S]*gh release create/);
   assert.doesNotMatch(publish, /continue-on-error|if: always\(\)/);
   const publicKey = Buffer.from(updater.match(/const PUBKEY_B64: &str = "([^"]+)"/)![1], 'base64').toString().trim().split('\n').pop();
   assert.equal(publish.match(/PUBLIC_KEY: (\S+)/)?.[1], publicKey);
-  const sign = block('Sign and verify the offline installer');
-  // An empty password cannot reach even the mocked signer.
+  const sign = block('Sign and verify the offline installer when configured');
+  // Missing both secrets skips signing cleanly.
+  const unsigned = run('minisign() { exit 77; }\n' + sign, { TAURI_SIGNING_PRIVATE_KEY: '', TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '' });
+  assert.equal(unsigned.status, 0);
+  // Half-configured secrets fail without reaching the signer.
   for (const env of [{ TAURI_SIGNING_PRIVATE_KEY: 'unused', TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '' }, { TAURI_SIGNING_PRIVATE_KEY: '', TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'unused' }]) {
     const result = run('minisign() { exit 77; }\n' + sign, env);
     assert.equal(result.status, 1);
@@ -63,14 +66,14 @@ test('publication requires intact transferred bytes and signature against the pi
 });
 
 test('stable and preview releases leave both legacy updater endpoints untouched', () => {
-  const publish = block('Publish only the verified Gecko setup and detached signature');
+  const publish = block('Publish the verified Gecko setup');
   for (const TAG of ['v1.2.3', 'v1.2.3-preview.1']) {
     const SETUP = `ZenithGecko_${TAG.slice(1)}_x64-setup.exe`;
     const { status, stdout } = run('gh() { printf "%s\\n" "$@"; }\n' + publish, { TAG, SETUP });
     assert.equal(status, 0);
     const args = stdout.trimEnd().split('\n');
     assert.deepEqual(args.slice(0, args.indexOf('--title')), [
-      'release', 'create', TAG, SETUP, `${SETUP}.sig`, '--verify-tag', '--latest=false', ...(TAG.includes('-') ? ['--prerelease'] : []),
+      'release', 'create', TAG, SETUP, '--verify-tag', '--latest=false', ...(TAG.includes('-') ? ['--prerelease'] : []),
     ]);
     assert.doesNotMatch(stdout, /latest\.json|preview\.json|Zenith(?:Preview)?Setup\.exe/);
   }
