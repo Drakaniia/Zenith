@@ -1,0 +1,24 @@
+{
+  "format": "zenith-bookmarks",
+  "version": 1,
+  "created": 1700100000000,
+  "roots": {
+    "toolbar": [
+      {"kind":"folder","title":"資料 & design","created":1700000000001,"modified":1700000009900,"spaces":["research"],"children":[
+        {"kind":"bookmark","title":"Z — index","url":"https://zenith.invalid/index?one=1&two=2#here","tags":["design","日本語"],"keyword":"zfixture","spaces":["design","research"],"created":1700000001001,"modified":1700000001203},
+        {"kind":"separator","title":"","created":1700000002002,"modified":1700000002003},
+        {"kind":"folder","title":"A / B","created":1700000003001,"modified":1700000003500,"children":[
+          {"kind":"bookmark","title":"Copy one","url":"http://zenith.invalid/repeated","created":1700000003011,"modified":1700000003123}
+        ]}
+      ]},
+      {"kind":"bookmark","title":"A","url":"https://zenith.invalid/toolbar","created":1700000004001,"modified":1700000004222}
+    ],
+    "menu": [
+      {"kind":"folder","title":"Empty","created":1700000005001,"modified":1700000005002},
+      {"kind":"bookmark","title":"Copy two","url":"http://zenith.invalid/repeated","created":1700000005011,"modified":1700000005123}
+    ],
+    "other": [
+      {"kind":"bookmark","title":"","url":"https://zenith.invalid/untitled","created":1700000006001,"modified":1700000006234}
+    ]
+  }
+}
