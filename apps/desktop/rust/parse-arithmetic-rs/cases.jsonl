@@ -1,0 +1,427 @@
+{"fn":"parseArithmetic","args":["ünïcödé"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["hello"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ΣΊΣΥΦΟΣ"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":[""],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["😀"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["HELLO"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["emoji 👍🏽 mix"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["{name} has {count} itemssrc/a/b.ts"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["  padded  "],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["Hello World"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a..b"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ns:key.path"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["hello world"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["helloa"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["İstanbul"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["straße"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["abc"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["Hello Worldstraße"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a.b.c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["./x/**/*.json"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["tab\tseparated"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["日本語のテキスト"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a😀b😀c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ab"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["﻿bom"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["﻿bom./x/**/*.json"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["é"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["straße{name} has {count} items"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":[":"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a:b:c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["src/a/b.ts"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["{name} has {count} itemsé"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a:b:ca😀b😀c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["straßea😀b😀c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["日本語のテキスト./x/**/*.json"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["{name} has {count} items"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["./x/**/*.jsonstraße"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["line1\nline2"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["trailing."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ΣΊΣΥΦΟΣ日本語のテキスト"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":[":straße"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a.b.csrc/a/b.ts"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ünïcödéhello"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["key_name-1"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["😀日本語のテキスト"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["  padded  ./x/**/*.json"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["abcline1\nline2"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ünïcödéabc"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["Hello Worldtab\tseparated"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["é:"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a.b.cHELLO"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ΣΊΣΥΦΟΣa"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["😀a.b.c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ünïcödé日本語のテキスト"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["﻿bomab"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["aHello World"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["abΣΊΣΥΦΟΣ"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["hello日本語のテキスト"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["日本語のテキストa😀b😀c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["Hello Worldemoji 👍🏽 mix"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["hello worldemoji 👍🏽 mix"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":[".leading"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["straße./x/**/*.json"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["straße﻿bom"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["emoji 👍🏽 mixemoji 👍🏽 mix"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ΣΊΣΥΦΟΣ﻿bom"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a.b.ca..b"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["abcHello World"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["key_name-1hello world"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["abca"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["./x/**/*.jsonab"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["src/a/b.ts﻿bom"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["line1\nline2:"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["{name} has {count} items{name} has {count} items"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["./x/**/*.jsona:b:c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ünïcödé./x/**/*.json"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["Hello World.leading"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ünïcödéİstanbul"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["éünïcödé"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["hello worldİstanbul"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":[":trailing."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["aünïcödé"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["hello worldab"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["helloa.b.c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a.b.cns:key.path"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["tab\tseparateda😀b😀c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["﻿bomHELLO"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["  padded  trailing."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["hello:"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["./x/**/*.jsonns:key.path"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["﻿bomkey_name-1"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["😀trailing."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["é.leading"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["éstraße"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["line1\nline2ns:key.path"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ünïcödéé"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ünïcödékey_name-1"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["key_name-1HELLO"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a:b:cab"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ns:key.path{name} has {count} items"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":[":key_name-1"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["./x/**/*.json:"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["  padded  HELLO"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["HELLOtrailing."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["{name} has {count} itemsstraße"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["tab\tseparateda..b"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["Hello World:"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["line1\nline2Hello World"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":[":😀"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["﻿boma..b"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ünïcödéa"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["trailing.Hello World"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ünïcödéa..b"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a..btrailing."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["日本語のテキストİstanbul"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ns:key.pathtrailing."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["./x/**/*.json日本語のテキスト"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["aemoji 👍🏽 mix"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["key_name-1emoji 👍🏽 mix"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["hello world日本語のテキスト"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["abcsrc/a/b.ts"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["éhello world"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["hello worldΣΊΣΥΦΟΣ"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["./x/**/*.jsonΣΊΣΥΦΟΣ"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["﻿boma"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":[":src/a/b.ts"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["  padded  emoji 👍🏽 mix"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["日本語のテキストns:key.path"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["hello worldabc"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ékey_name-1"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["😀hello"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ns:key.pathstraße"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["İstanbulhello"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["src/a/b.tsHELLO"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["日本語のテキストhello"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["atab\tseparated"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["tab\tseparateda"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["tab\tseparatedstraße"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a:b:c😀"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a😀b😀cİstanbul"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":[".leadingİstanbul"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["src/a/b.tsé"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a..bab"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["abHELLO"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ΣΊΣΥΦΟΣHELLO"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a.b.cΣΊΣΥΦΟΣ"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["İstanbulsrc/a/b.ts"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ns:key.pathHello World"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":[".leadingtab\tseparated"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["  padded  a:b:c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["﻿boma😀b😀c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ünïcödéemoji 👍🏽 mix"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ünïcödé  padded  "],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a.b.c:"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["abhello"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["HELLOa:b:c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["İstanbulline1\nline2"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["helloİstanbul"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["emoji 👍🏽 mixİstanbul"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ünïcödé:"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ΣΊΣΥΦΟΣ😀"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["{name} has {count} itemsa😀b😀c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["İstanbulns:key.path"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a:b:c日本語のテキスト"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["hello world./x/**/*.json"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ΣΊΣΥΦΟΣ{name} has {count} items"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["é日本語のテキスト"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["key_name-1trailing."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ΣΊΣΥΦΟΣa..b"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a.leading"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["line1\nline2.leading"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["Hello World./x/**/*.json"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["emoji 👍🏽 mixtab\tseparated"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["abtrailing."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["hello worlda😀b😀c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":[":a😀b😀c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ΣΊΣΥΦΟΣa:b:c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["aline1\nline2"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["abünïcödé"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["aab"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["﻿bom{name} has {count} items"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["hello worldns:key.path"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a﻿bom"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ns:key.path😀"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["HELLOhello world"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["tab\tseparated﻿bom"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["éΣΊΣΥΦΟΣ"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["İstanbulHello World"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["line1\nline2trailing."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["abc日本語のテキスト"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ns:key.pathab"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["HELLOünïcödé"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ns:key.patha.b.c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["tab\tseparatedline1\nline2"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["日本語のテキスト  padded  "],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["{name} has {count} itemsline1\nline2"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a.b.cline1\nline2"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a.b.chello world"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["héllo wörld"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["👍🏽 thumbs"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["日本語"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ılık ırmak"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["👨‍👩‍👧 family"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a b"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a😀b"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a²b x½ y①"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["aⅠb Ⅻ"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a𐐀b 𝐀bc"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["कि ٣٤"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["Iı İi"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["K K k"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ſ s S"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["x‍y 👨‍👩‍👧"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["a b c　d"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["١٢٣ ٤٥"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["𝟘𝟙 ²³"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["snake_case foo-bar o'neil"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ǅungla Ǆ"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["one\r\ntwo threefour"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["café café"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ΣΑΣ σας ς"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["w"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["we"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["wee"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["week"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weekl"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weekly"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weeklyp"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weeklypl"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weeklypla"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weeklyplan"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weeklyplann"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weeklyplanni"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weeklyplannin"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weeklyplanning"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weeklyplanningn"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weeklyplanningno"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weeklyplanningnot"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weeklyplanningnote"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weeklyplanningnotes"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["h"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ht"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["htt"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["http"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https:"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https:/"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://d"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://do"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://doc"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.e"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.ex"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.exa"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.exam"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.examp"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.exampl"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.example"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.example."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.example.o"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.example.or"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.example.org"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.example.org/"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.example.org/g"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.example.org/gu"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.example.org/gui"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.example.org/guid"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["https://docs.example.org/guide"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["wea"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weat"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weath"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weathe"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weather"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weatheri"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weatherin"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weatherinL"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weatherinLy"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weatherinLyo"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["weatherinLyon"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["c"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ca"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["caf"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["café"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["caféo"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["caféop"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["caféope"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["caféopen"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["caféopeni"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["caféopenin"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["caféopening"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["caféopeningh"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["caféopeningho"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["caféopeninghou"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["caféopeninghour"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["caféopeninghours"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["2"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["20"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["202"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["2026"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["2026c"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["2026ca"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["2026cal"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["2026cale"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["2026calen"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["2026calend"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["2026calenda"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["2026calendar"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["r"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["re"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rel"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rele"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["relea"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["releas"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["release"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["release-"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["release-4"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["release-4."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["release-4.2"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ru"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rus"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rust"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rusta"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rustas"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rustasy"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rustasyn"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rustasync"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rustasynce"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rustasyncex"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rustasyncexa"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rustasyncexam"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rustasyncexamp"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rustasyncexampl"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rustasyncexample"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["rustasyncexamples"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["e"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ex"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["exa"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["exam"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["examp"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["exampl"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["example"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["example."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["example.o"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["example.or"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["example.org"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["example.org/"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["example.org/a"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["example.org/a+"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["example.org/a+b"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["1"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["15"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["15E"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["15EU"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["15EUR"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["15EURt"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["15EURto"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["15EURtoG"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["15EURtoGB"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["15EURtoGBP"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["m"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["ma"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["map"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["mapo"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["mapof"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["mapof東"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["mapof東京"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["19"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["19."],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["19.9"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["19.95"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["19.95*"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["19.95*3"],"ok":59.849999999999994}
+{"fn":"parseArithmetic","args":["("],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["(4"],"error":"missing )"}
+{"fn":"parseArithmetic","args":["(48"],"error":"missing )"}
+{"fn":"parseArithmetic","args":["(48+"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["(48+2"],"error":"missing )"}
+{"fn":"parseArithmetic","args":["(48+27"],"error":"missing )"}
+{"fn":"parseArithmetic","args":["(48+27)"],"ok":75}
+{"fn":"parseArithmetic","args":["(48+27)/"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["(48+27)/5"],"ok":15}
+{"fn":"parseArithmetic","args":["2^"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["2^3"],"ok":8}
+{"fn":"parseArithmetic","args":["2^3^"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["2^3^2"],"ok":512}
+{"fn":"parseArithmetic","args":["10"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["10%"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["10%3"],"ok":1}
+{"fn":"parseArithmetic","args":["-"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["-2"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["-2^"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["-2^2"],"ok":-4}
+{"fn":"parseArithmetic","args":["."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":[".5"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":[".5+"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":[".5+."],"error":"expected a number"}
+{"fn":"parseArithmetic","args":[".5+.1"],"ok":0.6}
+{"fn":"parseArithmetic","args":[".5+.12"],"ok":0.62}
+{"fn":"parseArithmetic","args":[".5+.125"],"ok":0.625}
+{"fn":"parseArithmetic","args":["1/"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["1/0"],"error":"division by zero"}
+{"fn":"parseArithmetic","args":["0"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["0."],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["0.1"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["0.1+"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["0.1+0"],"ok":0.1}
+{"fn":"parseArithmetic","args":["0.1+0."],"ok":0.1}
+{"fn":"parseArithmetic","args":["0.1+0.2"],"ok":0.30000000000000004}
+{"fn":"parseArithmetic","args":["1."],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["1.0"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["1.02"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["1.025"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["1.025e"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["1.025e3"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["1.025e3-"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["1.025e3-5"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["1.025e3-50"],"ok":{"$num":"NaN"}}
+{"fn":"parseArithmetic","args":["2*"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["2*("],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["2*(7"],"error":"missing )"}
+{"fn":"parseArithmetic","args":["2*(7-"],"error":"expected a number"}
+{"fn":"parseArithmetic","args":["2*(7-4"],"error":"missing )"}
+{"fn":"parseArithmetic","args":["2*(7-4)"],"ok":6}

@@ -1,0 +1,17 @@
+ac_add_options --enable-project=browser
+ac_add_options --target=x86_64-pc-windows-msvc
+ac_add_options --with-branding=browser/branding/zenith
+ac_add_options --with-app-basename=Zenith
+ac_add_options --with-user-appdir=Zenith
+ac_add_options --with-distribution-id=dev.zenith.browser.gecko
+export MOZ_APP_REMOTINGNAME=zenith
+ac_add_options --with-app-name=zenith
+ac_add_options --disable-updater
+ac_add_options --disable-maintenance-service
+ac_add_options --disable-debug-symbols
+# Both build and stage-package read this file; neither relies on a caller's crate checkout.
+export WASI_SYSROOT="$topsrcdir/../native-tools/wasi-sysroot-26.0"
+export WASM_CC="clang -resource-dir=\"$topsrcdir/../native-tools/wasi-resources\""
+export WASM_CXX="clang++ -resource-dir=\"$topsrcdir/../native-tools/wasi-resources\""
+export MOZ_WINDOWS_RS_DIR="$topsrcdir/../native-tools/windows-0.62.2"
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/../obj-zenith-win64

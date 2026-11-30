@@ -1,0 +1,30 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/features/palette/calculator/arithmetic.ts",
+  "language": "ts",
+  "kind": "wasm",
+  "crate_name": "parse-arithmetic-rs",
+  "exports": [
+    {
+      "name": "parseArithmetic",
+      "file": "src/features/palette/calculator/arithmetic.ts",
+      "line": 3,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": []
+}

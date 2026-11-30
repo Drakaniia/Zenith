@@ -6,7 +6,7 @@ import '../landing/landing.css';
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const repo = 'https://github.com/Drakaniia/Zenith';
-const download = `${repo}/releases/latest`;
+const download = `${base}getting-started/install/`;
 const features = [
 	{ key: 'spaces', title: 'Spaces', media: 'spaces', text: 'Tabs live in a sidebar. Group them into spaces, each with its own name, emoji and accent colour.' },
 	{ key: 'compactMode', title: 'Compact Mode', media: 'compact-mode', text: 'Press Ctrl+Alt+C and the page fills the window. The sidebar and toolbar float in from the edges when you need them.' },
@@ -21,7 +21,7 @@ const features = [
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>Zenith: a lighter way to browse</title>
-		<meta name="description" content="Zenith is a lightweight, Zen-style web browser for Windows 11. No telemetry, no accounts." />
+		<meta name="description" content="Build and run Zenith on Windows 11 with native Gecko, or find documentation for the older CEF browser." />
 		<link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
 		<script is:inline>
 			document.documentElement.dataset.theme =
@@ -77,7 +77,7 @@ const features = [
 					<div class="hero-main">
 						<div>
 							<h1><b>a</b> <b>lighter</b><br /><b>way</b> <b>to</b> <b class="italic">browse</b></h1>
-							<p><span>A lightweight, Zen-style web browser for Windows 11.</span> <span>No telemetry, no accounts. Just your tabs, out of your way.</span></p>
+							<p><span>A Zen-style browser for Windows 11.</span> <span>The default Windows build uses native Gecko. <a href={`${base}contributing/building/`}>Build and run it locally.</a></span></p>
 						</div>
 						<div class="ctas">
 							<div><a href={download} class="btn btn-dark">Download for Windows<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></a></div>
@@ -94,7 +94,7 @@ const features = [
 
 			<section id="features">
 				<p class="title"><span class="title-line">Built</span> <span class="title-line">for</span> <span class="title-line">focus</span></p>
-				<p class="feature-description-text">Zenith keeps the browser out of your way. Tabs live in a sidebar, the page gets the room, and every tool is one shortcut away.</p>
+				<p class="feature-description-text">These guides and screenshots describe the legacy CEF host. For the native Gecko browser, start with the <a href={`${base}contributing/gecko-development/`}>Gecko development guide</a>.</p>
 				<div class="features-body">
 					<div class="features-col">
 						<div class="feature-tabs">
@@ -120,7 +120,7 @@ const features = [
 						<p><span class="dim">Zenith stands on the shoulders of these projects. They do the heavy lifting.<br />You can be part of this journey too by <a href={repo} class="link">contributing on GitHub</a>!</span></p>
 					</div>
 					<div class="logos">
-						<a href="https://github.com/chromiumembedded/cef" target="_blank" rel="noopener">Chromium</a>
+						<a href="https://github.com/zen-browser/desktop" target="_blank" rel="noopener">Zen Browser (Gecko)</a>
 						<a href="https://www.rust-lang.org/" target="_blank" rel="noopener">Rust</a>
 						<a href="https://svelte.dev/" target="_blank" rel="noopener">Svelte</a>
 					</div>
@@ -143,7 +143,7 @@ const features = [
 			<div class="container footer-inner">
 				<section class="footer-intro">
 					<a href={base}><p class="footer-title">Zenith</p></a>
-					<p>A lightweight, Zen-style web browser for Windows 11. No telemetry, no accounts, just your tabs.</p>
+					<p>A Zen-style web browser for Windows 11.</p>
 				</section>
 				<section class="footer-cta">
 					<a href={download} class="btn btn-paper">Download<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></a>

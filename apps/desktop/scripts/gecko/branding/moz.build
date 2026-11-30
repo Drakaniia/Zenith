@@ -1,0 +1,15 @@
+DIRS += ["content", "locales"]
+DIST_SUBDIR = "browser"
+export("DIST_SUBDIR")
+
+JS_PREFERENCE_FILES += ["pref/firefox-branding.js"]
+FINAL_TARGET_FILES[".."] += [
+    "private_browsing.VisualElementsManifest.xml",
+    "zenith.VisualElementsManifest.xml",
+]
+FINAL_TARGET_FILES.VisualElements += [
+    "PrivateBrowsing_150.png",
+    "PrivateBrowsing_70.png",
+    "VisualElements_150.png",
+    "VisualElements_70.png",
+]

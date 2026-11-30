@@ -1,8 +1,35 @@
 # Zenith
 
-A lightweight, Zen-style web browser for Windows 11, powered by a bundled Chromium Embedded Framework (CEF) runtime, a Rust backend, and a Svelte 5 interface.
+Zenith is a Windows 11 x64 browser. The default Windows build compiles Gecko from pinned Zen Browser sources and loads Zenith's Svelte browsing controls in the browser window. The older Chromium Embedded Framework (CEF) host is available separately.
 
-Documentation: https://drakaniia.github.io/Zenith/
+## Build and run on Windows
+
+Install the [Windows Gecko build prerequisites](apps/docs/src/content/docs/contributing/gecko-development.md) first. In PowerShell, from the repository root:
+
+```powershell
+pnpm install
+pnpm app:build    # compile the browser from source; does not make an installer
+pnpm app:dev      # check and launch the compiled zenith.exe; does not rebuild it
+```
+
+`app:dev` uses `.gecko-work/source-shell-profile`, not an installed Zenith, Zen or Firefox profile. If the native build is missing or fails validation, the launcher stops rather than substituting CEF or a downloaded runtime.
+
+## Test and package
+
+Run `pnpm app:package` to make the per-user NSIS installer. Before staging any files, it runs two tests against the compiled browser, each with a disposable profile:
+
+1. `pnpm gecko:smoke:source` checks browsing on loopback pages and restores tabs after a restart.
+2. `pnpm gecko:bookmarks:source` checks bookmark imports in Gecko’s Places database using fixture data, not your bookmarks.
+
+If either test fails, packaging stops. You can run either command separately to investigate.
+
+The expected local installer is `.gecko-work/installers/ZenithGecko_<version>_x64-setup.exe`. For a published build, look for that asset on a [specific GitHub release](https://github.com/Drakaniia/Zenith/releases); older tags may contain only CEF. The Gecko installer uses a separate profile and is not an in-place upgrade or an automatic update for CEF. See [installing](apps/docs/src/content/docs/getting-started/install.md) and [releasing](apps/docs/src/content/docs/contributing/releasing.md).
+
+The [build and test guide](apps/docs/src/content/docs/contributing/building.md) covers workspace checks and troubleshooting links. To preview the [documentation](https://drakaniia.github.io/Zenith/) locally, run `pnpm docs:dev`; to build it, run `pnpm docs:build`.
+
+## Legacy CEF host
+
+To work on the older host, use `pnpm legacy:cef:dev` or `pnpm legacy:cef:build` with the [CEF prerequisites](apps/docs/src/content/docs/contributing/building.md#legacy-cef-host). The feature list, measurements and shortcuts below describe that host; they are not a feature or performance comparison with Gecko.
 
 - **Vertical tabs** with favicons, audio indicators, drag to reorder, middle-click to close, sleeping and crashed states.
 - **Essentials and pinned tabs**: an icon grid shared across spaces, plus per-space pinned tabs that remember their original page.
@@ -25,7 +52,7 @@ Documentation: https://drakaniia.github.io/Zenith/
 - **Default browser** registration: links from other apps open as new tabs in the running window.
 - Light, dark or follow-Windows theme.
 
-## Numbers
+### CEF measurements
 
 |                                                                   | Measured (CEF 156 release)             | Budget   |
 | ----------------------------------------------------------------- | -------------------------------------- | -------- |
@@ -37,50 +64,7 @@ Documentation: https://drakaniia.github.io/Zenith/
 
 Details and method: [measurements](apps/docs/src/content/docs/contributing/measurements.md) and [CEF Phase 4 report](apps/docs/src/content/docs/contributing/cef-phase-4.md).
 
-## Requirements
-
-Windows 11 x64. No system WebView2 or external browser runtime is required; Zenith bundles its pinned CEF Chromium runtime.
-
-## Install
-
-Download `Zenith_<version>_x64-setup.exe` from [GitHub Releases](https://github.com/Drakaniia/Zenith/releases/latest). After that, Zenith updates itself: new versions download in the background and install silently when you close it. To publish a release, see [releasing](apps/docs/src/content/docs/contributing/releasing.md).
-
-To install a local build, run `apps\desktop\src-tauri\target\release\bundle\nsis\Zenith_<version>_x64-setup.exe` from `pnpm app:build` (per-user install, no administrator rights). It registers Zenith as a browser in **Settings › Apps › Default apps**. To make it the default, use **Settings › Default browser › Make default** in Zenith, which opens that Windows page (Windows does not let apps change the default silently).
-
-## Documentation
-
-The user guide and contributor docs are published at https://drakaniia.github.io/Zenith/. The website is built with Astro Starlight in `apps/docs` (pages in `apps/docs/src/content/docs`). Run `pnpm docs:dev` to preview it locally, or `pnpm docs:build` to build it.
-
-## Build from source
-
-Prerequisites: Rust 1.90+ with the MSVC toolchain, Node.js 22+, pnpm, NSIS (`makensis` for packaging), and a pinned CEF binary directory (`CEF_PATH` via `export-cef-dir --force`). Zenith is a pnpm monorepo (the browser in `apps/desktop`, the website in `apps/docs`); run these from the repository root. See [project structure](apps/docs/src/content/docs/contributing/project-structure.md) for where code lives.
-
-```powershell
-pnpm install
-pnpm app:dev      # development build with hot reload
-pnpm app:build    # release build + NSIS installer in apps\desktop\src-tauri\target\release\bundle\nsis
-```
-
-## Tests
-
-```powershell
-# From the repository root
-pnpm check            # svelte-check / TypeScript
-pnpm test             # UI unit tests (URL handling, fuzzy search, shortcut rules, ...) and release-script tests
-pnpm test:rust       # Rust unit tests (blocker, URL validation, storage, shortcuts, extensions,
-                      #  video downloader: HLS/DASH parsing, MP4 merging, downloads against a local server)
-pnpm check:structure  # file and folder size limits, import direction, no import cycles
-
-# End-to-end, against an isolated test instance (own profile, never touches your windows), from apps/desktop
-cd apps/desktop
-powershell -ExecutionPolicy Bypass -File scripts/dev/build.ps1
-powershell -ExecutionPolicy Bypass -File scripts/dev/run.ps1 -Fresh -SkipSetup
-node scripts/dev/e2e.mjs
-```
-
-The e2e suite (34 scenarios) drives the real app over the DevTools protocol: navigation, IPC isolation, webview placement, floating UI over pages, ad blocking, history, bookmarks, Glance, split view and closing a pane, drag-to-pin, Essentials across spaces, zoom, sleeping with scroll restore and the audio and download exemptions, find, permissions, popups, crash recovery, downloads, the video downloader (detection from page traffic, the button over a video, a stream saved byte-exact), extensions (including Chrome Web Store installs), compact mode, spaces, the shortcut editor (recording, conflicts, reserved keys), search suggestions, and session restore after a normal exit and after a forced kill.
-
-## Keyboard shortcuts (defaults)
+### CEF keyboard shortcuts (defaults)
 
 | Keys                                 | Action                                           |
 | ------------------------------------ | ------------------------------------------------ |
@@ -103,15 +87,15 @@ The e2e suite (34 scenarios) drives the real app over the DevTools protocol: nav
 
 All of them can be changed in **Settings › Keyboard shortcuts**. The full list is in the [keyboard shortcuts reference](apps/docs/src/content/docs/reference/keyboard-shortcuts.md).
 
-## Privacy
+### CEF privacy and storage
 
 No telemetry and no accounts. Zenith itself only goes online to refresh filter lists (weekly, easylist.to), for search suggestions if you turn them on (off by default), to download an extension when you install one from the Chrome Web Store, and to check for updates (Zenith's own on GitHub Releases, Web Store extensions' on Google's update service; both can be turned off). The new-tab page makes no network requests. The video downloader contacts the site you are on, and only that site: it downloads the media you choose, sending the site's cookies for that address as the page would. If WebView2 cannot hand over a streaming playlist the page has just loaded, it fetches that same playlist again to list the stream. Browsing data lives in `%LOCALAPPDATA%\dev.zenith.browser` and `%APPDATA%\dev.zenith.browser`, and can be cleared in **Settings › Privacy**.
 
-## How it works
+### CEF architecture
 
 See [architecture](apps/docs/src/content/docs/contributing/architecture.md): a bundled, Windows-sandboxed CEF Chromium process tree, trusted Svelte UI on `zenith://app/` with an authenticated bridge isolated from untrusted pages, native child page surfaces, Rust-owned SQLite/JSON storage, and async ad/cosmetic blocking + local Safe Browsing on CEF's IO thread.
 
-## Known limitations
+### CEF limitations
 
 - Windows 11 x64 only.
 - Extension compatibility is documented per CEF version in [CEF Phase 4 report](apps/docs/src/content/docs/contributing/cef-phase-4.md); full native `chrome.tabs.*` delegation requires building the custom CEF runtime in `cef-build/`.
