@@ -1,7 +1,7 @@
 {
   "name": "@zenith/desktop",
   "private": true,
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Zenith: a Windows browser built from the Zen/Gecko source with Svelte browser controls",
   "type": "module",
   "scripts": {
