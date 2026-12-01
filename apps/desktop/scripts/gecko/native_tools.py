@@ -195,8 +195,11 @@ def signed_sdk_dll(path):
     check = ("$s = Get-AuthenticodeSignature -LiteralPath $env:ZENITH_DXC; "
              "if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch "
              "'(^|, )O=Microsoft Corporation(,|$)') { exit 1 }")
+    # Strip PSModulePath so pwsh 7 callers don't break Windows PowerShell 5.1 module autoloading.
+    env = {k: v for k, v in os.environ.items() if k.upper() != 'PSMODULEPATH'}
+    env['ZENITH_DXC'] = str(path)
     return subprocess.run([str(ps), '-NoProfile', '-NonInteractive', '-Command', check],
-                          env={**os.environ, 'ZENITH_DXC': str(path)}, check=False).returncode == 0
+                          env=env, check=False).returncode == 0
 
 
 def stage_dxc(work, tmp):
