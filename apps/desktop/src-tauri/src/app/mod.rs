@@ -198,6 +198,9 @@ pub fn run_cef(h_instance: *mut c_void, sandbox_info: *mut c_void) -> i32 {
     settings.root_cache_path = CefString::from(cef_cache.to_string_lossy().as_ref());
     settings.cache_path = CefString::from(cef_cache.to_string_lossy().as_ref());
     settings.persist_session_cookies = 1;
+    // Drive CEF with our own Win32 message loop so closing the last RuntimeStyle::CHROME tab
+    // does not make Chromium quit CefRunMessageLoop while Zenith's Alloy chrome window is open.
+    settings.external_message_pump = 1;
     settings.background_color = 0x0000_0000;
     settings.log_severity = LogSeverity::WARNING;
     #[cfg(any(debug_assertions, feature = "remote-debug"))]
@@ -210,16 +213,24 @@ pub fn run_cef(h_instance: *mut c_void, sandbox_info: *mut c_void) -> i32 {
     host::init_browser_cdp_pipes();
     host::cef_app::set_initial_window(initial_label);
 
+    if let Err(e) = host::cef_app::init_message_pump() {
+        host::close_browser_cdp_pipes();
+        eprintln!("[zenith] init_message_pump failed: {e}");
+        return 1;
+    }
+
     let mut init_app = host::cef_app::create_app();
     if cef::initialize(Some(&main_args), Some(&settings), Some(&mut init_app), sandbox_info.cast()) == 0 {
+        host::cef_app::destroy_message_pump();
         host::close_browser_cdp_pipes();
         eprintln!("[zenith] cef::initialize failed");
         return 1;
     }
 
-    cef::run_message_loop();
+    host::cef_app::run_message_pump();
     host::close_browser_cdp_pipes();
     cef::shutdown();
+    host::cef_app::destroy_message_pump();
     0
 }
 

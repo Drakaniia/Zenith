@@ -494,7 +494,7 @@ pub fn close_all_for_exit() {
     .unwrap_or((Vec::new(), true));
 
     if empty {
-        cef::quit_message_loop();
+        super::cef_app::quit_message_pump();
         return;
     }
     for b in browsers {
@@ -504,9 +504,9 @@ pub fn close_all_for_exit() {
     }
     // Also ask Chromium to close any Chrome-owned windows created outside our client handlers.
     super::browser_cdp("Browser.close", "{}", |_| {});
-    // Safety net: quit the CEF message loop if any external browser stalls close.
+    // Safety net: quit the message pump if any external browser stalls close.
     crate::app::runtime::post_ui_delayed(2500, || {
-        cef::quit_message_loop();
+        super::cef_app::quit_message_pump();
     });
 }
 

@@ -234,6 +234,6 @@ pub(crate) fn untrack_browser(browser_id: i32) {
     })
     .unwrap_or(false);
     if should_quit {
-        cef::quit_message_loop();
+        cef_app::quit_message_pump();
     }
 }
