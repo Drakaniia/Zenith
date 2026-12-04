@@ -1,21 +1,48 @@
 ---
 title: Install Zenith
-description: Choose the Windows x64 Gecko installer and keep its profile separate from older CEF installations.
+description: System requirements, installing Zenith on Windows, automatic updates and uninstalling.
 sidebar:
   order: 1
 ---
 
-## Choose the Windows installer
+## Requirements
 
-On Windows 11 x64, open the [GitHub Releases list](https://github.com/Drakaniia/Zenith/releases) and check the assets for the version you want. The native Gecko installer is named **`ZenithGecko_<version>_x64-setup.exe`**. Older tags may offer only the CEF installer (`Zenith_<version>_x64-setup.exe`); it is a different browser host. If the tag has no Gecko asset, use the [local build instructions](../../contributing/building/) rather than substituting a CEF installer.
+- Windows 11 (64-bit).
 
-1. Run the Gecko installer for your Windows account. If you [built it locally](../../contributing/building/#test-the-native-browser-and-package-it), `pnpm app:package` writes it under `.gecko-work/installers/` only after the compiled browser passes the browsing smoke test and the disposable Places bookmark test.
-2. Open **Zenith Gecko** from the Start menu. Its launcher uses `%LOCALAPPDATA%\ZenithGeckoProfile`, not a Firefox, Zen or legacy Zenith profile. Bookmarks, sign-ins, passwords and extensions from the older host are not automatically migrated.
+Zenith bundles its own pinned CEF Chromium runtime and does not require Microsoft Edge WebView2. There are no macOS or Linux versions.
 
-## Replace or remove a Gecko build
+## Install
 
-There is no automatic upgrade through the CEF update feed. To replace a Gecko build, close the browser and uninstall **Zenith Gecko** from **Settings › Apps › Installed apps** before running another Gecko installer. The uninstaller leaves the dedicated Gecko profile in place; this is not a tested profile upgrade between versions. A packaged installation and a source checkout also use different profiles: `pnpm app:dev` uses `.gecko-work/source-shell-profile`.
+1. Download `Zenith_<version>_x64-setup.exe` from the [latest GitHub release](https://github.com/Drakaniia/Zenith/releases/latest).
+2. Run it. Zenith installs for your Windows account only, so you don't need administrator rights.
 
-## Already using legacy Zenith (CEF)?
+If you are upgrading from an older WebView2 release (v0.1.x), Zenith backs up and preserves your bookmarks, passwords, history, settings, profiles, and open tabs automatically, and leaves your legacy `WebView2` folder untouched. Website sign-ins, cookies, site storage, and extension data start fresh.
 
-Keep that installation and its data separate. The [first-run assistant](../first-run/), default-browser controls and **Settings › About** updater described for the older host do not establish equivalent behavior in Gecko. The [release guide](../../contributing/releasing/) explains why a Gecko installer is not an update payload for CEF.
+:::note
+The installer isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Choose **More info › Run anyway**. Updates aren't affected; Zenith verifies each update with its own signing key.
+:::
+
+When Zenith opens for the first time, the [setup assistant](../first-run/) walks you through a few choices. The Windows setup leaves out the optional FFmpeg and yt-dlp video helpers. On the first normal launch, Zenith fetches enabled helpers on an unmetered connection. You can browse and save direct streams without waiting; there’s no additional installer. See [Downloads and video](../../guides/downloads-and-video/#ffmpeg-and-yt-dlp) for status and controls.
+
+## Make Zenith your default browser
+
+The installer registers Zenith with Windows as a browser. To use it for links from other apps:
+
+1. In Zenith, open **Settings › Default browser** and choose **Make default**. The setup assistant offers the same button on its last step.
+2. Windows opens **Settings › Apps › Default apps**. Choose Zenith there. Windows doesn't let apps change the default browser on their own.
+
+Links you open from other apps then appear as new tabs in the Zenith window that's already open.
+
+## Updates
+
+Zenith updates itself. A minute after it starts, and then every six hours, it checks for a new version. A new version downloads in the background and its signature is checked before anything is installed.
+
+When an update is ready, a **Restart to update** button appears at the bottom of the sidebar. Either click it, or keep browsing: the update installs silently the next time you close Zenith. Your tabs come back after the restart.
+
+To check by hand, opt in to pre-release preview builds, or turn automatic updates off, go to **Settings › About**.
+
+## Uninstall
+
+Uninstall Zenith from **Windows Settings › Apps › Installed apps**. The uninstaller also removes Zenith from the Default apps list.
+
+Your browsing data stays in `%APPDATA%\dev.zenith.browser` and `%LOCALAPPDATA%\dev.zenith.browser`. Delete those folders if you want it gone too.

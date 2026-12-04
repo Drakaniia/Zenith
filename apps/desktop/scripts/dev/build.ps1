@@ -47,7 +47,7 @@ Get-ChildItem -Path $dir, (Join-Path $dir 'deps') -Filter '*.inuse-*' -ErrorActi
 
 Push-Location $root
 try {
-  & pnpm run legacy:cef:ui 2>&1 | Select-String -Pattern 'built in|error' | ForEach-Object { $_.Line }
+  & pnpm build 2>&1 | Select-String -Pattern 'built in|error' | ForEach-Object { $_.Line }
   if ($LASTEXITCODE -ne 0) { throw 'frontend build failed' }
 
   Push-Location (Join-Path $root 'src-tauri')

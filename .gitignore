@@ -11,6 +11,4 @@ spikes/*/.cef/
 .astro/
 apps/desktop/measurements/*.tmp
 .reanimate/
-.gecko-work/
-apps/desktop/dist-gecko/
 __pycache__/

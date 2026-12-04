@@ -32,9 +32,7 @@ jobs:
         run: pnpm check
       - name: Test frontend
         run: pnpm test
-      - name: Build Gecko browser controls
+      - name: Build frontend for Rust tests
         run: pnpm --filter @zenith/desktop build
-      - name: Build the legacy frontend for Rust host tests
-        run: pnpm --filter @zenith/desktop run legacy:cef:ui
       - name: Test backend
         run: pnpm test:rust

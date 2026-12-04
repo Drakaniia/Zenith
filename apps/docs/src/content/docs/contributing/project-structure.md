@@ -7,11 +7,10 @@ Zenith is a pnpm monorepo. Each app and package is its own workspace; the root o
 
 ```
 apps/
-  desktop/              Windows Gecko browser and legacy CEF host
+  desktop/              the browser (Tauri 2 + Svelte 5)
     src/                the chrome UI (TypeScript, Svelte)
-    src-tauri/          backend for the legacy desktop host (Rust)
-    scripts/gecko/      native source build, launcher, smoke test and packaging
-    scripts/dev/        legacy host dev scripts and test fixtures
+    src-tauri/          the backend (Rust)
+    scripts/            dev scripts: dev/ (build, run, e2e), measure*, gen-profile-avatars.mjs
     measurements/       generated performance data (see Measurements)
   docs/                 this website (Astro Starlight)
 packages/
@@ -19,7 +18,7 @@ packages/
 scripts/                release.mjs (version bump + tag), check-structure.mjs
 ```
 
-From the repository root, `pnpm app:build` compiles Gecko and `pnpm app:dev` runs that build. `pnpm app:package` makes the installer only after the source browsing and Places bookmark tests pass. See [building from source](../building/) for the prerequisites, checks and explicit legacy CEF commands. The host-specific UI and Rust layout below describes the older host; the Gecko entry point is `apps/desktop/src/app/gecko-main.ts`.
+Run everything from the repository root: `pnpm app:dev`, `pnpm app:build`, `pnpm check`, `pnpm test`, `pnpm test:rust`, `pnpm docs:dev`, `pnpm check:structure`.
 
 ## The UI: `apps/desktop/src/`
 

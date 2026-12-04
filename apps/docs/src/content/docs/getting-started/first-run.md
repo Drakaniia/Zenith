@@ -5,9 +5,7 @@ sidebar:
   order: 2
 ---
 
-This guide describes the **legacy CEF host**. For the default Gecko browser, see [Install Zenith](../install/).
-
-The first time you start the legacy host, a setup assistant opens over the window. It takes about a minute. Everything you choose can be changed later in [Settings](../../reference/settings/).
+The first time you start Zenith, a setup assistant opens over the window. It takes about a minute. Everything you choose can be changed later in [Settings](../../reference/settings/).
 
 The progress arc at the top shows where you are. Click an earlier step on it to go back, or use **Back**. Steps marked optional have a **Skip** button, which leaves that step's settings as they were. If you close Zenith halfway through, the assistant picks up at the same step next time.
 
