@@ -4485,7 +4485,7 @@ dependencies = [
 
 [[package]]
 name = "zenith"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "adblock",
  "aes-gcm",
