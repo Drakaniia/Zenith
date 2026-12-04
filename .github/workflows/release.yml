@@ -1,5 +1,7 @@
-# Tagged Windows releases are standalone Gecko installs. Keep GitHub's `latest`
-# pointer and the rolling `preview` release on the legacy updater-compatible line.
+# Publishes a CEF release when a version tag is pushed (cut one with `pnpm release <version>`).
+# Builds the bundled CEF NSIS installer on Windows, signs it with Zenith's minisign updater key,
+# publishes the GitHub Release, and updates `latest.json` (stable) or the rolling `preview` release
+# `preview.json` (prerelease tags containing `-`).
 name: Release
 
 on:
@@ -8,201 +10,119 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing version tag to build, e.g. v0.5.0 or v0.5.0-preview.1"
+        description: "Existing tag to (re)build, e.g. v0.2.0 or v0.2.0-preview.1"
         required: true
-        type: string
 
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
-  contents: read
-
-env:
-  TAG: ${{ inputs.tag || github.ref_name }}
+  contents: write
 
 jobs:
-  preflight:
-    runs-on: ubuntu-24.04
-    outputs:
-      commit: ${{ steps.version.outputs.commit }}
-      setup: ${{ steps.version.outputs.setup }}
-    steps:
-      - name: Require a version tag
-        run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]] || { echo 'Expected a version tag'; exit 1; }
-
-      - uses: actions/checkout@v4
-        with:
-          ref: refs/tags/${{ env.TAG }}
-          persist-credentials: false
-
-      - name: Bind the build to the versioned commit
-        id: version
-        run: |
-          node scripts/release.mjs --check "$TAG"
-          commit=$(git rev-parse HEAD)
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            [[ "$commit" == "$(git rev-parse "$GITHUB_SHA^{commit}")" ]] || exit 1
-          fi
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-          echo "setup=ZenithGecko_${TAG#v}_x64-setup.exe" >> "$GITHUB_OUTPUT"
-
-  build:
-    needs: preflight
-    # Trusted, single-use runner for protected release tags only; never share it
-    # with PRs. Provision a short workspace path, long paths, >=100 GiB free,
-    # VS C++ x86/x64 + ATL + Windows SDK (signed DXC), MozillaBuild, native
-    # mozmake 4.4.1, LLVM/clang-cl >=19, Rust MSVC >=1.95, cbindgen 0.29.4, NASM
-    # 2.16.03, Python 3.11, uv, NSIS 3, Node 24 and the repo's pinned pnpm.
-    # Size ZENITH_BUILD_JOBS to runner memory. Don't cache source/objdir/output.
-    runs-on: [self-hosted, windows, x64, gecko-builder]
-    timeout-minutes: 1080
-    defaults:
-      run:
-        shell: pwsh
-    outputs:
-      sha256: ${{ steps.artifact.outputs.sha256 }}
-      transfer-id: ${{ steps.transfer.outputs.artifact-id }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.preflight.outputs.commit }}
-          persist-credentials: false
-
-      - name: Check clean workspace and provisioned tools
-        run: |
-          if (Test-Path -LiteralPath .gecko-work) { throw 'Expected a fresh Gecko workspace' }
-          if ((Get-Item .).PSDrive.Free -lt 100GB) { throw 'Need at least 100 GiB free for the native build' }
-          foreach ($tool in 'python','uv','node','pnpm','clang','clang++','clang-cl','lld-link','wasm-ld','llvm-rc','llvm-lib','llvm-objdump','llvm-dlltool','cargo','rustc','cbindgen','nasm','mozmake','makensis','tar') {
-            $null = Get-Command $tool -CommandType Application -ErrorAction Stop
-          }
-          $mozilla = if ($env:MOZILLABUILD) { $env:MOZILLABUILD } else { 'C:\mozilla-build' }
-          if (-not (Test-Path -LiteralPath (Join-Path $mozilla 'start-shell.bat') -PathType Leaf)) { throw 'Missing MozillaBuild' }
-          # Use the SDK redistributable checked by build.py, not an ambient override.
-          if ($env:MOZ_WINDOWS_APP_SDK_DIR) { throw 'Remove MOZ_WINDOWS_APP_SDK_DIR; release builds use the pinned SDK' }
-          function Require-Version($tool, $flag, $pattern) {
-            $text = (& $tool $flag | Out-String)
-            if ($LASTEXITCODE -ne 0 -or $text -notmatch $pattern) { throw "Unexpected $tool $flag result: $text" }
-          }
-          Require-Version node --version '^v24\.'
-          $pm = (Get-Content -Raw package.json | ConvertFrom-Json).packageManager
-          Require-Version pnpm --version ('^' + [regex]::Escape($pm.Substring(5)) + '\s*$')
-          Require-Version cbindgen --version '^cbindgen 0\.29\.4\b'
-          Require-Version nasm '-v' '^NASM version 2\.16\.03\b'
-          Require-Version mozmake --version '^GNU Make 4\.4\.1\b'
-          Require-Version makensis /VERSION '^v3\.'
-          Require-Version rustc '-vV' '(?m)^host: x86_64-pc-windows-msvc\s*$'
-          foreach ($tool in 'cargo','rustc','clang-cl') {
-            $text = (& $tool --version | Out-String)
-            $min = if ($tool -eq 'clang-cl') { [version]'19.0.0' } else { [version]'1.95.0' }
-            if ($LASTEXITCODE -ne 0 -or $text -notmatch '(\d+\.\d+\.\d+)' -or [version]$Matches[1] -lt $min) { throw "Need $tool >= $min" }
-          }
-          python -c "import sys; sys.exit(sys.version_info[:2] != (3, 11))"
-          if ($LASTEXITCODE -ne 0) { throw 'Provision Python 3.11 on PATH' }
-
-      - run: pnpm install --frozen-lockfile
-      - name: Compile the pinned Gecko source and Zenith chrome
-        run: pnpm gecko:build
-      - name: Smoke-test the source build and package it with NSIS
-        run: pnpm gecko:package
-
-      - name: Identify the exact build output
-        id: artifact
-        env:
-          SETUP: ${{ needs.preflight.outputs.setup }}
-        run: |
-          $path = Join-Path '.gecko-work/installers' $env:SETUP
-          $file = Get-Item -LiteralPath $path -ErrorAction Stop
-          if ($file -isnot [IO.FileInfo] -or $file.Length -eq 0) { throw 'Missing or empty Gecko installer' }
-          "sha256=$((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
-
-      # Intermediate job handoff only. No signing credentials or write token on the builder.
-      - uses: actions/upload-artifact@v4
-        id: transfer
-        with:
-          name: gecko-build-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .gecko-work/installers/${{ needs.preflight.outputs.setup }}
-          include-hidden-files: true
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 3
-
-  publish:
-    needs: [preflight, build]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: write
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 90
     env:
-      SETUP: ${{ needs.preflight.outputs.setup }}
-      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      IS_PREVIEW: ${{ contains(github.event.inputs.tag || github.ref_name, '-') }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ env.TAG }}
-          persist-credentials: false
-      - name: Reject a moved tag
-        env:
-          BUILD_COMMIT: ${{ needs.preflight.outputs.commit }}
-        run: test "$(git rev-parse HEAD)" = "$BUILD_COMMIT"
+          ref: ${{ env.TAG }}
 
-      - uses: actions/download-artifact@v4
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
         with:
-          artifact-ids: ${{ needs.build.outputs.transfer-id }}
-          merge-multiple: true
-          path: ${{ runner.temp }}/gecko-release
+          node-version: 22
+          cache: pnpm
 
-      - name: Check transferred bytes
-        working-directory: ${{ runner.temp }}/gecko-release
-        env:
-          SHA256: ${{ needs.build.outputs.sha256 }}
-        run: |
-          test -s "$SETUP" && test ! -L "$SETUP" || exit 1
-          printf '%s  %s\n' "$SHA256" "$SETUP" | sha256sum --strict --check -
+      - uses: dtolnay/rust-toolchain@stable
 
-      - name: Sign and verify the offline installer when configured
-        working-directory: ${{ runner.temp }}/gecko-release
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check that the tag matches the app version
+        run: node scripts/release.mjs --check "$env:TAG"
+
+      - name: Check updater signing secrets
+        shell: pwsh
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # The same public key pinned by Zenith's existing minisign verifier.
-          PUBLIC_KEY: RWStD5Vn+E2VnY8+EakxEGX1avbVhHg5iguv5N84gBsu2j894aiYwWpU
         run: |
-          set -euo pipefail
-          if [[ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" && -z "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}" ]]; then
-            echo "Signing secrets not configured; skipping minisign"
-            exit 0
-          fi
-          : "${TAURI_SIGNING_PRIVATE_KEY:?Missing signing key}" "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:?Missing password}"
-          if ! command -v minisign >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends minisign
-          fi
-          umask 077
-          key=$(mktemp)
-          trap 'rm -f "$key"' EXIT
-          if [[ "$TAURI_SIGNING_PRIVATE_KEY" == 'untrusted comment:'* ]]; then
-            printf '%s\n' "$TAURI_SIGNING_PRIVATE_KEY" > "$key"
-          else
-            printf '%s' "$TAURI_SIGNING_PRIVATE_KEY" | tr -d '\r\n ' | base64 --decode > "$key"
-          fi
-          minisign -S -s "$key" -m "$SETUP" -x "$SETUP.sig" <<< "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
-          minisign -V -P "$PUBLIC_KEY" -m "$SETUP" -x "$SETUP.sig"
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY -or -not $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) {
+            Write-Error "TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets are required."
+            exit 1
+          }
 
-      - name: Publish the verified Gecko setup
-        working-directory: ${{ runner.temp }}/gecko-release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Install NSIS
+        shell: pwsh
         run: |
-          assets=("$SETUP")
-          sig_note="This build is unsigned."
-          if [[ -f "$SETUP.sig" ]]; then
-            assets+=("$SETUP.sig")
-            sig_note="The .sig is a detached minisign signature, not a Windows code-signing certificate."
-          fi
-          flags=(--verify-tag --latest=false)
-          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
-          notes="Download $SETUP for a standalone, per-user Windows x64 install of Zenith Gecko. $sig_note This uses a separate profile; it does not migrate or automatically update existing Zenith installs. Uninstall a previous Gecko build before reinstalling."
-          gh release create "$TAG" "${assets[@]}" "${flags[@]}" --title "Zenith Gecko $TAG" --notes "$notes"
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) { choco install -y nsis }
+
+      - name: Export pinned CEF runtime
+        shell: pwsh
+        run: |
+          $cefDir = "$env:RUNNER_TEMP\zenith-cef\156.0.31"
+          if (-not (Get-Command export-cef-dir -ErrorAction SilentlyContinue)) {
+            cargo install export-cef-dir --version 156.7.0 --locked
+          }
+          export-cef-dir --force "$cefDir"
+          "CEF_PATH=$cefDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding UTF8
+
+      - name: Build, package and sign CEF NSIS installer
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $argsList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'apps/desktop/scripts/package-nsis.ps1', '-CefDir', $env:CEF_PATH)
+          if ($env:IS_PREVIEW -eq 'true') { $argsList += '-Preview' }
+          & powershell @argsList
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $bundleDir = "apps/desktop/src-tauri/target/release/bundle/nsis"
+          $installer = Get-ChildItem $bundleDir -Filter "Zenith_*_x64-setup.exe" | Select-Object -First 1
+          $stubName = if ($env:IS_PREVIEW -eq 'true') { 'ZenithPreviewSetup.exe' } else { 'ZenithSetup.exe' }
+          $stub = Join-Path $bundleDir $stubName
+          $sig = "$($installer.FullName).sig"
+          $manifest = Join-Path $bundleDir "runtime-manifest.json"
+          $feedName = if ($env:IS_PREVIEW -eq 'true') { 'preview.json' } else { 'latest.json' }
+          $feed = Join-Path $bundleDir $feedName
+
+          $notes = @"
+          **Recommended:** download ``$stubName`` (small web installer — downloads, verifies, and installs the latest Zenith automatically).
+          **Offline installer:** ``$($installer.Name)`` (per-user, no administrator rights, bundled CEF Chromium 156 runtime).
+          Installed copies update themselves silently on exit and verify signatures against Zenith's pinned minisign key.
+          FFmpeg and yt-dlp are not in the installer. On an unmetered connection Zenith downloads the enabled tools in the background after launch.
+
+          **Upgrading from WebView2 (v0.1.x):** bookmarks, passwords, history, settings, profiles, and open tabs are preserved and backed up automatically. Website sign-ins, cookies, site storage, and extension data start fresh; your old WebView2 folder is left untouched.
+          "@
+
+          $createArgs = @('release', 'create', $env:TAG, $stub, $installer.FullName, $sig, $manifest, $feed,
+            '--title', "Zenith $($env:TAG)", '--notes', $notes, '--generate-notes')
+          if ($env:IS_PREVIEW -eq 'true') { $createArgs += '--prerelease' }
+          gh @createArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          # Mirror `preview.json` onto the rolling `preview` release so opted-in clients can fetch a stable URL.
+          if ($env:IS_PREVIEW -eq 'true') {
+            $exists = gh release view preview 2>$null
+            if ($LASTEXITCODE -ne 0) {
+              gh release create preview $feed $stub --prerelease --title "Zenith Preview Feed" --notes "Rolling preview update metadata pointer (latest prerelease: $($env:TAG))."
+            } else {
+              gh release upload preview $feed $stub --clobber
+            }
+          }
