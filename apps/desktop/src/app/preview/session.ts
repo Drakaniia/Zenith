@@ -237,12 +237,14 @@ function fakeLoad(id: string) {
 }
 
 /** Settings, session, import, ui_ready and tab commands. */
+const sitePermissions = new Map<string, Record<string, string>>();
+
 export function handleSession(cmd: string, a: Record<string, unknown>): unknown {
   switch (cmd) {
     case "settings_load":
       return settingsJson();
     case "session_load":
-      return firstRun ? null : session();
+      return { data: firstRun ? null : session(), keep: null, fresh: false };
     case "import_sources":
       return new Promise((r) =>
         setTimeout(
@@ -286,6 +288,18 @@ export function handleSession(cmd: string, a: Record<string, unknown>): unknown 
     case "tab_create":
       fakeLoad((a.args as { id: string }).id);
       return null;
+    case "tab_command": {
+      if (a.cmd !== "sitePermissions") return UNHANDLED;
+      const { origin, reset } = a.arg as { origin: string; reset?: string };
+      const states: Record<string, string> = sitePermissions.get(origin) ?? {
+        camera: "Ask", microphone: "Ask", location: "Ask", notifications: "Blocked",
+        clipboard: "Ask", downloads: "Ask", localFonts: "Ask", midi: "Ask",
+        sensors: "Ask", windowManagement: "Ask",
+      };
+      if (reset && Object.hasOwn(states, reset)) states[reset] = "Ask";
+      sitePermissions.set(origin, states);
+      return { ...states };
+    }
     case "tab_sleep":
       return null;
     default:

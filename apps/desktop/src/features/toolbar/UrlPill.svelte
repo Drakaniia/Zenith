@@ -8,12 +8,12 @@
   import { copyText } from '$shared/clipboard';
   import { toggleSiteBlocking } from '$features/blocker/site-blocking';
   import { withHint } from '$features/shortcuts/hints';
+  import { runAction } from '$platform/actions';
   import { bookmarkPage } from '$features/bookmarks/bookmark-actions';
   import { pageMenu } from './menus';
   import { displayHost, hostOf, isInternal, isNewTab, isSecure, isWebUrl, siteOf, titleFor, viewedUrl } from '$shared/url';
 
-  // Zen's address bar. In the sidebar (single toolbar) its page actions fade in while the
-  // sidebar is hovered; in the top toolbar it sits centred and always shows them.
+  // Keep site identity above page actions in the narrow single-toolbar sidebar.
   let { variant = 'sidebar' }: { variant?: 'sidebar' | 'toolbar' } = $props();
 
   const tab = $derived(browser.activeTab);
@@ -29,23 +29,27 @@
   let copied = $state(false);
 
   function open() {
-    ui.openPalette(tab && web ? 'navigate' : 'newTab', web ? url : '');
+    ui.openPalette(tab && (web || empty) ? 'navigate' : 'newTab', web ? url : '');
   }
 </script>
 
-<div class="pill {variant}" class:empty class:loading={tab?.loading && tab.live}>
+<div class="pill {variant}" class:empty class:web class:loading={tab?.loading && tab.live}>
+  {#if web}
+    <button
+      class="lead site-info"
+      aria-label="Page info"
+      title={withHint('Page info', 'pageInfo')}
+      onclick={() => void runAction('pageInfo')}
+    >
+      <Icon name={isSecure(url) ? 'lock' : 'unlock'} size={14} />
+    </button>
+  {/if}
   <button class="main" onclick={open} title={web ? url : withHint('Search or enter address', 'openPalette')}>
-    <span class="lead" class:chrome={!web && !empty}>
-      {#if empty}
-        <Icon name="search" size={15} />
-      {:else if !web}
-        <Icon name="info" size={15} />
-      {:else if isSecure(url)}
-        <Icon name="lock" size={14} />
-      {:else}
-        <Icon name="unlock" size={14} />
-      {/if}
-    </span>
+    {#if !web}
+      <span class="lead" class:chrome={!empty}>
+        <Icon name={empty ? 'search' : 'info'} size={15} />
+      </span>
+    {/if}
     <span class="host ellipsis">{label}</span>
   </button>
   <div class="actions">
@@ -137,6 +141,7 @@
     margin: 0 calc(var(--zen-pad) + 1px) 2px;
   }
   .pill.toolbar {
+    container: address / inline-size;
     height: 32px;
     flex: 1;
     max-width: 760px;
@@ -164,7 +169,8 @@
     border-radius: 8px;
     color: var(--toolbar-text);
   }
-  .lead.chrome {
+  .lead.chrome,
+  .site-info:hover {
     background: var(--element-bg-hover);
   }
   .host {
@@ -181,24 +187,20 @@
     align-items: center;
     gap: 1px;
   }
-  /* Page actions fade in while the sidebar is hovered (zen-has-implicit-hover). */
-  /* Hidden actions take no width (Zen: visibility: collapse), so the host gets the full pill. */
-  .pill.sidebar:not(.empty) .actions {
-    max-width: 0;
-    overflow: hidden;
-    opacity: 0;
-    visibility: hidden;
-    transition:
-      opacity 0.15s,
-      max-width 0s linear 0.15s,
-      visibility 0s linear 0.15s;
+  .pill.sidebar.web {
+    height: auto;
+    flex-wrap: wrap;
+    padding-block: 3px 4px;
   }
-  :global(.sidebar:hover) .pill.sidebar .actions,
-  .pill.sidebar:focus-within .actions {
-    max-width: 200px;
-    opacity: 1;
-    visibility: visible;
-    transition: opacity 0.15s;
+  .sidebar.web .main {
+    height: 28px;
+  }
+  .sidebar.web .actions {
+    flex: 0 0 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--line);
+    padding-top: 3px;
   }
   .actions .icon-btn {
     border-radius: 8px;
@@ -242,6 +244,23 @@
     font-size: 11px;
     font-weight: 600;
     background: var(--element-bg-hover);
+  }
+  /* The merged tab strip can leave the address just 140px. Secondary actions
+     remain available in Page info, Page actions and the expanded address bar. */
+  @container address (max-width: 285px) {
+    .actions :is(.copy, .shield) {
+      display: none;
+    }
+  }
+  @container address (max-width: 235px) {
+    .actions :is(.zoom, .media) {
+      display: none;
+    }
+  }
+  @container address (max-width: 170px) {
+    .actions .star {
+      display: none;
+    }
   }
   @keyframes media-in {
     from {

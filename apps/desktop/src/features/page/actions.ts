@@ -15,6 +15,7 @@ import { notes } from "../notes/notes.svelte";
 import { settings } from "../settings/settings.svelte";
 import { pageApi } from "./api";
 import { devtools } from "./devtools.svelte";
+import { showSitePermissions } from "./site-permissions";
 
 const ZOOM_LEVELS = [
   0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4,
@@ -92,9 +93,15 @@ function pageInfo(tab: Tab | undefined) {
             icon: (blockingOff ? "shieldCheck" : "shieldOff") as IconName,
             run: () => toggleSiteBlocking(tab),
           },
-          { label: "Translate page", icon: "globe" as IconName, run: () => translatePage(tab) },
+          {
+            label: "Site permissions…",
+            icon: "lock" as IconName,
+            disabled: !tab.live,
+            run: () => void showSitePermissions(tab, r?.left ?? 8, (r?.bottom ?? 50) + 6),
+          },
+          { label: "Translate page with Google", icon: "globe" as IconName, run: () => translatePage(tab) },
           { label: "View page source", icon: "code" as IconName, run: () => void runAction("viewSource", tab.id) },
-          { label: "Clear site data and permissions…", icon: "eraser" as IconName, run: () => openInternal("settings", "privacy") },
+          { label: "Privacy settings…", icon: "settings" as IconName, run: () => openInternal("settings", "privacy") },
         ]
       : []),
   ]);

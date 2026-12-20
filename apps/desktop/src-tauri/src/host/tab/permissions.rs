@@ -185,6 +185,59 @@ fn media_permission_name(mask: u32) -> Option<&'static str> {
     }
 }
 
+fn current_site(uri: &str, expected: &str) -> Result<String, String> {
+    let url = url::Url::parse(uri).map_err(|_| "Invalid page URL")?;
+    let origin = url.origin().ascii_serialization();
+    if !matches!(url.scheme(), "http" | "https") || origin != expected {
+        return Err("The active site changed. Open Page info again.".into());
+    }
+    Ok(origin)
+}
+
+/// Read or reset a single exception on the tab's actual request context. A stale
+/// menu cannot affect a new origin, and this command never grants permissions.
+pub(super) fn site_permissions(
+    browser: &Browser,
+    arg: Option<&serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    let arg = arg.ok_or("Missing site")?;
+    let frame = browser.main_frame().ok_or("Page unavailable")?;
+    let uri = crate::host::cef_app::cef_str(frame.url());
+    let origin = current_site(&uri, arg["origin"].as_str().unwrap_or_default())?;
+    let site = CefString::from(origin.as_str());
+    let ctx = browser.host().and_then(|host| host.request_context()).ok_or("No site context")?;
+    let kinds = [
+        ("camera", ContentSettingTypes::MEDIASTREAM_CAMERA),
+        ("microphone", ContentSettingTypes::MEDIASTREAM_MIC),
+        ("location", ContentSettingTypes::GEOLOCATION),
+        ("notifications", ContentSettingTypes::NOTIFICATIONS),
+        ("clipboard", ContentSettingTypes::CLIPBOARD_READ_WRITE),
+        ("downloads", ContentSettingTypes::AUTOMATIC_DOWNLOADS),
+        ("localFonts", ContentSettingTypes::LOCAL_FONTS),
+        ("midi", ContentSettingTypes::MIDI_SYSEX),
+        ("sensors", ContentSettingTypes::SENSORS),
+        ("windowManagement", ContentSettingTypes::WINDOW_MANAGEMENT),
+    ];
+    if let Some(reset) = arg.get("reset") {
+        let (_, setting) = kinds.iter().find(|(key, _)| Some(*key) == reset.as_str())
+            .ok_or("Unknown permission")?;
+        ctx.set_content_setting(Some(&site), Some(&site), setting.clone(), ContentSettingValues::DEFAULT);
+    }
+    let mut states = serde_json::Map::new();
+    for (key, setting) in kinds {
+        let value = ctx.content_setting(Some(&site), Some(&site), setting);
+        let state = if value == ContentSettingValues::ALLOW {
+            "Allowed"
+        } else if value == ContentSettingValues::BLOCK {
+            "Blocked"
+        } else {
+            "Ask"
+        };
+        states.insert(key.to_string(), state.into());
+    }
+    Ok(serde_json::Value::Object(states))
+}
+
 fn origin_of(uri: &str) -> String {
     match url::Url::parse(uri) {
         Ok(u) => u.origin().ascii_serialization(),
@@ -301,6 +354,21 @@ wrap_permission_handler! {
                 return 1;
             }
             0
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::current_site;
+
+    #[test]
+    fn site_controls_require_the_current_http_origin() {
+        let origin = "https://example.org";
+        assert_eq!(current_site("https://example.org:443/search?q=x", origin).unwrap(), origin);
+        for url in ["http://example.org", "https://example.org:8443", "https://example.org.evil.test",
+                    "https://example.org@other.test", "blob:https://example.org/id", "file:///local"] {
+            assert!(current_site(url, origin).is_err(), "{url}");
         }
     }
 }

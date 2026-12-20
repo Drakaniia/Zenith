@@ -341,10 +341,8 @@ pub fn create(opts: CreateOptions) -> Result<(), String> {
 
     let mut extra = dictionary_value_create().ok_or("dictionary_value_create failed")?;
     extra.set_string(Some(&CefString::from("zenith_role")), Some(&CefString::from("page")));
-    extra.set_string(
-        Some(&CefString::from("zenith_private")),
-        Some(&CefString::from(if private { "1" } else { "0" })),
-    );
+    let private_flag = CefString::from(if private { "1" } else { "0" });
+    extra.set_string(Some(&CefString::from("zenith_private")), Some(&private_flag));
     extra.set_string(
         Some(&CefString::from("zenith_media_button")),
         Some(&CefString::from(if config().media_button { "1" } else { "0" })),
@@ -572,6 +570,7 @@ pub fn command(id: &str, cmd: &str, arg: Option<serde_json::Value>) -> Result<se
             return Ok(serde_json::json!(z));
         }
         "suspend" | "resume" => {}
+        "sitePermissions" => return permissions::site_permissions(&browser, arg.as_ref()),
         "pinMeta" => {
             let meta = arg.as_ref().and_then(|v| {
                 let site = v.get("site")?.as_str()?.trim().to_ascii_lowercase();
