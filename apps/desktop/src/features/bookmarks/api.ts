@@ -31,6 +31,8 @@ export const bookmarksApi = {
   /** Writes today's automatic backup (once a day). */
   bookmarksAutoBackup: () => invoke<void>("bookmarks_auto_backup"),
   bookmarksImport: () => invoke<number>("bookmarks_import"),
+  /** A site's `/favicon.ico` as a data URL (fetched by the backend; the page CSP allows no remote images). */
+  faviconFetch: (url: string) => invoke<string | null>("favicon_fetch", { url }),
   /** Other browsers' profiles on this PC with bookmarks or history to import. */
   importSources: () => invoke<ImportSource[]>("import_sources"),
   importRun: (

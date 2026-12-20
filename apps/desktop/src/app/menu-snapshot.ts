@@ -1,5 +1,5 @@
-import { NATIVE_MENU_MAX_DEPTH, NATIVE_MENU_MAX_ITEMS, type NativeMenuItem } from "../../platform/native-menu.ts";
-import type { MenuItem } from "./menu";
+import { NATIVE_MENU_MAX_DEPTH, NATIVE_MENU_MAX_ITEMS, type NativeMenuItem } from "../platform/native-menu.ts";
+import type { MenuItem } from "../shared/ui/menu";
 
 /** Windows gets only display data and per-popup IDs. Actions (including any captured tab,
  * bookmark or selection) stay here. Oversized trees can still use the lazy DOM renderer. */

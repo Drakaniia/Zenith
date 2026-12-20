@@ -4,7 +4,6 @@
 // (lookup, search, drag-move planning) is in bookmarks.ts.
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { bookmarksApi } from "./api";
-import { faviconsApi } from "$shared/favicons-api";
 import { on } from "$platform/ipc";
 import { browser } from "$features/browser/browser.svelte";
 import { settings } from "$features/settings/settings.svelte";
@@ -88,7 +87,7 @@ class BookmarkStore {
   /** Icons for bookmarks whose site has none yet; the lists redraw when some arrive. */
   async #icons(list: BookmarkNode[]) {
     const urls = list.filter((n) => n.kind === "bookmark").map((n) => n.url);
-    const got = await fetchMissingFavicons(urls, (u) => faviconsApi.faviconFetch(u));
+    const got = await fetchMissingFavicons(urls, (u) => bookmarksApi.faviconFetch(u));
     // A new array of the same nodes: everything drawn from the list asks for its icon again.
     if (got > 0) this.nodes = [...this.nodes];
   }

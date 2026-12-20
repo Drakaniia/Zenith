@@ -3,7 +3,7 @@
   import { downloadsApi } from './api';
   import { shell } from '$platform/shell';
   import { downloads } from './downloads.svelte';
-  import { torrents } from './torrents.svelte';
+  import { torrents } from './torrents/torrents.svelte';
   import { timeAgo } from '$shared/format';
   import { ui } from '$shared/ui/ui.svelte';
   import { canDownloadAgain, downloadStatus } from './media';

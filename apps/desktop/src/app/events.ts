@@ -9,7 +9,7 @@ import { settings } from '../features/settings/settings.svelte';
 import { bookmarks } from '../features/bookmarks/bookmarks.svelte';
 import { downloads } from '../features/downloads/downloads.svelte';
 import { flights } from '../features/downloads/flights.svelte';
-import { torrents } from '../features/downloads/torrents.svelte';
+import { torrents } from '../features/downloads/torrents/torrents.svelte';
 import { formatFromShortcut } from '../features/notes/rich-dom';
 import { permissions } from '../features/page/permissions.svelte';
 import { security } from '../features/page/security.svelte';

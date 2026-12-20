@@ -2,7 +2,7 @@
 // that is open, and playing a file while it downloads.
 import { browser } from '$features/browser/browser.svelte';
 import { ui } from '$shared/ui/ui.svelte';
-import { downloadsApi } from './api';
+import { downloadsApi } from '../api';
 import { findMagnet, isTorrentName } from './torrent';
 
 class TorrentStore {

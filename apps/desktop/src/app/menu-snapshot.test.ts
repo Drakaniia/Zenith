@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NATIVE_MENU_MAX_DEPTH, NATIVE_MENU_MAX_ITEMS } from "../../platform/native-menu.ts";
-import type { MenuItem } from "./menu";
+import { NATIVE_MENU_MAX_DEPTH, NATIVE_MENU_MAX_ITEMS } from "../platform/native-menu.ts";
+import type { MenuItem } from "../shared/ui/menu";
 import { menuSnapshot } from "./menu-snapshot.ts";
 
 test("native rows preserve presentation and dispatch same-named nested actions by ID, not label", () => {

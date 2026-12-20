@@ -1,6 +1,6 @@
 // Display helpers for torrents (no Svelte state, so they can be unit tested).
-import type { DownloadItem, TorrentFile } from "./types.ts";
-import { formatBytes } from "../../shared/format.ts";
+import type { DownloadItem, TorrentFile } from "../types.ts";
+import { formatBytes } from "../../../shared/format.ts";
 
 /** "1.2 MB/s" */
 export function formatSpeed(bytesPerSecond: number): string {

@@ -12,7 +12,7 @@
   import DownloadsPopover from '$features/downloads/DownloadsPopover.svelte';
   import ExtensionsPopover from '$features/extensions/ExtensionsPopover.svelte';
   import MediaPanel from '$features/downloads/MediaPanel.svelte';
-  import TorrentFiles from '$features/downloads/TorrentFiles.svelte';
+  import TorrentFiles from '$features/downloads/torrents/TorrentFiles.svelte';
   import SpaceEditor from '$features/sidebar/SpaceEditor.svelte';
   import BookmarkPopup from '$features/bookmarks/BookmarkPopup.svelte';
   import BookmarkDialog from '$features/bookmarks/BookmarkDialog.svelte';

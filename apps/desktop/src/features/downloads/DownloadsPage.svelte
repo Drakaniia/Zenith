@@ -2,11 +2,11 @@
   import { onMount } from 'svelte';
   import Icon from '$shared/ui/Icon.svelte';
   import DownloadRow from './DownloadRow.svelte';
-  import AddTorrent from './AddTorrent.svelte';
+  import AddTorrent from './torrents/AddTorrent.svelte';
   import DownloadVideoUrl from './video/DownloadVideoUrl.svelte';
   import { downloads } from './downloads.svelte';
-  import { torrents } from './torrents.svelte';
-  import { findMagnet } from './torrent';
+  import { torrents } from './torrents/torrents.svelte';
+  import { findMagnet } from './torrents/torrent';
   import { settings } from '$features/settings/settings.svelte';
   import { appInfo } from '$features/window/window.svelte';
   import { shell } from '$platform/shell';

@@ -10,8 +10,8 @@ import {
   selectionSummary,
   torrentStatus,
 } from "./torrent.ts";
-import { downloadStatus } from "./media.ts";
-import type { DownloadItem, TorrentInfo } from "./types.ts";
+import { downloadStatus } from "../media.ts";
+import type { DownloadItem, TorrentInfo } from "../types.ts";
 
 const info = (over: Partial<TorrentInfo> = {}): TorrentInfo => ({
   stage: "downloading",

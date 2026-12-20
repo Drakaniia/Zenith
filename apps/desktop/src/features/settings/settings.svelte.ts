@@ -2,7 +2,7 @@
 // wherever Rust needs them (appearance, shortcuts, blocker, downloads).
 import { settingsApi } from "./api";
 import { shortcutsApi } from "$features/shortcuts/api";
-import { fadeChange } from "$shared/ui/fade";
+import { fadeChange } from "./fade";
 import { defaultShortcuts, mergeShortcuts } from "$features/shortcuts/shortcuts";
 import { SEARCH_ENGINES } from "$shared/url";
 import { defaultStartPage, normalizeStartPage, type StartPageSettings } from "$features/startpage/startpage";

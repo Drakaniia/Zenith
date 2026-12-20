@@ -5,11 +5,11 @@
   import Icon from '$shared/ui/Icon.svelte';
   import { overlayLease, overlaySurface } from '$platform/layout.svelte';
   import { formatBytes } from '$shared/format';
-  import { downloadsApi } from './api';
-  import { downloads } from './downloads.svelte';
+  import { downloadsApi } from '../api';
+  import { downloads } from '../downloads.svelte';
   import { torrents } from './torrents.svelte';
   import { isPlayable, selectionSummary } from './torrent';
-  import type { TorrentFile } from './types';
+  import type { TorrentFile } from '../types';
 
   const id = $derived(torrents.pickerId);
   const item = $derived(id === null ? undefined : downloads.items.find((d) => d.id === id));

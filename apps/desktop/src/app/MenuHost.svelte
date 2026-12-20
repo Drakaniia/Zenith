@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { popupNativeMenu } from '$platform/native-menu';
-  import { menuSnapshot } from '$shared/ui/menu-snapshot';
+  import { menuSnapshot } from './menu-snapshot';
   import { ui } from '$shared/ui/ui.svelte';
   import Menu from './Menu.svelte';
 
