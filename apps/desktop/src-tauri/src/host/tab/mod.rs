@@ -3,6 +3,7 @@
 
 mod context_menu;
 mod events;
+mod favicon;
 mod find;
 mod new_window;
 mod permissions;
@@ -332,11 +333,7 @@ pub fn create(opts: CreateOptions) -> Result<(), String> {
     // Chrome style gives real page tabs a Chromium TabStripModel (chrome.tabs.*, scripting,
     // tabs.create). Ephemeral Glance previews and extension popups use Alloy style so they
     // never appear in `chrome.tabs.query` (per cef-extension-contract.md).
-    win_info.runtime_style = if opts.glance {
-        RuntimeStyle::ALLOY
-    } else {
-        RuntimeStyle::CHROME
-    };
+    win_info.runtime_style = if opts.glance { RuntimeStyle::ALLOY } else { RuntimeStyle::CHROME };
 
     let mut extra = dictionary_value_create().ok_or("dictionary_value_create failed")?;
     extra.set_string(Some(&CefString::from("zenith_role")), Some(&CefString::from("page")));
