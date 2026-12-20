@@ -12,3 +12,4 @@ spikes/*/.cef/
 apps/desktop/measurements/*.tmp
 .reanimate/
 __pycache__/
+.pytest_cache/

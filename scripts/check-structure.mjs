@@ -33,7 +33,7 @@ function walk(d, acc = []) {
 
 // ---- sizes
 const CODE = /\.(ts|svelte|rs|mjs|js|css)$/;
-const roots = [src, join(app, "src-tauri", "src"), join(app, "scripts"), join(root, "scripts")];
+const roots = [src, join(app, "src-tauri", "src"), join(app, "scripts"), join(app, "stub-installer", "src"), join(root, "scripts")];
 const files = roots.filter(existsSync).flatMap((r) => walk(r));
 for (const f of files.filter((f) => CODE.test(f))) {
   const text = readFileSync(f, "utf8");
