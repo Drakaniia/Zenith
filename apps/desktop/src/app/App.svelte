@@ -303,7 +303,7 @@
   </div>
 
   <ChromeSlots {showSidebar} {strip} {side} {mode} {stripHasControls} {stripIsToolbar} {showTopBar} {barOn} motion={() => motion} />
-  <main class="stage">
+  <main class="stage" data-layout-stage>
     <Content panelAnimating={motion.panel > 0} />
   </main>
 
@@ -432,17 +432,20 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .app.animating {
+    /* Transition the edges on their owners. Animating inherited variables at the root
+       invalidates the entire chrome tree, including every open tab, on every frame. */
+    .app.animating .stage {
       transition:
-        --lay-left var(--lay-side-ms) var(--zen-spring),
-        --lay-right var(--lay-side-ms) var(--zen-spring),
-        --lay-top var(--lay-bar-ms) var(--lay-bar-ease),
-        --lay-bottom var(--lay-side-ms) var(--zen-spring),
+        left var(--lay-side-ms) var(--zen-spring),
+        right var(--lay-side-ms) var(--zen-spring),
+        top var(--lay-bar-ms) var(--lay-bar-ease),
+        bottom var(--lay-side-ms) var(--zen-spring);
+    }
+    .app.animating .space-bg-layer {
+      transition:
         --lay-bar-top var(--lay-side-ms) var(--zen-spring),
-        --lay-bar-left var(--lay-side-ms) var(--zen-spring),
         --lay-side-top var(--lay-side-ms) var(--zen-spring),
-        --lay-glass var(--lay-side-ms) var(--zen-spring),
-        --lay-panel var(--lay-panel-ms) var(--zen-spring);
+        --lay-glass var(--lay-side-ms) var(--zen-spring);
     }
   }
   .stage {

@@ -76,13 +76,27 @@
 {/if}
 
 <style>
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.app.animating) .toolbar-slot {
+      transition: left var(--lay-side-ms) var(--zen-spring), top var(--lay-side-ms) var(--zen-spring);
+    }
+    :global(.app.animating) .bar-row {
+      transition: margin-inline var(--lay-side-ms) var(--zen-spring);
+    }
+  }
   .side-slot {
     position: absolute;
     left: 0;
-    top: var(--lay-side-top);
+    top: 0;
     bottom: 0;
     display: flex;
     z-index: 1;
+  }
+  /* Follow the rendered rows. Their top offset changes once at zero opacity,
+     so the tab list keeps its height and scroll position throughout each fade. */
+  .side-slot:has(> :global(.sidebar.collapsed)),
+  .side-slot:has(> :global(.sidebar.right:not(.single))) {
+    top: var(--zen-toolbar-h);
   }
   :global(.app.side-right) .side-slot {
     left: auto;

@@ -6,7 +6,7 @@
   import SpacePane from './SpacePane.svelte';
   import MediaBar from './MediaBar.svelte';
   import SidebarFooter from './SidebarFooter.svelte';
-  import { tick, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import { browser, tabTitle } from '$features/browser/browser.svelte';
   import { dnd } from './sidebar-dnd.svelte';
   import { settings, SIDEBAR_COLLAPSE_AT, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN } from '$features/settings/settings.svelte';
@@ -23,28 +23,12 @@
   const mode = $derived(settings.layoutMode);
   /** On the right the splitter is on the sidebar's left edge, and dragging left widens it. */
   const right = $derived(settings.value.sidebarPosition === 'right');
-  const collapsed = $derived(mode === 'collapsed' && !floating);
-  const single = $derived(mode === 'single');
+  let displayed = $state(untrack(() => mode));
+  const collapsed = $derived(displayed === 'collapsed' && !floating);
+  const single = $derived(displayed === 'single');
 
-  // Commit the target layout once, then move its icons from their old rendered positions.
-  // Keeping the content at its target width prevents grid rewrapping on every width frame.
-  function animateLayout(node: HTMLElement) {
-    const motion = sidebarMotion(node);
-    let previous = untrack(() => collapsed);
-    let revision = 0;
-    const stop = $effect.root(() => {
-      $effect.pre(() => {
-        const next = collapsed;
-        if (next === previous) return;
-        previous = next;
-        const current = ++revision;
-        const before = motion.capture();
-        void tick().then(() => {
-          if (current === revision) motion.play(before, right ? 1 : -1);
-        });
-      });
-    });
-    return { destroy() { revision++; stop(); motion.destroy(); } };
+  function animateLayout(node: HTMLElement, initial: typeof mode) {
+    return sidebarMotion(node, initial, (value) => { displayed = value; });
   }
   const space = $derived(browser.activeSpace);
 
@@ -143,7 +127,7 @@
     ui.openMenu(e.clientX, e.clientY, sidebarMenu());
   }}
 >
-  <div class="sidebar-content" use:animateLayout>
+  <div class="sidebar-content" use:animateLayout={mode}>
     {#if !collapsed}
       <div class="top-wrap">
         <SidebarTop {single} />
@@ -220,6 +204,9 @@
   .sidebar.collapsed .sidebar-content {
     width: calc(var(--collapsed-tab-w) + 12px);
   }
+  .sidebar.right .sidebar-content {
+    align-self: flex-end;
+  }
   .sidebar.floating .sidebar-content {
     width: 100%;
   }
@@ -234,6 +221,7 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     :global(.app.animating) .sidebar:not(.floating) {
+      overflow: clip;
       transition: width var(--lay-side-ms) var(--zen-spring);
     }
   }
@@ -249,25 +237,6 @@
     overflow: hidden;
     text-overflow: clip;
     mask-image: linear-gradient(to right, #000 calc(100% - 2em), transparent);
-  }
-  /* Newly restored labels fade in without delaying the icon layout. */
-  .sidebar :global(.labels),
-  .sidebar :global(.space-name),
-  .sidebar :global(.new-tab-label),
-  .sidebar :global(.folder .name),
-  .top-wrap,
-  .sidebar :global(.pill.sidebar) {
-    transition: opacity 150ms ease;
-  }
-  @starting-style {
-    .sidebar :global(.labels),
-    .sidebar :global(.space-name),
-    .sidebar :global(.new-tab-label),
-    .sidebar :global(.folder .name),
-    .top-wrap,
-    .sidebar :global(.pill.sidebar) {
-      opacity: 0;
-    }
   }
   .sidebar.floating {
     width: 100%;

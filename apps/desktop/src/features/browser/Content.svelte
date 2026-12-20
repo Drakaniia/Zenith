@@ -134,7 +134,7 @@
   <!-- Zen's bookmarks sidebar sits beside the page card; its slot slides on --lay-panel while
        the page webview clips at its endpoint width without mid-slide Blink reflows. -->
   <div class="row">
-  <div class="panel-slot">
+  <div class="panel-slot" data-layout-panel>
     {#if showPanel}
       <BookmarksPanel />
     {/if}
@@ -313,6 +313,7 @@
     display: flex;
   }
   .panel-slot {
+    transition: width var(--lay-panel-ms) var(--zen-spring);
     position: relative;
     flex: none;
     width: var(--lay-panel);

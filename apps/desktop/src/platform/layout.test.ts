@@ -122,6 +122,32 @@ test("animation following sends bounds in its own frame, not the following frame
   assert.equal(h.sent.at(-1)?.panes[0].x, 210);
 });
 
+test("a late CSS start still allocates a growing live page at its final width once", async () => {
+  const h = harness();
+  const edge = new h.Transition("left", "data-layout-stage");
+  edge.currentTime = null;
+  h.animations.push(edge);
+  let x = 260;
+  Object.defineProperty(h.bounds, "x", { get: () => Number(edge.currentTime) >= 99 ? 60 : x });
+  await h.frame();
+  const done = h.api.followLayout(90);
+  await h.frame();
+  edge.currentTime = 16;
+  for (x of [240, 180, 130, 75]) {
+    await h.frame();
+    const pane = h.sent.at(-1)!.panes[0];
+    assert.equal(pane.w, 1260 - x);
+    assert.equal(pane.cw, 1200);
+    assert.equal(edge.currentTime, 16);
+  }
+  edge.playState = "finished";
+  x = 60;
+  await h.frame();
+  await done;
+  assert.equal(h.sent.at(-1)!.panes[0].cw, undefined);
+  assert.equal(h.sent.at(-1)!.panes[0].w, 1200);
+});
+
 test("ResizeObserver sends the new bounds without waiting for another rendering frame", async () => {
   const h = harness();
   await h.frame();
@@ -135,7 +161,7 @@ test("ResizeObserver sends the new bounds without waiting for another rendering 
 test("layout clocks run uninterrupted during native placement without pausing CSS transitions", async () => {
   const h = harness();
   await h.frame();
-  const edge = new h.Transition("--lay-left", "data-layout-root");
+  const edge = new h.Transition("left", "data-layout-stage");
   const width = new h.Transition("width", "data-layout-sidebar");
   const hover = new h.Transition("opacity", "data-layout-root");
   h.animations.push(edge, width, hover);
@@ -194,7 +220,7 @@ test("retargets keep the high-water content allocation until gated motion settle
   const h = harness();
   h.bounds.x = 60;
   await h.frame();
-  const edge = new h.Transition("--lay-left", "data-layout-root");
+  const edge = new h.Transition("right", "data-layout-stage");
   const unrelated = new h.Transition("opacity", "data-layout-root");
   h.animations.push(edge, unrelated);
   let finished = false;
@@ -214,6 +240,22 @@ test("retargets keep the high-water content allocation until gated motion settle
   assert.equal(finished, true);
   assert.equal(h.sent.at(-1)?.panes[0].cw, undefined);
   assert.equal(h.sent.at(-1)?.panes[0].w, 1000);
+});
+
+test("Alt+B samples each frame once even with resize and scheduled layout callbacks", async () => {
+  const h = harness();
+  await h.frame();
+  h.api.followLayout(100);
+  const before = h.measurements();
+  for (const x of [200, 155, 110, 65]) {
+    h.bounds.x = x;
+    h.api.scheduleLayout();
+    await h.frame();
+    h.resize();
+    await h.settle();
+    assert.equal(h.sent.at(-1)?.panes[0].x, x);
+  }
+  assert.equal(h.measurements() - before, 4);
 });
 
 test("a slow backend coalesces resize requests and immediately applies the latest bounds", async () => {

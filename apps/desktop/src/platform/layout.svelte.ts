@@ -38,7 +38,11 @@ class OverlayState {
 export const overlay = new OverlayState();
 
 // ResizeObserver runs after layout, before paint; don't defer it another frame.
-const observer = new ResizeObserver(() => applyLatestLayout());
+const observer = new ResizeObserver(() => {
+  // followLayout already samples every frame. A second read after layout duplicates work
+  // and can send an intermediate page size before the endpoint has been measured.
+  if (!following) applyLatestLayout();
+});
 
 /** One active pass and one request for fresh geometry, never a backlog of missed frames. */
 function applyLatestLayout() {
@@ -62,7 +66,7 @@ export function scheduleLayout() {
   pending = true;
   requestAnimationFrame(() => {
     pending = false;
-    applyLatestLayout();
+    if (!following) applyLatestLayout();
   });
 }
 
@@ -70,16 +74,11 @@ export function scheduleLayout() {
 function layoutTransitions(): Animation[] {
   if (typeof document.getAnimations !== "function" || typeof CSSTransition === "undefined") return [];
   return document.getAnimations().filter((a): a is Animation => {
-    if (a.currentTime === null || a.playState === "finished" || a.playState === "idle") return false;
+    if (!(a instanceof CSSTransition) || a.currentTime === null || a.playState === "finished" || a.playState === "idle") return false;
     const target = (a.effect as KeyframeEffect | null)?.target;
     if (!(target instanceof HTMLElement)) return false;
-    if (a instanceof CSSTransition) {
-      return (
-        (a.transitionProperty.startsWith("--lay-") && target.hasAttribute("data-layout-root")) ||
-        (a.transitionProperty === "width" && target.hasAttribute("data-layout-sidebar"))
-      );
-    }
-    return typeof target.closest === "function" && !!target.closest("[data-sidebar-motion-layer]");
+    return (target.hasAttribute("data-layout-stage") && ["left", "right", "top", "bottom"].includes(a.transitionProperty))
+      || (target.hasAttribute("data-layout-panel") && a.transitionProperty === "width");
   });
 }
 
@@ -97,14 +96,16 @@ function retainSize(el: HTMLElement, w: number, h: number) {
 /** Sample only layout-owned endpoints, then restore them in the same task. Retargeting must
  *  not shrink the content allocation: the container clips it until all motion has settled. */
 function measureMotion() {
+  if (!panes.size && !devtoolsEl) return;
   const anims = layoutTransitions();
-  if (!anims.length) return;
+  if (!anims.length) {
+    // The first animation frame can precede CSS assigning a timeline to the edge.
+    // Sample again once it starts, before growing the live renderer frame by frame.
+    remeasure = true;
+    return;
+  }
   const els = [...panes.keys()].filter((el) => el.isConnected);
   if (devtoolsEl?.el.isConnected) els.push(devtoolsEl.el);
-  for (const el of els) {
-    const r = el.getBoundingClientRect();
-    retainSize(el, r.width, r.height);
-  }
   const saved = anims.map((a) => a.currentTime);
   try {
     for (const a of anims) {

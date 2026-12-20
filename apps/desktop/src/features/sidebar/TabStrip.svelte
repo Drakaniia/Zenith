@@ -1,6 +1,7 @@
 <script lang="ts">
   import { flip } from 'svelte/animate';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
+  import { rowFlipMs, sidebarMotion } from './sidebar-motion';
   import Icon from '$shared/ui/Icon.svelte';
   import Favicon from '$shared/ui/Favicon.svelte';
   import WindowControls from '$shared/ui/WindowControls.svelte';
@@ -177,7 +178,7 @@
   {#if essentials.length}
     <div class="group essentials" data-zone="essentials">
       {#each essentials as tab (tab.id)}
-        <div class="cell" animate:flip={{ duration: 160 }}><StripTab {tab} iconOnly={true} {activeId} {splitIds} /></div>
+        <div class="cell" animate:flip={{ duration: rowFlipMs }}><StripTab {tab} iconOnly={true} {activeId} {splitIds} /></div>
       {/each}
     </div>
   {/if}
@@ -221,7 +222,7 @@
         </button>
       {/each}
       {#each pinned as tab (tab.id)}
-        <div class="cell" animate:flip={{ duration: 160 }}><StripTab {tab} iconOnly={true} {activeId} {splitIds} /></div>
+        <div class="cell" animate:flip={{ duration: rowFlipMs }}><StripTab {tab} iconOnly={true} {activeId} {splitIds} /></div>
       {/each}
       {#if !pinned.length && !folders.length}
         <div class="pin-hint">Pin</div>
@@ -233,7 +234,7 @@
   <div class="scroller" bind:this={scroller} {onwheel}>
     <div class="group tabs" data-zone="tabs">
       {#each regular as tab (tab.id)}
-        <div class="cell grow" class:icon-only={collapsed} animate:flip={{ duration: 160 }}><StripTab {tab} iconOnly={collapsed} {activeId} {splitIds} /></div>
+        <div class="cell grow" class:icon-only={collapsed} animate:flip={{ duration: rowFlipMs }}><StripTab {tab} iconOnly={collapsed} {activeId} {splitIds} /></div>
       {/each}
     </div>
   </div>
