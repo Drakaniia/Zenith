@@ -51,7 +51,7 @@ See [Ad and tracker blocking](../../guides/ad-blocking/) and [Privacy](../privac
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Put background tabs to sleep after | Never, 1, 2, 5, 10, 15 or 30 minutes, or 1 hour. Sleeping tabs free their memory and reload when you open them. Tabs playing audio, downloading or in split view stay awake. | 5 minutes |
+| Put background tabs to sleep after | Never, 1, 2, 5, 10, 15 or 30 minutes, or 1 hour. Sleeping tabs reload when you open them. Zenith skips tabs with detected edits, camera or microphone use, audio, downloads, loading pages and split views. | 5 minutes |
 | Suspend background tabs after a minute | Pauses page scripts without unloading the page. | Off |
 | Sleep tabs when switching spaces | | Off |
 | Unload tabs when Windows is low on memory | | Off |

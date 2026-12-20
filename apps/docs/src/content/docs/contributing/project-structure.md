@@ -10,11 +10,14 @@ apps/
   desktop/              the browser (Tauri 2 + Svelte 5)
     src/                the chrome UI (TypeScript, Svelte)
     src-tauri/          the backend (Rust)
+    stub-installer/     the small web installer (Rust): downloads, verifies and runs the signed package
     scripts/            dev scripts: dev/ (build, run, e2e), measure*, gen-profile-avatars.mjs
     measurements/       generated performance data (see Measurements)
   docs/                 this website (Astro Starlight)
 packages/
   brand/                the logo, shared by the app and the website
+cef-build/              CEF build configuration (args.gn, manifest) and the patches Zenith applies
+docs/                   design records: RESTRUCTURE.md, spec/, todo.md
 scripts/                release.mjs (version bump + tag), check-structure.mjs
 ```
 
@@ -38,7 +41,7 @@ main.ts → app/ → features/<domain>/ → shared/, platform/
 | `platform/` | The bridge to the backend: typed backend events (`ipc.ts`), page-webview placement and overlay leases (`layout.svelte.ts`, `webview-api.ts`), Windows shell services (`shell.ts`) and the action registry (`actions.ts`). No domain logic, no imports from features or shared. |
 | `styles/` | Global CSS (`app.css`: tokens and base styles). |
 
-Features today: `blocker`, `bookmarks`, `browser` (tabs, spaces, split view, Glance, session), `chatbot`, `default-browser`, `downloads` (with the video downloader), `extensions`, `history`, `notes`, `onboarding`, `page` (find in page, permissions, page tools), `palette` (address bar and command palette), `passwords` (with `cards/` for the wallet), `pdf` (the PDF viewer and editor), `profiles`, `settings`, `shortcuts`, `sidebar`, `startpage`, `toolbar`, `updates`, `window` (this window, incognito, new windows, quit).
+Features today: `blocker`, `bookmarks`, `browser` (tabs, spaces, split view, Glance, session), `chatbot`, `default-browser`, `downloads` (with `video/` for the video downloader and `torrents/`), `extensions`, `history`, `notes`, `onboarding`, `page` (find in page, permissions, page tools), `palette` (address bar and command palette), `passwords` (with `cards/` for the wallet), `pdf` (the PDF viewer and editor), `profiles`, `settings`, `shortcuts`, `sidebar`, `startpage`, `toolbar`, `updates`, `window` (this window, incognito, new windows, quit).
 
 ### Conventions
 

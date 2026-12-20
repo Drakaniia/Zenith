@@ -21,7 +21,15 @@ Tabs show their favicon and an audio indicator. Right-click a tab for more: **Du
 
 The **Clear** button between pinned and regular tabs closes the space's regular tabs. You can hide it in **Settings › Appearance › Clear button**.
 
-To find a tab among many, type `%` followed by a space in the address bar to search only open tabs.
+Click the magnifying glass beside **New Tab** or press `Ctrl+Shift+F` to search open and recently closed tabs across this window's spaces. Type a page title, address, tab nickname or space name. Use the arrow keys and `Enter` to switch to a tab or reopen it. To search only open tabs, type `%` followed by a space in the address bar.
+
+If you already had a profile with **Search tabs** unassigned, you can set the shortcut under **Settings › Keyboard shortcuts**.
+
+You can also open **⋯ › Recently closed** to choose from the last 25 closed tabs. Zenith reopens the tab in its original space if that space still exists. Otherwise it uses the current space.
+
+Click the lock beside a web address for **Page info**. Choose **Site permissions** to check the current site's access to your camera, microphone, location and other features. Choose **Reset to default** under a permission to remove its exception. Save any work before choosing **Reload to apply changes**.
+
+Right-click selected text to search with your default engine in Glance or a new tab. For selections up to 5,000 characters, **Translate selection with Google** sends the selected text to Google Translate in a new tab. **Translate page with Google** in Page info sends the page address instead.
 
 Type arithmetic such as `(2+3)*4` or `2^10` in the address bar to see the answer just below the first result; select it with the arrow keys and press `Enter`, or click it, to copy it.
 
@@ -58,13 +66,15 @@ In **Settings › Appearance › Accent colour**, pick a preset or select **Cust
 
 To save memory, Zenith puts background tabs to rest in two stages:
 
-1. After a minute in the background, a tab is **suspended**: its scripts pause, but the page stays loaded.
+1. If **Suspend background tabs** is enabled, Zenith pauses scripts after a minute in the background. The page stays loaded.
 2. After 5 minutes (change this in **Settings › Tabs & memory**), the tab **sleeps**: the page is unloaded. Click it and it reloads at the same scroll position.
 
-Tabs that are visible, in split view or Glance, downloading, or playing audio stay awake. With **Unload tabs when Windows is low on memory** turned on (it is off by default), Zenith puts the least recently used tabs to sleep early when Windows runs low on memory. You can also put a tab to sleep from its right-click menu.
+Zenith keeps tabs awake while they load, play audio, download files, use the camera or microphone, or appear on screen, in split view or in Glance. When Zenith detects an edit in a form or editable text, the tab stays awake until the page reloads or opens a new document. This also applies when switching spaces.
+
+If you enable **Unload tabs when Windows is low on memory**, Zenith can put the least recently used eligible tabs to sleep early. You can also choose **Put to sleep** from an eligible tab's right-click menu.
 
 :::caution
-A sleeping tab loses anything you typed into it that the page hadn't saved.
+Save your work before unloading a tab. Zenith may miss edits in custom editors. Explicitly unloading a pinned tab can discard unsaved work.
 :::
 
 ## Sidebar layout

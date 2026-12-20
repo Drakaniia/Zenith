@@ -5,6 +5,8 @@ description: Customise the new-tab page - search box, saved sites, most visited 
 
 The start page is what you see in a new tab: a search box, your saved sites (the **Tableau**) and your most visited sites, over a background image. It makes no network requests of its own.
 
+Press `Ctrl+T` or click **New Tab** to open the start page. Type an address or click a saved site to open it in that tab. Clicking an Essential switches to its existing tab. Press `Ctrl+L` to enter an address if you hid the search box.
+
 To use a website as your home page instead, set **Settings › General › Home page**. The home page opens in a window with no tabs and when you press Enter in an empty new tab.
 
 ## Saved and most visited sites

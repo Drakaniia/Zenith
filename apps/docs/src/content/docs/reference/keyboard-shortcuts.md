@@ -24,7 +24,7 @@ Some things aren't bindable actions: `Esc` stops a page that is still loading, a
 | Previous tab | `Ctrl+Shift+Tab`, `Ctrl+PgUp` |
 | Go to tab 1 – 8 | `Ctrl+1` – `Ctrl+8`, `Alt+1` – `Alt+8` |
 | Go to last tab | `Ctrl+9`, `Alt+9` |
-| Show all tabs | Not set |
+| Search tabs | `Ctrl+Shift+F` |
 | Duplicate tab | Not set |
 | Pin or unpin tab | Not set |
 | Reset pinned tab to its pinned address | Not set |
