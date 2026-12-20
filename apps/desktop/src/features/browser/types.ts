@@ -139,7 +139,7 @@ export interface TabPatch {
 export interface OpenRequest {
   url: string;
   openerId?: TabId;
-  kind: "glance" | "glance-search" | "background" | "split" | "little" | "foreground";
+  kind: "glance" | "glance-search" | "tab-search" | "translate-selection" | "background" | "split" | "little" | "foreground";
   origin?: { x: number; y: number };
 }
 

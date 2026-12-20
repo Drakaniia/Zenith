@@ -145,7 +145,7 @@ export function commands(): Command[] {
       ? [
           {
             id: "translatePage",
-            label: "Translate page",
+            label: "Translate page with Google",
             icon: "globe" as IconName,
             keywords: "language google translate",
             run: () => translatePage(browser.activeTab),

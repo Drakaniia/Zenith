@@ -21,6 +21,7 @@ import { vault } from '../features/passwords/vault.svelte';
 import { extensions } from '../features/extensions/extensions.svelte';
 import { onboarding } from '../features/onboarding/onboarding.svelte';
 import { searchUrl } from '../shared/url';
+import { translationUrl } from '../features/page/translation';
 
 export function listenBackend(flushAndClose: () => Promise<void>): Promise<() => void>[] {
   return [
@@ -36,6 +37,11 @@ export function listenBackend(flushAndClose: () => Promise<void>): Promise<() =>
       if (r.kind === 'glance') browser.openGlance(r.url, r.openerId, undefined, r.origin);
       else if (r.kind === 'glance-search') {
         browser.openGlance(searchUrl(r.url, settings.value.searchEngine), r.openerId, undefined, r.origin);
+      } else if (r.kind === 'tab-search' || r.kind === 'translate-selection') {
+        const url = r.kind === 'tab-search'
+          ? searchUrl(r.url, settings.value.searchEngine)
+          : translationUrl(r.url, navigator.language);
+        browser.openTab(url, { openerId: r.openerId });
       } else if (r.kind === 'little') {
         // shortcut: Little Window lands in Phase 4; preview in Glance until then.
         browser.openGlance(r.url, r.openerId, undefined, r.origin);

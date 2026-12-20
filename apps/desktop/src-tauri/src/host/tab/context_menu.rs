@@ -19,6 +19,8 @@ const CMD_LINK_SPLIT: i32 = 26503;
 const CMD_LINK_INCOGNITO: i32 = 26504;
 const CMD_INSPECT_ELEMENT: i32 = 26505;
 const CMD_SEARCH_GLANCE: i32 = 26506;
+const CMD_TRANSLATE_SELECTION: i32 = 26507;
+const CMD_SEARCH_TAB: i32 = 26508;
 /// Chromium's built-in `IDC_CONTENT_CONTEXT_INSPECTELEMENT` command ID, intercepted so it opens
 /// Zenith's docked DevTools instead of a detached popup.
 const IDC_INSPECT_ELEMENT: i32 = 50154;
@@ -71,7 +73,13 @@ wrap_context_menu_handler! {
                 let suffix = if sel.chars().count() > 28 { "…" } else { "" };
                 let label = format!("Search “{preview}{suffix}” in Glance");
                 model.insert_item_at(0, CMD_SEARCH_GLANCE, Some(&CefString::from(label.as_str())));
-                model.insert_separator_at(1);
+                model.insert_item_at(1, CMD_SEARCH_TAB, Some(&CefString::from("Search selection in new tab")));
+                if sel.chars().count() <= 5000 {
+                    model.insert_item_at(2, CMD_TRANSLATE_SELECTION, Some(&CefString::from("Translate selection with Google")));
+                    model.insert_separator_at(3);
+                } else {
+                    model.insert_separator_at(2);
+                }
             }
 
             if model.index_of(IDC_INSPECT_ELEMENT) < 0 && model.index_of(CMD_INSPECT_ELEMENT) < 0 {
@@ -127,9 +135,9 @@ wrap_context_menu_handler! {
                     );
                     1
                 }
-                CMD_SEARCH_GLANCE => {
+                CMD_SEARCH_GLANCE | CMD_SEARCH_TAB | CMD_TRANSLATE_SELECTION => {
                     let sel = cef_str(params.selection_text()).trim().to_string();
-                    if sel.is_empty() {
+                    if sel.is_empty() || (command_id == CMD_TRANSLATE_SELECTION && sel.chars().count() > 5000) {
                         return 0;
                     }
                     emit_tab(
@@ -138,7 +146,11 @@ wrap_context_menu_handler! {
                         OpenRequest {
                             url: sel,
                             opener_id: Some(id.clone()),
-                            kind: "glance-search".into(),
+                            kind: match command_id {
+                                CMD_TRANSLATE_SELECTION => "translate-selection",
+                                CMD_SEARCH_TAB => "tab-search",
+                                _ => "glance-search",
+                            }.into(),
                             origin: None,
                         },
                     );
