@@ -58,7 +58,7 @@
     <div class="row">
       <div class="text">
         <b>Put background tabs to sleep after</b>
-        <span>Sleeping tabs free their memory and reload when you open them. Tabs playing audio, downloading or in split view stay awake.</span>
+        <span>Sleeping tabs reload when reopened. Tabs with edits, calls, audio, downloads or split views stay awake.</span>
       </div>
       <select class="field select" value={s.sleepMinutes} onchange={(e) => set('sleepMinutes', Number((e.currentTarget as HTMLSelectElement).value))}>
         {#each sleepOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}

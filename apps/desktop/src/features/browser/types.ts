@@ -31,6 +31,9 @@ export interface Tab {
   canGoBack: boolean;
   canGoForward: boolean;
   audible: boolean;
+  /** Runtime only. A committed top-level navigation clears the edit flag. */
+  edited?: boolean;
+  capturing?: boolean;
   blocked: number;
   crashed: string;
   error: string;
@@ -123,6 +126,8 @@ export interface TabPatch {
   canGoBack?: boolean;
   canGoForward?: boolean;
   audible?: boolean;
+  edited?: boolean;
+  capturing?: boolean;
   muted?: boolean;
   zoom?: number;
   blocked?: number;

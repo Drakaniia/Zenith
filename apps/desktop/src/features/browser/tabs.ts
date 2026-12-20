@@ -7,6 +7,8 @@ import { NEW_TAB_URL, hostOf, siteOf } from "../../shared/url";
 import { focusAfterLayout, layoutApplied, scheduleLayout } from "../../platform/layout.svelte";
 import { makeTab, needsWebview } from "./model";
 import { isSplitAnywhere } from "./split";
+import { downloads } from "../downloads/downloads.svelte";
+import { needsAwakePage } from "./sleep-policy";
 
 /** Opens a tab. Background tabs still start loading so they are ready when visited. */
 export function openTab(
@@ -74,6 +76,10 @@ export function adoptTab(
   if (activate) store.activate(id);
 }
 
+// Native sleep snapshots scroll and closes by ID. Reusing the ID before the
+// close completes could destroy a freshly woken page.
+const pendingSleeps = new Map<TabId, ReturnType<typeof tabsApi.tabSleep>>();
+
 export async function wake(store: BrowserStore, tab: Tab) {
   if (tab.live || !needsWebview(tab.url)) return;
   tab.live = true;
@@ -84,16 +90,18 @@ export async function wake(store: BrowserStore, tab: Tab) {
   const site = siteOf(hostOf(tab.url));
   const zoom =
     settings.value.siteZoom[site] ?? (tab.zoom !== 1 ? tab.zoom : undefined);
-  const scroll = tab.scroll;
-  tab.scroll = undefined;
   // The switch shows at once: the backend hides the page that was on screen (and places the
   // new one) before it builds the webview, which blocks its UI thread while WebView2 starts.
   // Until then the pane is a blank page with a loading bar.
   tab.creating = true;
+  const closing = pendingSleeps.get(tab.id);
+  if (closing) await closing;
   await layoutApplied();
   try {
     // Closed or put back to sleep meanwhile.
     if (!tab.live || store.tabs[tab.id] !== tab) return;
+    const scroll = tab.scroll;
+    tab.scroll = undefined;
     await tabsApi.tabCreate({
       id: tab.id,
       url: tab.url,
@@ -178,29 +186,30 @@ export function navigate(store: BrowserStore, tab: Tab, url: string) {
   focusAfterLayout(tab.id);
 }
 
+export function canSleep(store: BrowserStore, id: TabId, switchingAway = false): boolean {
+  const tab = store.tabs[id];
+  return !!tab?.live && !needsAwakePage(tab) && !downloads.busyTab(id) &&
+    (switchingAway || !store.isVisible(id)) && !store.recentlyAudible(id) && !isSplitAnywhere(store, id);
+}
+
 /** Frees the webview but keeps the tab (tab sleeping). Returns false if exempt. */
 export async function sleep(store: BrowserStore, id: TabId, force = false): Promise<boolean> {
   const tab = store.tabs[id];
-  if (!tab?.live) return false;
-  if (
-    !force &&
-    (store.isVisible(id) ||
-      store.recentlyAudible(id) ||
-      isSplitAnywhere(store, id))
-  )
-    return false;
+  if (!tab?.live || pendingSleeps.has(id) || (!force && !canSleep(store, id))) return false;
   tab.live = false;
   tab.loading = false;
   tab.audible = false;
+  tab.capturing = false;
+  tab.edited = false;
   tab.suspended = false;
   tab.media = 0;
-  try {
-    const scroll = await tabsApi.tabSleep(id);
-    if (scroll && (scroll.x > 0 || scroll.y > 0)) tab.scroll = scroll;
-  } catch {
-    /* the webview may already be gone */
-  }
   store.hiddenAt.delete(id);
+  const url = tab.url;
+  const closing = tabsApi.tabSleep(id).catch(() => null);
+  pendingSleeps.set(id, closing);
+  const scroll = await closing;
+  pendingSleeps.delete(id);
+  if (tab.url === url && scroll && (scroll.x > 0 || scroll.y > 0)) tab.scroll = scroll;
   scheduleLayout();
   return true;
 }
@@ -210,7 +219,7 @@ export async function unload(store: BrowserStore, id: TabId, reset: boolean) {
   const tab = store.tabs[id];
   if (!tab) return;
   if (tab.live) await store.sleep(id, true);
-  if (reset && tab.pinnedUrl) {
+  if (reset && tab.pinnedUrl && !tab.live) {
     tab.url = tab.pinnedUrl;
     tab.scroll = undefined;
   }

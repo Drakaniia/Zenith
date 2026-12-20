@@ -6,6 +6,7 @@ import { ui } from "../../shared/ui/ui.svelte";
 import { NEW_TAB_URL } from "../../shared/url";
 import { settings } from "../settings/settings.svelte";
 import { browser } from "./browser.svelte";
+import { canSleep } from "./tabs";
 import { openInternal, targetTab } from "./target";
 import type { SplitLayout } from "./types";
 
@@ -71,7 +72,7 @@ registerActions(
     },
     sleepTab: async (source) => {
       const tab = targetTab(source);
-      if (!tab) return;
+      if (!tab || !canSleep(browser, tab.id, true)) return;
       const id = tab.id;
       browser.cycleTab(1);
       if (browser.activeTab?.id !== id) await browser.sleep(id);

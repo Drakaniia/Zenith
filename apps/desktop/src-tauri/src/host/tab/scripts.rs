@@ -49,6 +49,19 @@ pub fn apply_triggers(triggers_json: &str) {
 /// (background tab) via named `window.open` calls that NewWindowRequested recognises and cancels.
 pub const PAGE_SCRIPT: &str = r#"(() => {
   const open = window.open.bind(window);
+  // One bit per document, including subframes. Never read or transmit field contents.
+  // Keep protecting SPA drafts after submit: a cancelled or failed save can leave them dirty.
+  const edited = (event) => {
+    if (!event.isTrusted) return;
+    const field = event.composedPath()[0];
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement ||
+          field instanceof HTMLSelectElement || field?.isContentEditable)) return;
+    removeEventListener('input', edited, true);
+    removeEventListener('change', edited, true);
+    open('about:blank', '_zenith_edited');
+  };
+  addEventListener('input', edited, true);
+  addEventListener('change', edited, true);
   const link = (e) => {
     for (const n of e.composedPath()) {
       if (n instanceof HTMLAnchorElement && n.href) return n;

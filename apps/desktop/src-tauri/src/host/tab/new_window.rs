@@ -65,6 +65,11 @@ pub(super) fn handle_before_popup(
             post(move || crate::host::autofill::on_message(&sh, &name, &uri, user, main_frame));
             return 1;
         }
+        "_zenith_edited" => {
+            // A page may only opt its own tab out of automatic sleep, never opt it back in.
+            TabPatch { edited: Some(true), ..TabPatch::new(&opener) }.send();
+            return 1;
+        }
         "_zenith_audio" => {
             TabPatch { audible: Some(uri.ends_with("#1")), ..TabPatch::new(&opener) }.send();
             return 1;

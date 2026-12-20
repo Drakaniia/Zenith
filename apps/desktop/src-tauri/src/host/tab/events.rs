@@ -5,7 +5,6 @@
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
-use base64::Engine as _;
 use cef::*;
 use windows::Win32::Foundation::HWND;
 
@@ -236,6 +235,9 @@ wrap_load_handler! {
                 return;
             }
             if let Some(frame) = frame {
+                if frame.is_main() != 0 {
+                    TabPatch { edited: Some(false), ..TabPatch::new(&self.shared.id()) }.send();
+                }
                 super::scripts::inject_ext_compat(frame, &self.shared);
             }
         }
@@ -293,6 +295,21 @@ wrap_display_handler! {
     }
 
     impl DisplayHandler {
+        fn on_media_access_change(
+            &self,
+            _browser: Option<&mut Browser>,
+            has_video_access: ::std::os::raw::c_int,
+            has_audio_access: ::std::os::raw::c_int,
+        ) {
+            if self.shared.closed.load(Ordering::SeqCst) || self.shared.is_warm() {
+                return;
+            }
+            TabPatch {
+                capturing: Some(has_video_access != 0 || has_audio_access != 0),
+                ..TabPatch::new(&self.shared.id())
+            }.send();
+        }
+
         fn on_address_change(
             &self,
             _browser: Option<&mut Browser>,

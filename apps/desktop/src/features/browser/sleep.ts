@@ -6,8 +6,7 @@ import { settingsApi } from "../settings/api";
 import { tabsApi } from "./api";
 import { browser } from "./browser.svelte";
 import { settings } from "../settings/settings.svelte";
-import { downloads } from "../downloads/downloads.svelte";
-import { isSplitAnywhere } from "./split";
+import { canSleep } from "./tabs";
 
 const SUSPEND_AFTER_MS = 60_000;
 const TICK_MS = 30_000;
@@ -20,23 +19,12 @@ export function startSleepScheduler() {
   timer = setInterval(() => void tick(), TICK_MS);
 }
 
-function exempt(id: string): boolean {
-  const tab = browser.tabs[id];
-  if (!tab) return true;
-  return (
-    browser.isVisible(id) ||
-    browser.recentlyAudible(id) ||
-    downloads.busyTab(id) ||
-    isSplitAnywhere(browser, id)
-  );
-}
-
 export async function tick(now = Date.now()) {
   const s = settings.value;
   const sleepAfter = s.sleepMinutes > 0 ? s.sleepMinutes * 60_000 : Infinity;
   const idle: { id: string; since: number }[] = [];
   for (const tab of Object.values(browser.tabs)) {
-    if (!tab.live || exempt(tab.id)) continue;
+    if (!canSleep(browser, tab.id)) continue;
     let since = browser.hiddenAt.get(tab.id);
     if (since === undefined) {
       since = now;
@@ -59,7 +47,12 @@ export async function tick(now = Date.now()) {
     const load = await settingsApi.systemMemoryLoad().catch(() => 0);
     if (load >= PRESSURE_LOAD) {
       idle.sort((a, b) => a.since - b.since);
-      for (const { id } of idle.slice(0, 3)) await browser.sleep(id);
+      // A tab can become visible or start a download while the memory probe is in flight.
+      let slept = 0;
+      for (const { id, since } of idle) {
+        if (browser.hiddenAt.get(id) !== since || !canSleep(browser, id)) continue;
+        if (await browser.sleep(id) && ++slept === 3) break;
+      }
     }
   }
 }

@@ -1,6 +1,7 @@
 // Menus of the sidebar: tabs, picked tabs, spaces, the sidebar itself and its "+" button.
 import { tabsApi } from "../browser/api";
-import { browser, needsWebview } from "../browser/browser.svelte";
+import { browser } from "../browser/browser.svelte";
+import { canSleep } from "../browser/tabs";
 import { folderDepth, walkFolders } from "../browser/folders";
 import { copyText } from "../../shared/clipboard";
 import { openIncognito } from "../window/actions";
@@ -104,6 +105,7 @@ function pickedTabsMenu(picked: Tab[]): MenuItem[] {
     {
       label: "Put tabs to sleep",
       icon: "moonSleep",
+      disabled: !picked.some((t) => canSleep(browser, t.id)),
       run: () => {
         for (const t of picked) void browser.sleep(t.id);
       },
@@ -287,8 +289,7 @@ export function tabMenu(
     {
       label: "Put to sleep",
       icon: "moonSleep",
-      disabled:
-        !tab.live || !needsWebview(tab.url) || browser.isVisible(tab.id),
+      disabled: !canSleep(browser, tab.id),
       run: () => void browser.sleep(tab.id),
     },
     { separator: true },

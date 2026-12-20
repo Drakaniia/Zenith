@@ -54,6 +54,10 @@ pub struct TabPatch {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub audible: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub edited: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capturing: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub muted: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub zoom: Option<f64>,
