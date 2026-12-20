@@ -18,12 +18,16 @@
   } = $props();
 </script>
 
-<div class="results" role="listbox" bind:this={list}>
+<div class="results" role="listbox" id="palette-results" bind:this={list}>
   {#each items as it, i (it.key)}
+    {#if it.section}
+      <div class="section" role="presentation">{it.section}</div>
+    {/if}
     <!-- Keyboard navigation stays in the palette input; the row itself is only clicked. -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div
       class="item"
+      id="palette-item-{i}"
       class:sel={i === selected}
       role="option"
       tabindex="-1"
@@ -50,6 +54,8 @@
       </span>
       {#if it.kind === 'tab'}
         <span class="tag">Switch to tab</span>
+      {:else if it.kind === 'closed'}
+        <span class="tag">Reopen tab</span>
       {:else}
         {#if i === selected && it.kind !== 'command'}
           <span class="tag" class:hide-on-hover={!!it.remove}>↵</span>
@@ -76,6 +82,12 @@
 </div>
 
 <style>
+  .section {
+    padding: 9px 12px 5px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-2);
+  }
   .badge {
     position: absolute;
     right: -3px;

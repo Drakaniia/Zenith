@@ -199,9 +199,11 @@ export const typeInPalette = (text, key = "Enter", extra = "") =>
   })()`);
 
 export async function openUrl(url, newTab = true) {
-  await ui(
-    `document.querySelector(${JSON.stringify(newTab ? ".new-tab" : ".pill .main")}).click()`,
-  );
+  if (newTab) {
+    await ui(`document.querySelector('.new-tab').click()`);
+    await waitUi(`document.activeElement.matches('.ntp input.search-text')`, "focused start page");
+  }
+  await ui(`document.querySelector('.pill .main').click()`);
   await waitUi(`!!document.querySelector('.palette input')`, "palette");
   await typeInPalette(url);
 }

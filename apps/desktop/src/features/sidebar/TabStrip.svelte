@@ -34,10 +34,14 @@
   let {
     edge = 'top',
     floating = false,
-    collapsed = false,
+    collapsed: requestedCollapsed = false,
     controls = false,
     merged = false,
   }: { edge?: 'top' | 'bottom'; floating?: boolean; collapsed?: boolean; controls?: boolean; merged?: boolean } = $props();
+  let collapsed = $state(untrack(() => requestedCollapsed));
+  function fadeStrip(node: HTMLElement, initial: boolean) {
+    return sidebarMotion(node, initial, (value) => { collapsed = value; });
+  }
 
   const live = $derived(browser.activeTab?.live ? browser.activeTab : undefined);
   const space = $derived(browser.activeSpace);
@@ -127,6 +131,7 @@
 
 <div
   class="strip {edge}"
+  use:fadeStrip={requestedCollapsed}
   class:floating
   class:has-controls={controls && !floating}
   role="toolbar"
@@ -238,8 +243,11 @@
       {/each}
     </div>
   </div>
-  <button class="icon-btn new-tab" title={withHint('New Tab', 'newTab')} onclick={() => ui.openPalette('newTab')}>
+  <button class="icon-btn new-tab" title={withHint('New Tab', 'newTab')} onclick={() => void runAction('newTab')}>
     <Icon name="plus" />
+  </button>
+  <button class="icon-btn" aria-label="Search tabs" title={withHint('Search tabs', 'showAllTabs')} onclick={() => void runAction('showAllTabs')}>
+    <Icon name="search" size={15} />
   </button>
 
   {#if merged}
@@ -341,7 +349,7 @@
   /* The address bar gives up width to the tabs, which scroll first once the row is full. */
   .strip > :global(.pill.toolbar) {
     flex: 100 1 0%;
-    min-width: 140px;
+    min-width: clamp(140px, 16vw, 230px);
   }
   .spacer.after-pill {
     flex: 1 1 0 !important;

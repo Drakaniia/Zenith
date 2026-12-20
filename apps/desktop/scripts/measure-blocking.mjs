@@ -79,7 +79,7 @@ for (const site of SITES) {
       `document.querySelector('.list .tab.active')?.dataset.tabId ?? ''`,
     );
     await ui.ev(
-      `(async () => { document.querySelector('.new-tab').click(); await new Promise(r => setTimeout(r, 300)); const i = document.querySelector('.palette input'); i.value = ${JSON.stringify(site)}; i.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 450)); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`,
+      `(async () => { document.querySelector('.new-tab').click(); await new Promise(r => setTimeout(r, 300)); document.querySelector('.pill .main').click(); await new Promise(requestAnimationFrame); const i = document.querySelector('.palette input'); i.value = ${JSON.stringify(site)}; i.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 450)); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`,
     );
     let id = "";
     for (let i = 0; i < 40 && (!id || id === previous); i++) {

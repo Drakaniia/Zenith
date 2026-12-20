@@ -60,7 +60,7 @@ export const ACTIONS: ActionDef[] = [
   a("prevTab", "Previous tab", "Tabs", ["Ctrl+Shift+Tab", "Ctrl+PageUp"]),
   ...tabNumbers,
   a("lastTab", "Go to last tab", "Tabs", ["Ctrl+9", "Alt+9"]),
-  a("showAllTabs", "Show all tabs", "Tabs"),
+  a("showAllTabs", "Search tabs", "Tabs", ["Ctrl+Shift+F"]),
   a("duplicateTab", "Duplicate tab", "Tabs"),
   a("pinTab", "Pin or unpin tab", "Tabs"),
   a("resetPinned", "Reset pinned tab to its pinned address", "Tabs"),

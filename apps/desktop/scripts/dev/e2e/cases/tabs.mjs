@@ -11,7 +11,6 @@ import {
   waitUi,
   page,
   clickSelector,
-  typeInPalette,
   openUrl,
   tabTitles,
   layout,
@@ -203,8 +202,7 @@ test("sleep-timeout-scroll-audio", async () => {
 
   // Move both to the background with a new-tab page.
   await ui(`document.querySelector('.new-tab').click()`);
-  await waitUi(`!!document.querySelector('.palette input')`, "palette");
-  await typeInPalette("");
+  await waitUi(`document.activeElement.matches('.ntp input.search-text')`, "focused start page");
   const hiddenAt = Date.now();
   const timeline = [];
   const state = (id) =>

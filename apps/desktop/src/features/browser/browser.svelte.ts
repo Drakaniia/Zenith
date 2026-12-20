@@ -260,8 +260,8 @@ class BrowserStore {
     return clearSpace(this, spaceId);
   }
 
-  reopenClosed() {
-    return reopenClosed(this);
+  reopenClosed(tab?: ClosedTab) {
+    return reopenClosed(this, tab);
   }
 
   duplicate(id: TabId) {

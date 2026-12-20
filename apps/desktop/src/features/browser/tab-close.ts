@@ -71,7 +71,7 @@ export function removeTab(store: BrowserStore, id: TabId, remember: boolean) {
       title: tab.title,
       favicon: tab.favicon,
       spaceId: tab.spaceId,
-      index: space ? space.tabIds.indexOf(id) : 0,
+      index: space ? (tab.pinned ? space.pinnedIds : space.tabIds).indexOf(id) : 0,
       pinned: tab.pinned,
       closedAt: Date.now(),
     });
@@ -113,9 +113,10 @@ export function clearSpace(store: BrowserStore, spaceId = store.activeSpaceId) {
   for (const id of [...space.tabIds]) store.removeTab(id, true);
 }
 
-export function reopenClosed(store: BrowserStore) {
-  const c = store.closed.shift();
-  if (!c) return;
+export function reopenClosed(store: BrowserStore, c = store.closed[0]) {
+  const index = store.closed.indexOf(c);
+  if (index < 0) return;
+  store.closed.splice(index, 1);
   const space = store.space(c.spaceId) ?? store.activeSpace;
   store.openTab(c.url, {
     spaceId: space?.id,

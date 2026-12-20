@@ -28,6 +28,13 @@ test("default bindings never use keys reserved for pages", () => {
   }
 });
 
+test("tab search respects saved bindings, including a cleared shortcut", () => {
+  assert.deepEqual(mergeShortcuts({}).showAllTabs, ["Ctrl+Shift+F"]);
+  assert.deepEqual(mergeShortcuts({ showAllTabs: [] }).showAllTabs, []);
+  assert.deepEqual(mergeShortcuts({ showAllTabs: ["Alt+T"] }).showAllTabs, ["Alt+T"]);
+  assert.deepEqual(mergeShortcuts({ find: ["Ctrl+Shift+F"] }).showAllTabs, []);
+});
+
 test("editing keys are reserved", () => {
   for (const k of [
     "Ctrl+C",

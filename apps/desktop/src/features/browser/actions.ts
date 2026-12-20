@@ -45,6 +45,10 @@ const internal = (_: unknown, action: string) =>
 
 registerActions(
   {
+    newTab: () => {
+      ui.closePalette();
+      browser.openTab();
+    },
     closeTab: (source) => {
       if (browser.glance && (source === browser.glance.tabId || !source))
         return browser.closeGlance();

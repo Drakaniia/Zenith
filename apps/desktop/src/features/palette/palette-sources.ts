@@ -7,6 +7,7 @@ import { keywordMatch, nodeLabel, parseRestriction, searchBookmarks, searchTagge
 import { commands } from './commands';
 import { faviconFor } from '../../shared/favicons';
 import { scoreAny } from './fuzzy';
+import { searchTabs } from './tab-search';
 import { calc } from './calc';
 import type { Instant } from './instant';
 import { copyText } from '../../shared/clipboard';
@@ -20,7 +21,8 @@ import type { IconName } from '../../shared/ui/icons';
 export type How = 'enter' | 'newTab' | 'glance';
 export interface Item {
   key: string;
-  kind: 'go' | 'search' | 'tab' | 'bookmark' | 'history' | 'suggest' | 'command' | 'answer';
+  kind: 'go' | 'search' | 'tab' | 'closed' | 'bookmark' | 'history' | 'suggest' | 'command' | 'answer';
+  section?: string;
   title: string;
   subtitle?: string;
   url?: string;
@@ -114,23 +116,28 @@ export function paletteItems(ctx: SourceContext): Item[] {
       }),
     );
   }
-  if (only === 'tabs') {
-    const open = Object.values(browser.tabs).filter((t) => t.id !== browser.glance?.tabId && t.url && !t.url.startsWith('zenith://newtab'));
-    const hits = restrict.rest ? open.map((t) => ({ t, s: scoreAny(restrict.rest, t.title, t.url) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).map((x) => x.t) : [...open].sort((a, b) => b.lastActive - a.lastActive);
-    return hits.slice(0, 12).map(
-      (t): Item => ({
-        key: `t:${t.id}`,
-        kind: 'tab',
-        title: titleFor(t.url, t.title),
-        subtitle: prettyUrl(t.url),
-        favicon: t.favicon,
-        url: t.url,
-        run: () => {
-          close(false);
-          browser.activate(t.id);
-        },
-      }),
+  if (mode === 'tabs' || only === 'tabs') {
+    const { open, recent } = searchTabs(
+      mode === 'tabs' ? q : restrict.rest,
+      Object.values(browser.tabs),
+      mode === 'tabs' ? browser.closed : [],
+      browser.spaces,
+      browser.glance?.tabId,
     );
+    return [...open, ...recent].map(({ tab, title, space, index }, i): Item => ({
+      key: 'id' in tab ? `t:${tab.id}` : `closed:${index}`,
+      kind: 'id' in tab ? 'tab' : 'closed',
+      section: i === open.length ? `Recently closed · ${recent.length}` : i === 0 ? `Open tabs · ${open.length}` : undefined,
+      title,
+      subtitle: [space, prettyUrl(tab.url)].filter(Boolean).join(' · '),
+      favicon: tab.favicon,
+      url: tab.url,
+      run: () => {
+        close(false);
+        if ('id' in tab) browser.activate(tab.id);
+        else browser.reopenClosed(tab);
+      },
+    }));
   }
   const out: Item[] = [];
   const seen = new Set<string>();
@@ -190,7 +197,7 @@ export function paletteItems(ctx: SourceContext): Item[] {
   const tabs = Object.values(browser.tabs).filter((t) => t.id !== browser.glance?.tabId && t.id !== currentId);
   const tabHits = q
     ? tabs
-        .map((t) => ({ t, s: scoreAny(q, t.title, t.url) }))
+        .map((t) => ({ t, s: scoreAny(q, t.customTitle, t.title, t.url) }))
         .filter((x) => x.s > 0)
         .sort((a, b) => b.s - a.s)
         .slice(0, 4)
@@ -201,7 +208,7 @@ export function paletteItems(ctx: SourceContext): Item[] {
     out.push({
       key: `t:${t.id}`,
       kind: 'tab',
-      title: titleFor(t.url, t.title),
+      title: t.customTitle || titleFor(t.url, t.title),
       subtitle: prettyUrl(t.url),
       favicon: t.favicon,
       url: t.url,

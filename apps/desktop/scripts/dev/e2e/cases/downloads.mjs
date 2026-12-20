@@ -12,7 +12,6 @@ import {
   page,
   click,
   clickSelector,
-  typeInPalette,
   openUrl,
   activeTabId,
   tabSel,
@@ -305,8 +304,7 @@ test("download-exempt", async () => {
   );
   await invoke("download_action", { id: dl.id, action: "pause" });
   await ui(`document.querySelector('.new-tab').click()`);
-  await waitUi(`!!document.querySelector('.palette input')`, "palette");
-  await typeInPalette("");
+  await waitUi(`document.activeElement.matches('.ntp input.search-text')`, "focused start page");
   const start = Date.now();
   await waitUi(
     `!!document.querySelector(${JSON.stringify(tabSel(controlId, ".sleeping"))})`,

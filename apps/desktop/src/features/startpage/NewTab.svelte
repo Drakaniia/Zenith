@@ -28,8 +28,32 @@
 
   startPage.rollDaily();
 
-  function search(initial = '') {
-    ui.openPalette(tab ? 'navigate' : 'newTab', initial);
+  let field = $state<HTMLInputElement>();
+  const placeholder = $derived(`Search ${engine.name} or enter an address`);
+
+  // Keep the tiles available until typing starts. Only the active pane takes focus.
+  $effect(() => {
+    if (tab?.id === browser.activeTab?.id && !ui.palette.open && !startPage.cleared && !startPage.editing) {
+      field?.focus({ preventScroll: true });
+    }
+  });
+
+  function search() {
+    if (!field) return;
+    ui.openPalette(tab ? 'navigate' : 'newTab', field.value);
+    ui.palette.selectAll = false;
+    field.value = '';
+  }
+
+  function keydown(e: KeyboardEvent) {
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && settings.value.homepage && !field?.value) {
+      e.preventDefault();
+      open(settings.value.homepage);
+    } else if (e.key === 'ArrowDown' || e.key === 'Enter') {
+      e.preventDefault();
+      search();
+    }
   }
 
   function open(url: string) {
@@ -97,11 +121,23 @@
     {/if}
 
     {#if p.showSearch}
-      <button class="block search" class:compact={p.searchWidth === 'compact'} onclick={() => search()} transition:reveal>
+      <label class="block search" class:compact={p.searchWidth === 'compact'} transition:reveal>
         <Icon name="search" size={18} />
-        <span class="search-text">Search {engine.name} or enter an address</span>
-        <span class="kbd">Ctrl L</span>
-      </button>
+        <input
+          bind:this={field}
+          class="search-text"
+          {placeholder}
+          aria-label={placeholder}
+          spellcheck="false"
+          autocomplete="off"
+          onkeydown={keydown}
+          oninput={(e) => { if (!(e instanceof InputEvent && e.isComposing) && field?.value) search(); }}
+          oncompositionend={() => { if (field?.value) search(); }}
+        />
+        {#if shortcutHint('openPalette')}
+          <span class="kbd">{shortcutHint('openPalette')?.replaceAll('+', ' ')}</span>
+        {/if}
+      </label>
     {/if}
 
     <SiteTiles {open} />
@@ -253,6 +289,13 @@
   .search-text {
     flex: 1;
     min-width: 0;
+    height: 100%;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    color: var(--text);
+    outline: none;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -261,7 +304,7 @@
     transform: translateY(-1px);
     box-shadow: var(--shadow-lg);
   }
-  .search:focus-visible {
+  .search:focus-within {
     outline: 2px solid var(--accent-button);
     outline-offset: 2px;
   }

@@ -8,7 +8,7 @@ import { webviewApi } from "$platform/webview-api";
 type TabId = string;
 
 /** `search`: Zen's Focus Search, where the typed text is always a web search. */
-export type PaletteMode = "navigate" | "newTab" | "command" | "search";
+export type PaletteMode = "navigate" | "newTab" | "command" | "search" | "tabs";
 
 /** Screen-space anchor of a hovered `<video>` element reported by the in-page download button. */
 export interface MediaAnchor {

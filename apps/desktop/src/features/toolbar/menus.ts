@@ -1,5 +1,5 @@
 // Menus of the toolbar: the page menu and the app menu.
-import { browser } from "../browser/browser.svelte";
+import { browser, tabTitle } from "../browser/browser.svelte";
 import { copyText } from "../../shared/clipboard";
 import { openIncognito } from "../window/actions";
 import { openInternal } from "../browser/target";
@@ -154,7 +154,7 @@ export function appMenu(): MenuItem[] {
       label: "New tab",
       icon: "plus",
       hint: hintFor("newTab"),
-      run: () => ui.openPalette("newTab"),
+      run: () => void runAction("newTab"),
     },
     {
       label: "New window",
@@ -174,11 +174,21 @@ export function appMenu(): MenuItem[] {
       run: () => void openIncognito(),
     },
     {
-      label: "Reopen closed tab",
+      label: "Search tabs",
+      icon: "search",
+      hint: hintFor("showAllTabs"),
+      run: () => void runAction("showAllTabs"),
+    },
+    {
+      label: "Recently closed",
       icon: "history",
-      hint: hintFor("reopenClosed"),
       disabled: !browser.closed.length,
-      run: () => browser.reopenClosed(),
+      children: () => browser.closed.map((tab, index) => ({
+        label: tabTitle(tab),
+        site: { url: tab.url, favicon: tab.favicon },
+        hint: index === 0 ? hintFor("reopenClosed") : browser.space(tab.spaceId)?.name,
+        run: () => browser.reopenClosed(tab),
+      })),
     },
     { separator: true },
     {

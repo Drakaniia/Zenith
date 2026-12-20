@@ -354,7 +354,7 @@ export function sidebarMenu(): MenuItem[] {
       label: "New Tab",
       icon: "plus",
       hint: shortcutHint("newTab"),
-      run: () => ui.openPalette("newTab"),
+      run: () => void runAction("newTab"),
     },
     { separator: true },
     {
@@ -388,7 +388,7 @@ export function createNewMenu(): MenuItem[] {
       label: "New tab",
       icon: "plus",
       hint: hintFor("newTab"),
-      run: () => ui.openPalette("newTab"),
+      run: () => void runAction("newTab"),
     },
     {
       label: "New split view",

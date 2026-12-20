@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fade, scale } from 'svelte/transition';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import Icon from '$shared/ui/Icon.svelte';
   import PaletteResults from './PaletteResults.svelte';
   import { browser } from '$features/browser/browser.svelte';
@@ -44,25 +44,29 @@
     mode = ui.palette.mode;
     // Read only the palette's initial state here: reading `q` would make this effect re-run
     // (and reset the input) on every keystroke.
-    selected = ui.palette.query.trim() || ui.palette.mode === 'command' ? 0 : -1;
+    selected = untrack(initialSelection);
     history = [];
     suggestions = [];
     fill = null;
     preview = null;
     armed = false;
-    for (const t of browser.closed) rememberFavicon(t.url, t.favicon);
-    for (const t of Object.values(browser.tabs)) rememberFavicon(t.url, t.favicon);
+    untrack(() => {
+      for (const t of browser.closed) rememberFavicon(t.url, t.favicon);
+      for (const t of Object.values(browser.tabs)) rememberFavicon(t.url, t.favicon);
+    });
     void tick().then(() => {
       input?.focus();
       if (ui.palette.selectAll) input?.select();
     });
   });
 
-  const commandMode = $derived(mode === 'command' || query.startsWith('>'));
+  const tabSearch = $derived(mode === 'tabs');
+  const commandMode = $derived(!tabSearch && (mode === 'command' || query.startsWith('>')));
   const q = $derived(commandMode ? query.replace(/^>\s*/, '').trim() : query.trim());
   const engine = $derived(SEARCH_ENGINES[settings.value.searchEngine] ?? SEARCH_ENGINES.google);
   /** A lone *, +, ^ or % limits the results to bookmarks, tagged bookmarks, history or open tabs. */
-  const restrict = $derived(commandMode ? { restriction: null, rest: q } : parseRestriction(q));
+  const restrict = $derived(commandMode || tabSearch ? { restriction: null, rest: q } : parseRestriction(q));
+  const localTabs = $derived(tabSearch || restrict.restriction === 'tabs');
 
   let seq = 0;
   let historyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -73,12 +77,12 @@
     const cmd = commandMode;
     clearTimeout(historyTimer);
     clearTimeout(suggestTimer);
-    if (!open || cmd) {
+    const mine = ++seq;
+    if (!open || cmd || localTabs) {
       history = [];
       suggestions = [];
       return;
     }
-    const mine = ++seq;
     historyTimer = setTimeout(async () => {
       const r = await historyApi.historySearch(text, restricted === 'history' ? 14 : 7).catch(() => []);
       if (mine !== seq) return;
@@ -100,7 +104,7 @@
   $effect(() => {
     const text = q;
     // Online answers share the search-suggestions switch: both send typed text to a third party.
-    const on = open && settings.value.searchSuggestions && !commandMode && mode !== 'search' && wantsInstant(text);
+    const on = open && settings.value.searchSuggestions && !commandMode && !localTabs && mode !== 'search' && wantsInstant(text);
     clearTimeout(instantTimer);
     instant = null;
     if (!on) return;
@@ -114,10 +118,11 @@
   // With nothing typed, the list only offers recent tabs: nothing is preselected, so Enter
   // opens a new tab (new-tab mode) or just closes the palette.
   function initialSelection() {
-    return q || commandMode ? 0 : -1;
+    return q || commandMode || tabSearch ? 0 : -1;
   }
   $effect(() => {
     selected = initialSelection();
+    if (localTabs && list) list.scrollTop = 0;
   });
 
   function go(url: string, how: How) {
@@ -167,7 +172,7 @@
   /** Offers (or updates) the inline completion, but only while the caret is where typing left it. */
   function refreshFill() {
     const el = input;
-    if (!el || !armed || preview !== null || commandMode || mode === 'search' || document.activeElement !== el) return;
+    if (!el || !armed || preview !== null || commandMode || localTabs || mode === 'search' || document.activeElement !== el) return;
     const caret = fill ? query.length : el.value.length;
     if (el.selectionStart !== caret || el.selectionEnd !== el.value.length) return;
     fill = autofill(query, autofillCandidates(history));
@@ -198,7 +203,7 @@
 
   /** What the input shows while a result is picked from the keyboard; null keeps the typed text. */
   function previewOf(it: Item): string | null {
-    if (it.key === 'go' || it.kind === 'command' || it.kind === 'answer') return null;
+    if (localTabs || it.key === 'go' || it.kind === 'command' || it.kind === 'answer') return null;
     if (it.key === 'typed') return query;
     return it.url ?? it.title;
   }
@@ -212,6 +217,7 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
+    if (e.isComposing) return;
     const n = items.length;
     if (e.key === 'ArrowDown' && n) {
       e.preventDefault();
@@ -273,7 +279,8 @@
   }
 
   const placeholder = $derived(
-    commandMode ? 'Type a command…' : mode === 'search' ? `Search with ${engine.name}` : 'Search or enter address',
+    tabSearch ? 'Search open and recently closed tabs' :
+      commandMode ? 'Type a command…' : mode === 'search' ? `Search with ${engine.name}` : 'Search or enter address',
   );
 </script>
 
@@ -284,7 +291,7 @@
       class="palette"
       class:searchmode={commandMode}
       role="dialog"
-      aria-label="Address bar and commands"
+      aria-label={tabSearch ? 'Search tabs' : 'Address bar and commands'}
       use:overlaySurface={16}
       transition:scale={{ start: 0.97, duration: 150, opacity: 0 }}
     >
@@ -298,6 +305,10 @@
           spellcheck="false"
           autocomplete="off"
           aria-label={placeholder}
+          role="combobox"
+          aria-expanded={items.length > 0}
+          aria-controls={items.length ? 'palette-results' : undefined}
+          aria-activedescendant={items[selected] ? `palette-item-${selected}` : undefined}
         />
         {#if pageUrl}
           <button
@@ -313,6 +324,8 @@
           >
             <Icon name={starred ? 'bookmarkStar' : 'bookmark'} size={16} />
           </button>
+        {:else if tabSearch}
+          <span class="chip">Tabs</span>
         {:else if mode === 'newTab' && !commandMode}
           <span class="chip">New tab</span>
         {:else if mode === 'search' && !commandMode}
@@ -331,17 +344,25 @@
             preview = null;
           }}
         />
+      {:else if localTabs}
+        <div class="hints" role="status">{q ? 'No matching tabs' : 'No open or recently closed tabs'}</div>
       {/if}
       <div class="hints">
-        <span><span class="kbd">↵</span> open</span>
-        <span><span class="kbd">Tab</span> next</span>
-        <span><span class="kbd">Alt ↵</span> new tab</span>
-        <span><span class="kbd">Shift ↵</span> Glance</span>
-        <span><span class="kbd">*</span> bookmarks</span>
-        <span><span class="kbd">+</span> tags</span>
-        <span><span class="kbd">^</span> history</span>
-        <span><span class="kbd">%</span> tabs</span>
-        <span><span class="kbd">&gt;</span> commands</span>
+        {#if localTabs}
+          <span><span class="kbd">↑ ↓</span> select</span>
+          <span><span class="kbd">↵</span> {items[selected]?.kind === 'closed' ? 'reopen' : 'switch'}</span>
+          <span><span class="kbd">Esc</span> close</span>
+        {:else}
+          <span><span class="kbd">↵</span> open</span>
+          <span><span class="kbd">Tab</span> next</span>
+          <span><span class="kbd">Alt ↵</span> new tab</span>
+          <span><span class="kbd">Shift ↵</span> Glance</span>
+          <span><span class="kbd">*</span> bookmarks</span>
+          <span><span class="kbd">+</span> tags</span>
+          <span><span class="kbd">^</span> history</span>
+          <span><span class="kbd">%</span> tabs</span>
+          <span><span class="kbd">&gt;</span> commands</span>
+        {/if}
       </div>
     </div>
   </div>
