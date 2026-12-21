@@ -14,6 +14,7 @@ const WM_CEF_WORK: u32 = WM_APP + 1;
 const WM_CEF_TIMER: u32 = WM_APP + 2;
 const WM_CEF_QUIT: u32 = WM_APP + 3;
 const PUMP_TIMER_ID: usize = 1;
+const MAX_PUMP_DELAY_MS: u32 = 33;
 
 thread_local! {
     static IN_WORK: Cell<bool> = const { Cell::new(false) };
@@ -26,6 +27,11 @@ fn do_pump_work(hwnd: HWND) {
         return;
     }
     IN_WORK.set(true);
+    // CEF can return without scheduling another callback while the first window is hidden.
+    // Keep a fallback deadline. An explicit CEF request can still wake us sooner.
+    unsafe {
+        let _ = SetTimer(Some(hwnd), PUMP_TIMER_ID, MAX_PUMP_DELAY_MS, None);
+    }
     cef::do_message_loop_work();
     IN_WORK.set(false);
     if PENDING_WORK.replace(false) {
@@ -96,6 +102,7 @@ pub fn init_message_pump() -> Result<(), String> {
 }
 
 pub fn run_message_pump() {
+    schedule_work(0);
     let mut msg = MSG::default();
     unsafe {
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
@@ -134,7 +141,7 @@ pub(super) fn schedule_work(delay_ms: i64) {
         if delay_ms <= 0 {
             let _ = PostMessageW(Some(hwnd), WM_CEF_WORK, WPARAM(0), LPARAM(0));
         } else {
-            let ms = delay_ms.clamp(1, 33) as usize;
+            let ms = delay_ms.clamp(1, i64::from(MAX_PUMP_DELAY_MS)) as usize;
             let _ = PostMessageW(Some(hwnd), WM_CEF_TIMER, WPARAM(ms), LPARAM(0));
         }
     }
