@@ -13,6 +13,7 @@ export interface Flight {
   icon: IconName;
   label: string;
   color: string | null;
+  thumbnail?: string | null;
   /** Lets the chrome drop below the pages again. */
   release: () => void;
 }
@@ -39,13 +40,13 @@ class FlightStore {
 
   /** A download a page started: from where the pointer was (the click on its link), else
    *  from the middle of the tab's page. */
-  launchFromPage(d: DownloadItem) {
+  launchFromPage(d: DownloadItem, thumbnail: string | null = null) {
     const o = d.origin;
     const inView = !!o && o.x >= 0 && o.y >= 0 && o.x <= window.innerWidth && o.y <= window.innerHeight;
     const pane = d.tabId ? paneRectOf(d.tabId) : null;
     const at = inView ? o : pane ? centre(pane) : null;
     if (!at) return;
-    this.launch(boxAt(at), fileBadge(d.fileName ?? d.path, d.mime));
+    this.launch(boxAt(at), { ...fileBadge(d.fileName ?? d.path, d.mime), thumbnail });
   }
 
   land(id: number) {

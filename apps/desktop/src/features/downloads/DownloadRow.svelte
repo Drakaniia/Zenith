@@ -34,6 +34,10 @@
   /** A torrent with a file list worth opening: several files, or one to play. */
   const hasFiles = $derived(!!t && t.files > 0 && (t.files > 1 || t.streamable));
   const indeterminate = $derived(d.total <= 0 || t?.stage === 'metadata' || t?.stage === 'choosing');
+  const thumb = $derived(downloads.thumbs[d.id] ?? null);
+  $effect(() => {
+    downloads.ensureThumb(d);
+  });
 
   async function act(fn: () => Promise<unknown>) {
     try {
@@ -46,9 +50,16 @@
 
 <div class="row" class:compact class:done={d.state === 'completed'}>
   <button class="file" title={d.path} disabled={d.state !== 'completed'} onclick={() => act(() => shell.openPath(d.path))}>
-    <span class="ficon" class:bad={d.state === 'interrupted'} class:live={d.live && d.state === 'progress'} class:seeding={t?.stage === 'seeding'}
-      ><Icon name={icon} size={17} /></span
-    >
+    {#if thumb}
+      <span class="vthumb" class:bad={d.state === 'interrupted'}>
+        <img src={thumb} alt="" draggable="false" />
+        {#if d.live && d.state === 'progress'}<span class="live-dot" aria-hidden="true"></span>{/if}
+      </span>
+    {:else}
+      <span class="ficon" class:bad={d.state === 'interrupted'} class:live={d.live && d.state === 'progress'} class:seeding={t?.stage === 'seeding'}
+        ><Icon name={icon} size={17} /></span
+      >
+    {/if}
     <span class="meta">
       <span class="name ellipsis">{name}</span>
       <span class="status ellipsis" class:bad={d.state === 'interrupted'}
@@ -142,6 +153,40 @@
     place-items: center;
     background: var(--field);
     color: var(--text-2);
+  }
+  .vthumb {
+    position: relative;
+    width: 64px;
+    height: 36px;
+    flex: none;
+    border-radius: 7px;
+    overflow: hidden;
+    background: #0d0d10;
+    border: 1px solid var(--line);
+  }
+  .row.compact .vthumb {
+    width: 56px;
+    height: 32px;
+    border-radius: 6px;
+  }
+  .vthumb.bad {
+    opacity: 0.6;
+  }
+  .vthumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .live-dot {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--danger);
+    box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55);
   }
   .ficon.bad,
   .status.bad,

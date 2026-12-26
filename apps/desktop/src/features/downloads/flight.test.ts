@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { arcControl, boxAt, centre, CHIP, fileBadge, flightFrames, flightMs, LIFT, quad } from "./flight.ts";
+import { arcControl, boxAt, centre, CHIP, fileBadge, flightFrames, flightMs, LIFT, quad, VIDEO_CHIP } from "./flight.ts";
 
 const page = boxAt({ x: 900, y: 300 });
 const button = { x: 12, y: 760, w: 32, h: 32 };
@@ -62,6 +62,10 @@ test("a file starting from a thumbnail starts at the thumbnail's size", () => {
   const thumb = { x: 100, y: 100, w: 34, h: 34 };
   const f = flightFrames(thumb, button);
   assert.ok(Math.abs(f[0].scale * CHIP.h - 34) < 1e-9);
+  const videoThumb = { x: 100, y: 100, w: 64, h: 36 };
+  const vf = flightFrames(videoThumb, button, 32, VIDEO_CHIP);
+  assert.equal(vf[0].scale, 1);
+  assert.ok(vf[vf.length - 1].scale * VIDEO_CHIP.w <= button.w);
 });
 
 test("flight time grows with distance within bounds", () => {

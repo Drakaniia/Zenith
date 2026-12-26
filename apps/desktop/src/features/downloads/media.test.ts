@@ -45,6 +45,8 @@ test("kinds are described plainly", () => {
   assert.equal(kindLabel(item({ kind: "hls", live: true })), "Live stream");
   assert.equal(kindLabel(item({ kind: "ytdlp" })), "Video (yt-dlp)");
   assert.equal(kindLabel(item({ kind: "ytdlp", audioOnly: true })), "Audio (yt-dlp)");
+  assert.equal(kindLabel(item({ kind: "mse", live: true })), "Stream capture (MSE)");
+  assert.equal(kindLabel(item({ kind: "mse", live: true, audioOnly: true })), "Audio stream capture (MSE)");
 });
 
 test("item facts and titles", () => {

@@ -86,7 +86,7 @@ export interface MediaChoice {
 /** A video or audio item found on a page or probed from a URL. */
 export interface MediaItem {
   id: number;
-  kind: "file" | "hls" | "dash" | "ytdlp";
+  kind: "file" | "hls" | "dash" | "ytdlp" | "mse";
   url: string;
   title: string;
   ext: string;
@@ -97,11 +97,13 @@ export interface MediaItem {
   audioOnly: boolean;
   live: boolean;
   protected: boolean;
-  foundBy: "network" | "page" | "ytdlp";
+  foundBy: "network" | "page" | "ytdlp" | "mse";
   detected: number;
   variants: MediaChoice[];
   audioTracks: MediaChoice[];
   note: string;
+  /** Preview thumbnail (`data:image/...` or `http(s)` URL) for video items. */
+  thumbnail?: string | null;
 }
 
 export interface UrlProbeResult {

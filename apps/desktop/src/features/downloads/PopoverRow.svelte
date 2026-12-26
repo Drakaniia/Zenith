@@ -28,6 +28,10 @@
   const status = $derived(panelStatus(d, downloads.rates[d.id] ?? 0, timeAgo));
   const webUrl = $derived(/^https?:\/\//i.test(d.url));
   const again = $derived(canDownloadAgain(d));
+  const thumb = $derived(downloads.thumbs[d.id] ?? null);
+  $effect(() => {
+    downloads.ensureThumb(d);
+  });
 
   async function act(fn: () => Promise<unknown>) {
     try {
@@ -79,12 +83,19 @@
 
 <div class="item" class:failed class:done role="listitem" oncontextmenu={menu}>
   <button class="main" title={d.path || d.url} disabled={!done} onclick={open}>
-    <span class="ficon" style:color={failed ? 'var(--danger)' : type.color}>
-      <Icon name={failed ? 'alert' : type.icon} size={20} />
-      {#if type.label && !failed}
-        <span class="ext" style:background={type.color ?? 'var(--text-3)'}>{type.label}</span>
-      {/if}
-    </span>
+    {#if thumb && !failed}
+      <span class="vthumb">
+        <img src={thumb} alt="" draggable="false" />
+        {#if type.label}<span class="ext on-thumb">{type.label}</span>{/if}
+      </span>
+    {:else}
+      <span class="ficon" style:color={failed ? 'var(--danger)' : type.color}>
+        <Icon name={failed ? 'alert' : type.icon} size={20} />
+        {#if type.label && !failed}
+          <span class="ext" style:background={type.color ?? 'var(--text-3)'}>{type.label}</span>
+        {/if}
+      </span>
+    {/if}
     <span class="meta">
       <span class="name ellipsis">{name}</span>
       <span class="status ellipsis">
@@ -132,6 +143,22 @@
     place-items: center;
     color: var(--text-2);
   }
+  .vthumb {
+    position: relative;
+    flex: none;
+    width: 56px;
+    height: 32px;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #0d0d10;
+    border: 1px solid var(--line);
+  }
+  .vthumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
   .ext {
     position: absolute;
     left: 50%;
@@ -143,6 +170,14 @@
     font: 700 8px/11px var(--font);
     letter-spacing: 0.02em;
     white-space: nowrap;
+  }
+  .ext.on-thumb {
+    left: auto;
+    right: 3px;
+    bottom: 3px;
+    transform: none;
+    background: rgba(12, 12, 16, 0.78);
+    font-size: 7.5px;
   }
   .meta {
     flex: 1;

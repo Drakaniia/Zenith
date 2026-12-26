@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import Icon from '$shared/ui/Icon.svelte';
   import { downloadsApi } from '../api';
+  import { flights } from '../flights.svelte';
   import { mediaMeta, mediaTitle } from '../media';
   import { settings } from '$features/settings/settings.svelte';
   import { canConvertAudio, helperHint, toolAvailable } from './media-tools';
@@ -55,9 +56,14 @@
     }
   }
 
-  async function download(item: MediaItem) {
+  function thumbSrc(item: MediaItem): string | null {
+    return item.thumbnail && item.thumbnail.startsWith('data:image/') ? item.thumbnail : null;
+  }
+
+  async function download(item: MediaItem, button: HTMLElement) {
     if (!result || busy[item.id]) return;
     busy[item.id] = true;
+    const thumb = button.closest('.item')?.querySelector<HTMLElement>('.thumb')?.getBoundingClientRect();
     try {
       const p = picks[item.id];
       const fmt: AudioFormat | null = p?.audioFormat || null;
@@ -70,6 +76,18 @@
         fmt,
       );
       started[item.id] = true;
+      if (thumb) {
+        const audioOnly = !!fmt || !!isAudioVariant || item.audioOnly;
+        flights.launch(
+          { x: thumb.left, y: thumb.top, w: thumb.width, h: thumb.height },
+          {
+            icon: item.live ? 'radio' : audioOnly ? 'music' : 'film',
+            label: (fmt || (audioOnly ? '' : item.ext)).slice(0, 4).toUpperCase(),
+            color: null,
+            thumbnail: !audioOnly ? thumbSrc(item) : null,
+          },
+        );
+      }
     } catch (e) {
       ui.toast(String(e), { icon: 'alert', timeout: 6500 });
     } finally {
@@ -110,7 +128,11 @@
     <div class="results">
       {#each result.items as item (item.id)}
         {@const p = picks[item.id]}
+        {@const src = thumbSrc(item)}
         <div class="item">
+          {#if src}
+            <div class="thumb"><img {src} alt="" draggable="false" /></div>
+          {/if}
           <div class="info">
             <div class="title-row">
               <span class="name ellipsis" title={item.url}>{mediaTitle(item)}</span>
@@ -146,7 +168,7 @@
           <button
             class="btn primary sm"
             disabled={item.protected || busy[item.id] || (item.kind === 'ytdlp' && !ytdlp) || (item.live && item.kind === 'dash')}
-            onclick={() => void download(item)}
+            onclick={(e) => void download(item, e.currentTarget)}
           >
             {#if started[item.id]}
               <Icon name="check" size={14} />Started
@@ -195,6 +217,12 @@
     background: var(--field); border: 1px solid var(--line);
   }
   .item { display: flex; align-items: flex-start; gap: 10px; }
+  .thumb {
+    width: 64px; height: 36px; flex: none; border-radius: 7px; overflow: hidden;
+    background: #0d0d10; border: 1px solid var(--line);
+  }
+  .wrap.compact .thumb { width: 56px; height: 32px; border-radius: 6px; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .title-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .name { font-size: 13px; font-weight: 500; }

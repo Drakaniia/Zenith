@@ -18,6 +18,8 @@ export function formatDuration(seconds: number): string {
 export function kindLabel(
   item: Pick<MediaItem, "kind" | "ext" | "audioOnly" | "live">,
 ): string {
+  if (item.kind === "mse")
+    return item.audioOnly ? "Audio stream capture (MSE)" : "Stream capture (MSE)";
   if (item.live) return "Live stream";
   if (item.kind === "hls")
     return item.audioOnly ? "Audio stream (HLS)" : "Video stream (HLS)";

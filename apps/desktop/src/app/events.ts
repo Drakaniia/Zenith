@@ -135,7 +135,9 @@ export function listenBackend(flushAndClose: () => Promise<void>): Promise<() =>
       // Torrents restored at startup are not news.
       if (!known && d.state === 'progress' && Date.now() - d.started < 60_000) {
         // Every window hears about every download; the file flies in the one it was started in.
-        if (d.origin && d.origin.window === getCurrentWebviewWindow().label) flights.launchFromPage(d);
+        if (d.origin && d.origin.window === getCurrentWebviewWindow().label) {
+          flights.launchFromPage(d, downloads.thumbs[d.id] ?? null);
+        }
         ui.toast(`Downloading ${d.fileName ?? 'file'}`, {
           icon: 'download',
           action: { label: 'Show', run: () => (ui.downloadsOpen = true) },
@@ -147,6 +149,7 @@ export function listenBackend(flushAndClose: () => Promise<void>): Promise<() =>
         });
       }
     }),
+    on('download-thumbnail', ({ id, thumbnail }) => downloads.setThumb(id, thumbnail)),
     on('find-result', (r) => {
       if (r.id === ui.find.tabId) {
         ui.find.matches = r.matches;

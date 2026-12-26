@@ -50,6 +50,9 @@ export function handleMedia(cmd: string, a: Record<string, unknown>) {
       return { probeId: direct ? 'sample' : '', engine: direct ? 'native' : 'none', items: direct ? [sample] : [],
         ffmpeg: !!status('ffmpeg').path, ytdlp: !!status('ytdlp').path, hint: 'Preview mode cannot probe external URLs.' };
     }
+    case 'media_thumbnail':
+    case 'download_thumbnail':
+      return null;
     default: return UNHANDLED;
   }
 }

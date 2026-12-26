@@ -22,6 +22,9 @@ export const downloadsApi = {
   downloadAgain: (id: number) => invoke<number>("download_again", { id }),
   downloadsRemove: (id: number | null) =>
     invoke<void>("downloads_remove", { id }),
+  /** Cached or FFmpeg-extracted video thumbnail (`data:image/...`), or null. */
+  downloadThumbnail: (id: number) =>
+    invoke<string | null>("download_thumbnail", { id }),
   /** Drags a finished download's file from the pointer until it is dropped; true when it was. */
   downloadDrag: (id: number) => invoke<boolean>("download_drag", { id }),
   mediaList: (tabId: string, scan = true) =>
@@ -45,8 +48,8 @@ export const downloadsApi = {
   mediaPickYtdlp: () => invoke<string | null>("media_pick_ytdlp"),
   mediaRemoveTool: (tool: MediaToolName) =>
     invoke<void>("media_remove_tool", { tool }),
-  mediaProbeUrl: (url: string, preferYtdlp = false) =>
-    invoke<UrlProbeResult>("media_probe_url", { url, preferYtdlp }),
+  mediaProbeUrl: (url: string, preferYtdlp = false, tabId: string | null = null) =>
+    invoke<UrlProbeResult>("media_probe_url", { url, preferYtdlp, tabId }),
   mediaDownloadProbed: (
     probeId: string,
     itemId: number,
@@ -63,6 +66,12 @@ export const downloadsApi = {
       audioFormat,
       tabId,
     }),
+  /** Fetches and validates a remote media thumbnail URL as a raster `data:image/...` URL. */
+  mediaThumbnail: (
+    url: string,
+    referer: string | null = null,
+    tabId: string | null = null,
+  ) => invoke<string | null>("media_thumbnail", { url, referer, tabId }),
   /** Torrents: each returns the new download's id. */
   torrentAddMagnet: (uri: string) =>
     invoke<number>("torrent_add_magnet", { uri }),
@@ -81,6 +90,7 @@ export const downloadsApi = {
 declare module "../../platform/ipc" {
   interface BackendEvents {
     download: DownloadItem;
+    "download-thumbnail": { id: number; thumbnail: string };
     "media-changed": { tabId: string; count: number };
     "media-request": {
       tabId: string;

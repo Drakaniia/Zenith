@@ -29,10 +29,13 @@
   let probed = $state<{ probeId: string; items: MediaItem[] } | null>(null);
   let loading = $state(false);
   let probing = $state(false);
+  let autoProbed = $state(false);
   let error = $state('');
   let picks = $state<Record<string, { variant: string; audio: string; audioFormat: '' | AudioFormat }>>({});
   let started = $state<Record<string, boolean>>({});
   let busy = $state<Record<string, boolean>>({});
+  let resolvedThumbs = $state<Record<string, string>>({});
+  let thumbPending = new Set<string>();
   let anchor = $state<{ left: number; top: number; inline: boolean } | null>(null);
   let listEl: HTMLDivElement | undefined = $state();
   const tools = watchTools(() => !!open);
@@ -45,12 +48,20 @@
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
   const shownItems = $derived.by(() => {
-    const out: { key: string; item: MediaItem; probeId: string | null }[] = [];
-    for (const item of report?.items ?? []) out.push({ key: `n:${item.id}`, item, probeId: null });
-    if (probed) {
-      for (const item of probed.items) out.push({ key: `p:${probed.probeId}:${item.id}`, item, probeId: probed.probeId });
+    const direct: { key: string; item: MediaItem; probeId: string | null }[] = [];
+    const mse: { key: string; item: MediaItem; probeId: string | null }[] = [];
+    for (const item of report?.items ?? []) {
+      const row = { key: `n:${item.id}`, item, probeId: null };
+      if (item.kind === 'mse') mse.push(row);
+      else direct.push(row);
     }
-    return out;
+    const ytdlpRows: { key: string; item: MediaItem; probeId: string | null }[] = [];
+    if (probed) {
+      for (const item of probed.items) {
+        ytdlpRows.push({ key: `p:${probed.probeId}:${item.id}`, item, probeId: probed.probeId });
+      }
+    }
+    return [...direct, ...ytdlpRows, ...mse];
   });
 
   function ensurePick(key: string, item: MediaItem) {
@@ -63,6 +74,28 @@
     }
   }
 
+  function resolveItemThumb(item: MediaItem, tabId: string, referer: string | null) {
+    const raw = item.thumbnail;
+    if (!raw || !/^https?:/i.test(raw) || raw in resolvedThumbs || thumbPending.has(raw)) return;
+    thumbPending.add(raw);
+    const mine = seq;
+    void downloadsApi
+      .mediaThumbnail(raw, referer, tabId)
+      .then((data) => {
+        if (mine === seq && data && data.startsWith('data:image/')) {
+          resolvedThumbs[raw] = data;
+        }
+      })
+      .catch(() => {});
+  }
+
+  function thumbSrc(item: MediaItem): string | null {
+    const raw = item.thumbnail;
+    if (!raw) return null;
+    if (raw.startsWith('data:image/')) return raw;
+    return resolvedThumbs[raw] ?? null;
+  }
+
   async function load(scan: boolean) {
     const target = ui.media;
     if (!target) return;
@@ -72,12 +105,22 @@
     try {
       const r = await downloadsApi.mediaList(target.tabId, scan);
       if (mine !== seq) return;
-      for (const item of r.items) ensurePick(`n:${item.id}`, item);
+      const referer = tab && /^https?:/i.test(tab.url) ? tab.url : null;
+      for (const item of r.items) {
+        ensurePick(`n:${item.id}`, item);
+        resolveItemThumb(item, target.tabId, referer);
+      }
 
       report = r;
       if (target.hint) {
         await tick();
         listEl?.querySelector('.item.hinted')?.scrollIntoView({ block: 'nearest' });
+      }
+      const hasDirect = r.items.some((i) => i.kind !== 'mse' && !i.protected);
+      const ytdlpReady = toolAvailable('ytdlp', tools.snapshot, settings.value.useYtdlp, !!r.ytdlp);
+      if (scan && !autoProbed && !probed && !hasDirect && r.drm === 0 && ytdlpReady && tab && /^https?:/i.test(tab.url)) {
+        autoProbed = true;
+        void inspectWithYtdlp(true);
       }
     } catch (e) {
       if (mine === seq) {
@@ -89,22 +132,32 @@
     }
   }
 
-  async function inspectWithYtdlp() {
-    if (!tab || !/^https?:/i.test(tab.url) || probing) return;
+  async function inspectWithYtdlp(silent = false) {
+    const target = ui.media;
+    if (!target || !tab || !/^https?:/i.test(tab.url) || probing) return;
+    const mine = seq;
     probing = true;
     error = '';
     try {
-      const r = await downloadsApi.mediaProbeUrl(tab.url, true);
+      const r = await downloadsApi.mediaProbeUrl(tab.url, true, target.tabId);
+      if (mine !== seq) return;
       if (!r.items.length) {
-        ui.toast(r.hint || 'No downloadable video found on this page', { icon: 'alert', timeout: 5000 });
+        if (!silent) {
+          ui.toast(r.hint || 'No downloadable video found on this page', { icon: 'alert', timeout: 5000 });
+        }
         return;
       }
-      for (const item of r.items) ensurePick(`p:${r.probeId}:${item.id}`, item);
+      for (const item of r.items) {
+        ensurePick(`p:${r.probeId}:${item.id}`, item);
+        resolveItemThumb(item, target.tabId, tab.url);
+      }
       probed = { probeId: r.probeId, items: r.items };
     } catch (e) {
-      ui.toast(String(e), { icon: 'alert', timeout: 6000 });
+      if (mine === seq && !silent) {
+        ui.toast(String(e), { icon: 'alert', timeout: 6000 });
+      }
     } finally {
-      probing = false;
+      if (mine === seq) probing = false;
     }
   }
 
@@ -135,9 +188,12 @@
     seq++;
     report = null;
     probed = null;
+    autoProbed = false;
     picks = {};
     started = {};
     busy = {};
+    resolvedThumbs = {};
+    thumbPending = new Set();
     error = '';
     if (!target) return;
     placement(target.tabId, target.anchor);
@@ -201,7 +257,12 @@
       if (thumb) {
         flights.launch(
           { x: thumb.left, y: thumb.top, w: thumb.width, h: thumb.height },
-          { icon: iconFor(item, fmt ?? ''), label: (fmt || (audioOnly ? '' : item.ext)).slice(0, 4).toUpperCase(), color: null },
+          {
+            icon: iconFor(item, fmt ?? ''),
+            label: (fmt || (audioOnly ? '' : item.ext)).slice(0, 4).toUpperCase(),
+            color: null,
+            thumbnail: !fmt && !audioOnly ? thumbSrc(item) : null,
+          },
         );
       }
     } catch (e) {
@@ -284,8 +345,16 @@
         <div class="list" bind:this={listEl}>
           {#each shownItems as { key, item, probeId } (key)}
             {@const p = picks[key]}
+            {@const src = thumbSrc(item)}
             <div class="item" class:hinted={hinted(item)} class:locked={item.protected}>
-              <div class="thumb" class:live={item.live}><Icon name={iconFor(item, p?.audioFormat ?? '')} size={18} /></div>
+              <div class="thumb" class:video={!!src} class:live={item.live}>
+                {#if src}
+                  <img {src} alt="" draggable="false" />
+                  {#if item.live}<span class="live-dot" aria-hidden="true"></span>{/if}
+                {:else}
+                  <Icon name={iconFor(item, p?.audioFormat ?? '')} size={18} />
+                {/if}
+              </div>
               <div class="info">
                 <div class="name ellipsis" title={item.url}>{mediaTitle(item)}</div>
                 <div class="meta ellipsis" title={mediaMeta(item)}>{mediaMeta(item)}</div>
@@ -322,11 +391,19 @@
                 <button
                   class="btn primary go"
                   disabled={item.protected || busy[key] || (item.kind === 'ytdlp' && !ytdlp) || (item.live && item.kind === 'dash')}
-                  title={item.live ? 'Record from now until you stop it in Downloads' : `Download ${p?.audioFormat ? p.audioFormat.toUpperCase() + ' audio' : kindLabel(item).toLowerCase()}`}
+                  title={
+                    item.kind === 'mse'
+                      ? 'Capture the playing stream directly into Downloads — click Stop there to save'
+                      : item.live
+                        ? 'Record from now until you stop it in Downloads'
+                        : `Download ${p?.audioFormat ? p.audioFormat.toUpperCase() + ' audio' : kindLabel(item).toLowerCase()}`
+                  }
                   onclick={(e) => void download(key, item, probeId, e.currentTarget)}
                 >
                   {#if started[key]}
-                    <Icon name="check" size={14} />{item.live ? 'Recording' : 'Started'}
+                    <Icon name="check" size={14} />{item.kind === 'mse' ? 'Capturing' : item.live ? 'Recording' : 'Started'}
+                  {:else if item.kind === 'mse'}
+                    <Icon name="dot" size={14} />Capture
                   {:else if item.live}
                     <Icon name="dot" size={14} />Record
                   {:else}
@@ -418,6 +495,15 @@
   .thumb {
     width: 34px; height: 34px; flex: none; border-radius: 9px;
     display: grid; place-items: center; background: var(--field); color: var(--text-2);
+  }
+  .thumb.video {
+    position: relative; width: 64px; height: 36px; border-radius: 7px;
+    overflow: hidden; background: #0d0d10; border: 1px solid var(--line);
+  }
+  .thumb.video img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .live-dot {
+    position: absolute; top: 4px; left: 4px; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--danger); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55);
   }
   .thumb.live { color: var(--danger); }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }

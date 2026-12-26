@@ -31,6 +31,8 @@ export interface FlightFrame {
 
 /** The flying file's own size (CSS px) at scale 1. */
 export const CHIP = { w: 44, h: 52 };
+/** The flying video preview card's size (16:9 CSS px) at scale 1. */
+export const VIDEO_CHIP = { w: 64, h: 36 };
 
 /** Share of the flight spent lifting the file before it travels. */
 export const LIFT = 0.2;
@@ -67,9 +69,9 @@ export function quad(a: Point, c: Point, b: Point, t: number): Point {
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-/** The scale at which the chip fits inside `b`. */
-function fit(b: Box): number {
-  return Math.min(b.w / CHIP.w, b.h / CHIP.h);
+/** The scale at which `chip` fits inside `b`. */
+function fit(b: Box, chip: { w: number; h: number }): number {
+  return Math.min(b.w / chip.w, b.h / chip.h);
 }
 
 /** Flight time: longer for longer trips, within a range that still reads as one gesture. */
@@ -82,12 +84,12 @@ export function flightMs(from: Box, to: Box): number {
 /** Samples the flight from `from` (the file where it was) to `to` (the downloads button): it
  *  fades in and lifts in place, then follows the arc with an ease-in-out, tilting toward its
  *  heading, shrinking to fit the button and fading as it lands. */
-export function flightFrames(from: Box, to: Box, steps = 32): FlightFrame[] {
+export function flightFrames(from: Box, to: Box, steps = 32, chip = CHIP): FlightFrame[] {
   const start = centre(from);
   const end = centre(to);
-  const s0 = fit(from);
+  const s0 = fit(from, chip);
   const s1 = s0 * LIFT_SCALE;
-  const s2 = fit(to) * 0.55;
+  const s2 = fit(to, chip) * 0.55;
   const lifted = { x: start.x, y: start.y - RISE_PX };
   const control = arcControl(lifted, end);
   const tilt = end.x < start.x ? -1 : 1;
@@ -130,6 +132,8 @@ export interface FileBadge {
   label: string;
   /** The icon's colour for the file's kind; `null` keeps the text colour. */
   color: string | null;
+  /** Optional raster `data:image/...` video thumbnail preview. */
+  thumbnail?: string | null;
 }
 
 /** What the flying file shows: its kind's icon and colour, and its extension. */
