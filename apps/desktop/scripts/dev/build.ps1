@@ -62,9 +62,10 @@ try {
   # Stage CEF Windows sandbox host (`bootstrap.exe` -> `zenith.exe`) + colocated runtime DLLs.
   $bootstrapSrc = Join-Path $CefDir 'bootstrap.exe'
   $exeDst = Join-Path $dir 'zenith.exe'
-  if (-not (Test-Path $exeDst) -or (Get-Item $exeDst).Length -ne (Get-Item $bootstrapSrc).Length) {
-    Copy-Item -Path $bootstrapSrc -Destination $exeDst -Force
-  }
+  Copy-Item -Path $bootstrapSrc -Destination $exeDst -Force
+  $iconSrc = Join-Path $root 'src-tauri\icons\icon.ico'
+  & (Join-Path $PSScriptRoot 'set-exe-icon.ps1') -ExePath $exeDst -IconPath $iconSrc
+  if ($LASTEXITCODE -ne 0) { throw "failed to embed icon into $exeDst" }
 
   $manifest = @'
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
