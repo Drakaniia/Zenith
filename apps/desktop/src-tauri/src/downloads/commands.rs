@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::app::runtime::{AppHandle, WindowHandle};
 
 use super::DownloadRecord;
-use crate::app::command::{on_main, CmdResult};
+use crate::app::command::{blocking, on_main, CmdResult};
 use crate::host::db;
 use crate::host::downloads::{self, DownloadEvent};
 
@@ -37,6 +37,8 @@ pub async fn download_again(app: AppHandle, id: i64) -> CmdResult<i64> {
         .await?
         .ok_or("This download is no longer in the history (downloads from incognito windows aren't kept), so it can't be fetched again.")?;
     let new_id = on_main(&app, move || super::again::start(&record)).await??;
+    super::thumbs::copy_for_retry(id, new_id);
+    super::thumbs::remove(Some(id), &[]);
     db().call(move |c| super::downloads_remove(c, Some(id))).await?;
     Ok(new_id)
 }
@@ -44,7 +46,48 @@ pub async fn download_again(app: AppHandle, id: i64) -> CmdResult<i64> {
 pub async fn downloads_remove(id: Option<i64>) -> CmdResult<()> {
     crate::media::job::forget(id);
     crate::torrents::forget(id);
-    db().call(move |c| super::downloads_remove(c, id)).await
+    let mut keep = db()
+        .call(move |c| {
+            super::downloads_remove(c, id)?;
+            if id.is_none() {
+                super::download_ids(c)
+            } else {
+                Ok(Vec::new())
+            }
+        })
+        .await?;
+    if id.is_none() {
+        keep.extend(crate::media::job::active().into_iter().map(|d| d.record.id));
+    }
+    super::thumbs::remove(id, &keep);
+    Ok(())
+}
+
+/// Returns a `data:image/...` thumbnail for a download from cache, or extracts a frame from a
+/// completed video file on disk when FFmpeg is available.
+pub async fn download_thumbnail(app: AppHandle, id: i64) -> CmdResult<Option<String>> {
+    let active_match = on_main(&app, move || {
+        downloads::active().into_iter().find(|d| d.record.id == id).map(|d| {
+            let private = crate::host::tab_is_private(&d.tab_id);
+            let done_path = (d.record.state == "completed").then_some(d.record.path);
+            (done_path, Some(d.record.mime), private)
+        })
+    })
+    .await?;
+    let (path, mime, private) = match active_match {
+        Some(v) => v,
+        None => {
+            if let Some(rec) = db().call(move |c| super::download_get(c, id)).await? {
+                let done_path = (rec.state == "completed").then_some(rec.path);
+                (done_path, Some(rec.mime), false)
+            } else if let Some(p) = super::finished_path(id) {
+                (Some(p), None, true)
+            } else {
+                (None, None, false)
+            }
+        }
+    };
+    blocking(move || super::thumbs::get_or_extract(id, path.as_deref(), mime.as_deref(), private)).await
 }
 
 /// Drags a finished download's file out of the window (onto a page's upload area or another app)

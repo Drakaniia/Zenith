@@ -102,6 +102,10 @@ impl Paths {
     pub fn wallpapers(&self) -> PathBuf {
         self.local.join("wallpapers")
     }
+    /// Cached video thumbnails for downloads, one raster image file per download id.
+    pub fn download_thumbs(&self) -> PathBuf {
+        self.local.join("download-thumbs")
+    }
 }
 
 pub fn now_ms() -> i64 {

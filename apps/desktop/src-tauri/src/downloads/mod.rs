@@ -3,6 +3,7 @@
 
 mod again;
 pub mod commands;
+pub mod thumbs;
 
 #[cfg(test)]
 mod tests;
@@ -160,4 +161,10 @@ pub fn downloads_remove(conn: &mut Connection, id: Option<i64>) -> rusqlite::Res
         None => conn.execute("DELETE FROM downloads WHERE state <> 'progress'", [])?,
     };
     Ok(())
+}
+
+pub fn download_ids(conn: &mut Connection) -> rusqlite::Result<Vec<i64>> {
+    let mut stmt = conn.prepare_cached("SELECT id FROM downloads")?;
+    let rows = stmt.query_map([], |r| r.get(0))?;
+    rows.collect()
 }

@@ -200,6 +200,12 @@ fn publish(id: i64, force: bool) {
         let finished = ev.record.state != "progress";
         if ev.record.state == "completed" {
             crate::downloads::remember_finished(ev.record.id, &ev.record.path);
+            crate::downloads::thumbs::ensure_completed_video(
+                ev.record.id,
+                ev.record.path.clone(),
+                ev.record.mime.clone(),
+                super::tab_is_private(&ev.tab_id),
+            );
             if crate::torrents::is_torrent_file(&ev.record.path, &ev.record.mime)
                 && crate::torrents::enabled()
             {

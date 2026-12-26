@@ -165,6 +165,7 @@ pub async fn dispatch(
         "download_action" => call!(crate::downloads::commands::download_action, (@app, id: i64, action: String), app, win, args),
         "download_again" => call!(crate::downloads::commands::download_again, (@app, id: i64), app, win, args),
         "downloads_remove" => call!(crate::downloads::commands::downloads_remove, (id: Option<i64>), app, win, args),
+        "download_thumbnail" => call!(crate::downloads::commands::download_thumbnail, (@app, id: i64), app, win, args),
         "download_drag" => call!(crate::downloads::commands::download_drag, (@app, @win, id: i64), app, win, args),
         "torrent_add_magnet" => call!(crate::torrents::commands::torrent_add_magnet, (@win, uri: String), app, win, args),
         "torrent_add_bytes" => call!(crate::torrents::commands::torrent_add_bytes, (@win, bytes: Vec<u8>), app, win, args),
@@ -179,8 +180,9 @@ pub async fn dispatch(
         "media_pick_ytdlp" => call!(crate::media::commands::media_pick_ytdlp, (@app), app, win, args),
         "media_install_tool" => call!(crate::media::commands::media_install_tool, (tool: String), app, win, args),
         "media_remove_tool" => call!(crate::media::commands::media_remove_tool, (tool: String), app, win, args),
-        "media_probe_url" => call!(crate::media::commands::media_probe_url, (url: String, prefer_ytdlp: Option<bool>), app, win, args),
+        "media_probe_url" => call!(crate::media::commands::media_probe_url, (url: String, prefer_ytdlp: Option<bool>, tab_id: Option<String>), app, win, args),
         "media_download_probed" => call!(crate::media::commands::media_download_probed, (probe_id: String, item_id: u32, variant: Option<String>, audio: Option<String>, audio_format: Option<String>, tab_id: Option<String>), app, win, args),
+        "media_thumbnail" => call!(crate::media::commands::media_thumbnail, (url: String, referer: Option<String>, tab_id: Option<String>), app, win, args),
 
         // Blocker & extensions
         "blocker_configure" => call!(crate::blocker::commands::blocker_configure, (lists: Vec<crate::blocker::commands::FilterList>, update: bool, disabled_sites: Vec<String>), app, win, args),
