@@ -208,14 +208,66 @@ struct RuntimeManifest {
     files: HashMap<String, String>,
 }
 
-/// Verifies `runtime-manifest.json` next to the executable when present. Fails closed on corrupt
-/// JSON, path traversal entries, missing runtime files, or SHA-256 mismatches.
-pub fn verify_runtime_manifest(exe_dir: &Path) -> Result<(), String> {
+const VERIFIED_CACHE_FILE: &str = "runtime-verified.json";
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RuntimeVerifiedCache {
+    exe_dir: String,
+    manifest_sha256: String,
+    files: HashMap<String, (u64, i128)>,
+}
+
+#[derive(Debug)]
+struct ManifestEntry {
+    target: PathBuf,
+    rel: String,
+    expected_hex: String,
+    len: u64,
+    mtime_ns: i128,
+}
+
+#[derive(Debug)]
+pub struct PreparedManifest {
+    exe_dir: PathBuf,
+    manifest_sha256: String,
+    entries: Vec<ManifestEntry>,
+}
+
+#[derive(Debug)]
+pub enum ManifestPreflight {
+    None,
+    Cached,
+    NeedsVerify(PreparedManifest),
+}
+
+fn mtime_ns(meta: &std::fs::Metadata) -> i128 {
+    meta.modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos() as i128)
+        .unwrap_or(0)
+}
+
+fn sha256_bytes(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(bytes);
+    let mut hex = String::with_capacity(64);
+    for b in digest {
+        use std::fmt::Write;
+        let _ = write!(&mut hex, "{b:02x}");
+    }
+    hex
+}
+
+fn prepare_manifest(exe_dir: &Path) -> Result<Option<PreparedManifest>, String> {
     let manifest_path = exe_dir.join("runtime-manifest.json");
     if !manifest_path.is_file() {
-        return Ok(());
+        return Ok(None);
     }
-    let raw = std::fs::read_to_string(&manifest_path)
+    let raw_bytes = std::fs::read(&manifest_path)
+        .map_err(|e| format!("read runtime-manifest.json: {e}"))?;
+    let raw = std::str::from_utf8(&raw_bytes)
         .map_err(|e| format!("read runtime-manifest.json: {e}"))?;
     let manifest: RuntimeManifest = serde_json::from_str(raw.trim_start_matches('\u{feff}'))
         .map_err(|e| format!("parse runtime-manifest.json: {e}"))?;
@@ -239,20 +291,60 @@ pub fn verify_runtime_manifest(exe_dir: &Path) -> Result<(), String> {
         if segments == 0 {
             return Err(format!("invalid manifest path: {rel}"));
         }
-        entries.push((target, rel.as_str(), expected_hex.trim()));
-    }
-
-    let check_one = |(target, rel, expected_hex): &(PathBuf, &str, &str)| -> Result<(), String> {
-        let actual_hex = sha256_file(target)
+        let meta = std::fs::metadata(&target)
             .map_err(|e| format!("missing or unreadable runtime file {rel}: {e}"))?;
-        if !actual_hex.eq_ignore_ascii_case(expected_hex) {
-            return Err(format!("runtime file hash mismatch: {rel}"));
+        if !meta.is_file() {
+            return Err(format!("missing or unreadable runtime file {rel}: not a file"));
+        }
+        entries.push(ManifestEntry {
+            target,
+            rel: rel.clone(),
+            expected_hex: expected_hex.trim().to_string(),
+            len: meta.len(),
+            mtime_ns: mtime_ns(&meta),
+        });
+    }
+    Ok(Some(PreparedManifest {
+        exe_dir: exe_dir.to_path_buf(),
+        manifest_sha256: sha256_bytes(&raw_bytes),
+        entries,
+    }))
+}
+
+fn cache_matches(prepared: &PreparedManifest, cache_dir: &Path) -> bool {
+    let Some(raw) = crate::storage::read_text(&cache_dir.join(VERIFIED_CACHE_FILE)) else {
+        return false;
+    };
+    let Ok(cache) = serde_json::from_str::<RuntimeVerifiedCache>(&raw) else {
+        return false;
+    };
+    let dir_str = prepared.exe_dir.to_string_lossy();
+    if !cache.exe_dir.eq_ignore_ascii_case(&dir_str)
+        || cache.manifest_sha256 != prepared.manifest_sha256
+        || cache.files.len() != prepared.entries.len()
+    {
+        return false;
+    }
+    prepared.entries.iter().all(|e| {
+        cache
+            .files
+            .get(&e.rel)
+            .is_some_and(|&(len, mt)| len == e.len && mt == e.mtime_ns)
+    })
+}
+
+fn hash_entries(entries: &[ManifestEntry]) -> Result<(), String> {
+    let check_one = |item: &ManifestEntry| -> Result<(), String> {
+        let actual_hex = sha256_file(&item.target)
+            .map_err(|e| format!("missing or unreadable runtime file {}: {e}", item.rel))?;
+        if !actual_hex.eq_ignore_ascii_case(&item.expected_hex) {
+            return Err(format!("runtime file hash mismatch: {}", item.rel));
         }
         Ok(())
     };
 
     if entries.len() <= 2 {
-        for item in &entries {
+        for item in entries {
             check_one(item)?;
         }
         return Ok(());
@@ -293,6 +385,50 @@ pub fn verify_runtime_manifest(exe_dir: &Path) -> Result<(), String> {
         return Err(err);
     }
     Ok(())
+}
+
+/// Fast synchronous preflight: validates manifest JSON, path safety, file existence, and checks
+/// the cached `(size, mtime)` stamp so normal launches skip hashing hundreds of megabytes on disk.
+pub fn preflight_runtime_manifest(exe_dir: &Path, cache_dir: &Path) -> Result<ManifestPreflight, String> {
+    let Some(prepared) = prepare_manifest(exe_dir)? else {
+        return Ok(ManifestPreflight::None);
+    };
+    if cache_matches(&prepared, cache_dir) {
+        return Ok(ManifestPreflight::Cached);
+    }
+    Ok(ManifestPreflight::NeedsVerify(prepared))
+}
+
+/// Runs full parallel SHA-256 verification on a prepared manifest and records its `(size, mtime)`
+/// stamp in `cache_dir` so future launches take the fast path until install/update changes files.
+pub fn verify_prepared_and_cache(prepared: &PreparedManifest, cache_dir: &Path) -> Result<(), String> {
+    if let Err(e) = hash_entries(&prepared.entries) {
+        let _ = std::fs::remove_file(cache_dir.join(VERIFIED_CACHE_FILE));
+        return Err(e);
+    }
+    let files = prepared
+        .entries
+        .iter()
+        .map(|e| (e.rel.clone(), (e.len, e.mtime_ns)))
+        .collect();
+    let cache = RuntimeVerifiedCache {
+        exe_dir: prepared.exe_dir.to_string_lossy().into_owned(),
+        manifest_sha256: prepared.manifest_sha256.clone(),
+        files,
+    };
+    if let Ok(bytes) = serde_json::to_vec(&cache) {
+        let _ = crate::storage::write_atomic(&cache_dir.join(VERIFIED_CACHE_FILE), &bytes);
+    }
+    Ok(())
+}
+
+/// Verifies `runtime-manifest.json` next to the executable when present. Fails closed on corrupt
+/// JSON, path traversal entries, missing runtime files, or SHA-256 mismatches.
+pub fn verify_runtime_manifest(exe_dir: &Path) -> Result<(), String> {
+    let Some(prepared) = prepare_manifest(exe_dir)? else {
+        return Ok(());
+    };
+    hash_entries(&prepared.entries)
 }
 
 fn sha256_file(path: &Path) -> std::io::Result<String> {
@@ -438,6 +574,51 @@ mod tests {
         std::fs::write(dir.join("bin/part-7.pak"), b"corrupted").unwrap();
         let err = verify_runtime_manifest(&dir).unwrap_err();
         assert!(err.contains("hash mismatch") && err.contains("bin/part-7.pak"), "got: {err}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn runtime_manifest_preflight_caches_size_mtime_and_invalidates_on_change() {
+        let dir = std::env::temp_dir().join(format!("zenith-rt-cache-{}", crate::storage::now_ms()));
+        let cache = dir.join("cache");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("bin")).unwrap();
+        let file = dir.join("bin/lib.dll");
+        std::fs::write(&file, b"original-bytes").unwrap();
+        let hash = sha256_file(&file).unwrap();
+        std::fs::write(
+            dir.join("runtime-manifest.json"),
+            format!(r#"{{"files":{{"bin/lib.dll":"{hash}"}}}}"#),
+        )
+        .unwrap();
+
+        // First launch: cache miss -> background verify succeeds and writes cache.
+        let prepared = match preflight_runtime_manifest(&dir, &cache).unwrap() {
+            ManifestPreflight::NeedsVerify(p) => p,
+            _ => panic!("expected NeedsVerify on cold cache"),
+        };
+        verify_prepared_and_cache(&prepared, &cache).unwrap();
+
+        // Second launch: size + mtime + manifest match -> instant Cached hit.
+        assert!(matches!(
+            preflight_runtime_manifest(&dir, &cache).unwrap(),
+            ManifestPreflight::Cached
+        ));
+
+        // File modified (different size): cache misses and background hash rejects tampering.
+        std::fs::write(&file, b"tampered-different-size").unwrap();
+        let prepared = match preflight_runtime_manifest(&dir, &cache).unwrap() {
+            ManifestPreflight::NeedsVerify(p) => p,
+            _ => panic!("expected NeedsVerify after file change"),
+        };
+        let err = verify_prepared_and_cache(&prepared, &cache).unwrap_err();
+        assert!(err.contains("hash mismatch"), "got: {err}");
+        assert!(!cache.join(VERIFIED_CACHE_FILE).exists());
+
+        // Missing file fails closed synchronously in preflight.
+        std::fs::remove_file(&file).unwrap();
+        assert!(preflight_runtime_manifest(&dir, &cache).unwrap_err().contains("missing or unreadable"));
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

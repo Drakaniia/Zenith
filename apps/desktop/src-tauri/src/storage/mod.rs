@@ -22,25 +22,34 @@ use serde::{Deserialize, Serialize};
 static WARM_SETTINGS: LazyLock<Mutex<Option<Option<String>>>> = LazyLock::new(|| Mutex::new(None));
 static WARM_SESSION: LazyLock<Mutex<Option<Option<String>>>> = LazyLock::new(|| Mutex::new(None));
 
-/// Pre-reads `settings.json` and `session.json` on a background thread while CEF initializes so
-/// the initial window's startup calls return from memory without waiting on disk I/O.
+/// Pre-reads `settings.json` (synchronously so initial window theme/material are available
+/// immediately) and `session.json` on a background thread while CEF initializes so startup calls
+/// return from memory without waiting on disk I/O.
 pub fn warm_startup_snapshots(paths: &Paths) {
-    let settings_path = paths.settings();
+    let settings = read_text(&paths.settings());
+    if let Ok(mut slot) = WARM_SETTINGS.lock() {
+        if slot.is_none() {
+            *slot = Some(settings);
+        }
+    }
     let session_path = paths.session();
     std::thread::spawn(move || {
-        let settings = read_text(&settings_path);
         let session = read_text(&session_path);
-        if let Ok(mut slot) = WARM_SETTINGS.lock() {
-            if slot.is_none() {
-                *slot = Some(settings);
-            }
-        }
         if let Ok(mut slot) = WARM_SESSION.lock() {
             if slot.is_none() {
                 *slot = Some(session);
             }
         }
     });
+}
+
+/// Peeks the warmed `settings.json` text without consuming it (used to apply theme/material to
+/// the Win32 frame before CEF initializes).
+pub fn peek_warm_settings() -> Option<String> {
+    WARM_SETTINGS
+        .lock()
+        .ok()
+        .and_then(|s| s.as_ref().and_then(|inner| inner.clone()))
 }
 
 pub fn take_warm_settings() -> Option<Option<String>> {

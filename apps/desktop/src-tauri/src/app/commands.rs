@@ -37,7 +37,7 @@ pub async fn ui_ready(app: AppHandle, window: WindowHandle) -> CmdResult<Startup
         {
             let _ = shown.maximize();
         }
-        if !test_profile {
+        if !test_profile && !shown.is_focused() {
             let _ = shown.set_focus();
         }
         if !incognito {

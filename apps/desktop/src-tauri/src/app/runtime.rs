@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
 use cef::*;
@@ -64,8 +65,21 @@ wrap_task! {
     }
 }
 
+static CEF_READY: AtomicBool = AtomicBool::new(false);
+
+pub fn set_cef_ready(ready: bool) {
+    CEF_READY.store(ready, Ordering::Release);
+}
+
+pub fn is_cef_ready() -> bool {
+    CEF_READY.load(Ordering::Acquire)
+}
+
 /// Posts a closure asynchronously to the CEF UI (Win32 main) thread.
 pub fn post_ui(f: impl FnOnce() + Send + 'static) -> Result<(), String> {
+    if !is_cef_ready() {
+        return Err("UI thread is not running".into());
+    }
     let mut task = ClosureTask::new(Arc::new(Mutex::new(Some(Box::new(f)))));
     if cef::post_task(ThreadId::UI, Some(&mut task)) != 0 {
         Ok(())
@@ -76,6 +90,9 @@ pub fn post_ui(f: impl FnOnce() + Send + 'static) -> Result<(), String> {
 
 /// Posts a delayed closure to the CEF UI thread.
 pub fn post_ui_delayed(delay_ms: i64, f: impl FnOnce() + Send + 'static) {
+    if !is_cef_ready() {
+        return;
+    }
     let mut task = ClosureTask::new(Arc::new(Mutex::new(Some(Box::new(f)))));
     let _ = cef::post_delayed_task(ThreadId::UI, Some(&mut task), delay_ms);
 }
@@ -198,6 +215,20 @@ impl WindowHandle {
     pub fn show(&self) -> Result<(), String> {
         unsafe {
             let _ = ShowWindow(self.hwnd(), SW_SHOW);
+        }
+        Ok(())
+    }
+
+    pub fn show_initial(&self, maximized: bool, activate: bool) -> Result<(), String> {
+        let cmd = match (maximized, activate) {
+            (true, true) => SW_SHOWMAXIMIZED,
+            (true, false) => SW_SHOWMAXIMIZED,
+            (false, true) => SW_SHOW,
+            (false, false) => SW_SHOWNOACTIVATE,
+        };
+        unsafe {
+            let _ = ShowWindow(self.hwnd(), cmd);
+            let _ = windows::Win32::Graphics::Gdi::UpdateWindow(self.hwnd());
         }
         Ok(())
     }

@@ -1,6 +1,7 @@
 //! Application lifecycle: CEF subprocess entry, profile initialization, single-instance lock,
 //! CEF initialization with Windows sandbox, window closing, and clean exit.
 
+pub mod assets;
 pub mod bridge;
 pub mod command;
 pub mod commands;
@@ -23,6 +24,8 @@ use window::{create_window, save_window_state, NEXT_INCOGNITO};
 use crate::{host, incognito, profiles, session, updates, vault};
 
 static QUITTING: AtomicBool = AtomicBool::new(false);
+/// User clicked close on the early pre-CEF window before `cef::initialize` completed.
+static EARLY_CLOSE: AtomicBool = AtomicBool::new(false);
 /// Windows whose UI was asked to save before closing.
 static CLOSING: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
@@ -30,10 +33,21 @@ pub fn is_quitting() -> bool {
     QUITTING.load(Ordering::SeqCst)
 }
 
-/// Called from `WM_CLOSE` or `plugin:window|close`: asks the window's UI to save its session
-/// first (`app-close-requested`), then closes even if the UI does not answer.
+/// Called from `WM_CLOSE` or `plugin:window|close`: hides the window immediately so closing feels
+/// instant, asks the window's UI to flush its session (`app-close-requested`), and closes even if
+/// the UI does not answer.
 pub fn on_window_close_requested(label: &str) {
     if QUITTING.load(Ordering::SeqCst) {
+        return;
+    }
+    if let Some(w) = AppHandle.get_window(label) {
+        if label == host::MAIN {
+            window::remember_window_state(&w);
+        }
+        let _ = w.hide();
+    }
+    if !runtime::is_cef_ready() {
+        EARLY_CLOSE.store(true, Ordering::SeqCst);
         return;
     }
     let label = label.to_string();
@@ -44,7 +58,7 @@ pub fn on_window_close_requested(label: &str) {
     if first {
         host::emit_to_window(&label, "app-close-requested", ());
         std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(2500));
+            std::thread::sleep(std::time::Duration::from_millis(800));
             let pending = CLOSING
                 .lock()
                 .map(|c| c.as_ref().is_some_and(|s| s.contains(&label)))
@@ -66,6 +80,12 @@ pub fn close_window(app: &AppHandle, label: &str) {
         request_quit(app);
         return;
     }
+    if let Some(w) = app.get_window(label) {
+        if label == host::MAIN {
+            window::remember_window_state(&w);
+        }
+        let _ = w.hide();
+    }
     if label == host::MAIN {
         save_window_state();
     }
@@ -85,21 +105,26 @@ pub fn close_window(app: &AppHandle, label: &str) {
     });
 }
 
-/// Saves window geometry, closes all CEF browsers and exits cleanly.
+/// Hides all windows immediately, saves geometry if changed, closes all CEF browsers and exits cleanly.
 pub fn request_quit(app: &AppHandle) {
     if QUITTING.swap(true, Ordering::SeqCst) {
         return;
     }
+    for (label, w) in app.windows() {
+        if label == host::MAIN {
+            window::remember_window_state(&w);
+        }
+        let _ = w.hide();
+    }
     save_window_state();
+    crate::torrents::shutdown();
     let app2 = app.clone();
     let _ = app.run_on_main_thread(move || {
-        host::shutdown();
-        crate::torrents::shutdown();
         if updates::install_on_exit() {
             app2.restart();
             return;
         }
-        app2.exit(0);
+        host::close_all_for_exit();
     });
 }
 
@@ -123,19 +148,6 @@ pub fn run_cef(h_instance: *mut c_void, sandbox_info: *mut c_void) -> i32 {
     // Browser process startup.
     if let Some(code) = startup::maintenance_command() {
         return code;
-    }
-
-    // Fail closed if a bundled runtime-manifest.json detects corrupt or missing CEF binaries.
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            if let Err(e) = security::verify_runtime_manifest(dir) {
-                eprintln!("[zenith] runtime verification failed: {e}");
-                show_startup_error(&format!(
-                    "Zenith's installation appears incomplete or damaged ({e}).\n\nReinstall Zenith or run the previous installer in %LOCALAPPDATA%\\dev.zenith.browser\\update-rollback\\."
-                ));
-                return 2;
-            }
-        }
     }
 
     let args: Vec<String> = std::env::args().collect();
@@ -167,11 +179,46 @@ pub fn run_cef(h_instance: *mut c_void, sandbox_info: *mut c_void) -> i32 {
         None
     };
 
+    // Fast synchronous metadata preflight (<2ms) fails closed on missing files or corrupt manifest;
+    // full SHA-256 verification runs on a background thread when install/update invalidates cache.
+    let cache_dir = profile.base.local.clone();
+    let pending_manifest = match std::env::current_exe().ok().and_then(|e| e.parent().map(std::path::Path::to_path_buf)) {
+        Some(dir) => match security::preflight_runtime_manifest(&dir, &cache_dir) {
+            Ok(security::ManifestPreflight::NeedsVerify(prepared)) => Some(prepared),
+            Ok(security::ManifestPreflight::Cached | security::ManifestPreflight::None) => None,
+            Err(e) => {
+                eprintln!("[zenith] runtime verification failed: {e}");
+                show_startup_error(&format!(
+                    "Zenith's installation appears incomplete or damaged ({e}).\n\nReinstall Zenith or run the previous installer in %LOCALAPPDATA%\\dev.zenith.browser\\update-rollback\\."
+                ));
+                return 2;
+            }
+        },
+        None => None,
+    };
+
     if let Err(e) = host::init_services(&AppHandle) {
         eprintln!("[zenith] service initialization failed: {e}");
         return 1;
     }
-    updates::finalize_pending_install(&host::paths().local, env!("CARGO_PKG_VERSION"));
+
+    let local_for_bg = host::paths().local.clone();
+    std::thread::Builder::new()
+        .name("zenith-runtime-verify".into())
+        .spawn(move || {
+            if let Some(prepared) = pending_manifest {
+                if let Err(e) = security::verify_prepared_and_cache(&prepared, &cache_dir) {
+                    eprintln!("[zenith] background runtime verification failed: {e}");
+                    show_startup_error(&format!(
+                        "Zenith's installation appears incomplete or damaged ({e}).\n\nReinstall Zenith or run the previous installer in %LOCALAPPDATA%\\dev.zenith.browser\\update-rollback\\."
+                    ));
+                    std::process::exit(2);
+                }
+            }
+            updates::finalize_pending_install(&local_for_bg, env!("CARGO_PKG_VERSION"));
+        })
+        .ok();
+
     vault::start_timer();
     crate::torrents::open_args(&args);
 
@@ -183,6 +230,17 @@ pub fn run_cef(h_instance: *mut c_void, sandbox_info: *mut c_void) -> i32 {
         startup::set_startup_urls(host::MAIN, startup_urls);
         host::MAIN.to_string()
     };
+
+    // Show the themed Win32 window frame immediately before CEF initializes so launch feels instant.
+    if let Err(e) = window::create_native_window(&AppHandle, &initial_label) {
+        eprintln!("[zenith] failed to create initial native window: {e}");
+    } else {
+        window::flush_initial_paint();
+    }
+    if EARLY_CLOSE.load(Ordering::SeqCst) {
+        return 0;
+    }
+    bridge::prewarm_ui_assets(bridge::ui_dist_dir());
 
     let updatable = host::profile_override().is_none() || std::env::var_os("ZENITH_UPDATE_ENDPOINT").is_some();
     if updatable {
@@ -220,15 +278,23 @@ pub fn run_cef(h_instance: *mut c_void, sandbox_info: *mut c_void) -> i32 {
     }
 
     let mut init_app = host::cef_app::create_app();
+    runtime::set_cef_ready(true);
     if cef::initialize(Some(&main_args), Some(&settings), Some(&mut init_app), sandbox_info.cast()) == 0 {
+        runtime::set_cef_ready(false);
         host::cef_app::destroy_message_pump();
         host::close_browser_cdp_pipes();
         eprintln!("[zenith] cef::initialize failed");
         return 1;
     }
 
+    if EARLY_CLOSE.load(Ordering::SeqCst) {
+        request_quit(&AppHandle);
+    }
+
     host::cef_app::run_message_pump();
+    runtime::set_cef_ready(false);
     host::close_browser_cdp_pipes();
+    crate::torrents::wait_shutdown();
     cef::shutdown();
     host::cef_app::destroy_message_pump();
     0

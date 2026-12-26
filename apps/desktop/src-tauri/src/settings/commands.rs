@@ -25,15 +25,10 @@ pub struct Appearance {
     content_scheme: String,
 }
 
-pub async fn apply_settings(
-    app: AppHandle,
-    window: WindowHandle,
-    config: RuntimeConfig,
-    appearance: Appearance,
-) -> CmdResult<bool> {
+pub fn apply_settings_on_ui(window: &WindowHandle, config: RuntimeConfig, appearance: Appearance) -> bool {
     // App-wide settings come from the normal window; an incognito window only styles itself
     // (its settings changes last only as long as it is open).
-    if !private(&window) {
+    if !private(window) {
         host::apply_config(config);
     } else {
         host::set_extensions_in_incognito(config.extensions_in_incognito);
@@ -44,17 +39,20 @@ pub async fn apply_settings(
         _ => None,
     };
     let _ = window.set_theme(theme);
-    let material_win = window.clone();
-    let material = appearance.material;
+    let ok = window.set_material(&appearance.material);
     let bg = appearance.page_background;
-    let scheme = appearance.content_scheme;
-    on_main(&app, move || {
-        let ok = material_win.set_material(&material);
-        host::set_page_background((bg[0], bg[1], bg[2]));
-        host::set_content_color_scheme(&scheme);
-        ok
-    })
-    .await
+    host::set_page_background((bg[0], bg[1], bg[2]));
+    host::set_content_color_scheme(&appearance.content_scheme);
+    ok
+}
+
+pub async fn apply_settings(
+    app: AppHandle,
+    window: WindowHandle,
+    config: RuntimeConfig,
+    appearance: Appearance,
+) -> CmdResult<bool> {
+    on_main(&app, move || apply_settings_on_ui(&window, config, appearance)).await
 }
 
 pub async fn settings_load() -> CmdResult<Option<String>> {

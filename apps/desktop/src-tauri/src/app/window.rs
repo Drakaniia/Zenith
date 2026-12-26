@@ -14,7 +14,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::MARGINS;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use super::runtime::{register_window, AppHandle, WindowHandle};
+use super::runtime::{register_window, AppHandle, Theme, WindowHandle};
 use super::startup::set_startup_urls;
 use crate::{host, incognito, profiles, session, storage};
 
@@ -22,10 +22,10 @@ pub(crate) static NEXT_INCOGNITO: AtomicU32 = AtomicU32::new(1);
 static NEXT_WINDOW: AtomicU32 = AtomicU32::new(1);
 static CLASS_REGISTERED: AtomicBool = AtomicBool::new(false);
 
-/// The saved state was maximized. Applied when the window is first shown (`ui_ready`).
+/// The saved state was maximized. Applied when the window is first shown.
 pub static RESTORE_MAXIMIZED: AtomicBool = AtomicBool::new(false);
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct WindowState {
     x: i32,
     y: i32,
@@ -35,6 +35,31 @@ struct WindowState {
 }
 
 static WINDOW_STATE: Mutex<Option<WindowState>> = Mutex::new(None);
+static WINDOW_STATE_DIRTY: AtomicBool = AtomicBool::new(false);
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct InitialAppearance {
+    theme: Option<String>,
+    material: Option<String>,
+}
+
+fn initial_appearance() -> (Option<Theme>, String) {
+    let parsed = storage::peek_warm_settings()
+        .and_then(|raw| serde_json::from_str::<InitialAppearance>(&raw).ok())
+        .unwrap_or_default();
+    let theme = match parsed.theme.as_deref() {
+        Some("light") => Some(Theme::Light),
+        Some("dark") => Some(Theme::Dark),
+        _ => None,
+    };
+    let material = match parsed.material.as_deref() {
+        Some("acrylic") => "acrylic".to_string(),
+        Some("solid") => "solid".to_string(),
+        _ => "mica".to_string(),
+    };
+    (theme, material)
+}
 
 fn window_state_file() -> std::path::PathBuf {
     host::persistent_paths().roaming.join("window.json")
@@ -48,16 +73,26 @@ pub(crate) fn remember_window_state(window: &WindowHandle) {
     let Ok(mut guard) = WINDOW_STATE.lock() else { return };
     if maximized {
         if let Some(s) = guard.as_mut() {
-            s.maximized = true;
+            if !s.maximized {
+                s.maximized = true;
+                WINDOW_STATE_DIRTY.store(true, Ordering::Relaxed);
+            }
         }
         return;
     }
     if let (Ok((x, y)), Ok((width, height))) = (window.outer_position(), window.inner_size()) {
-        *guard = Some(WindowState { x, y, width, height, maximized: false });
+        let next = WindowState { x, y, width, height, maximized: false };
+        if *guard != Some(next) {
+            *guard = Some(next);
+            WINDOW_STATE_DIRTY.store(true, Ordering::Relaxed);
+        }
     }
 }
 
 pub(crate) fn save_window_state() {
+    if !WINDOW_STATE_DIRTY.swap(false, Ordering::SeqCst) {
+        return;
+    }
     if let Some(state) = WINDOW_STATE.lock().ok().and_then(|s| *s) {
         if let Ok(json) = serde_json::to_vec(&state) {
             let _ = storage::write_atomic(&window_state_file(), &json);
@@ -90,6 +125,7 @@ fn restore_window_state(window: &WindowHandle) {
     if let Ok(mut guard) = WINDOW_STATE.lock() {
         *guard = Some(state);
     }
+    WINDOW_STATE_DIRTY.store(false, Ordering::Relaxed);
 }
 
 fn place_cascaded(app: &AppHandle, window: &WindowHandle) {
@@ -139,9 +175,10 @@ fn ensure_window_class() -> Result<(), String> {
     Ok(())
 }
 
-/// Builds a frameless top-level Win32 browser window and embeds its CEF Alloy trusted UI.
-/// Must be called on the CEF UI thread.
-pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> {
+/// Builds and immediately displays a frameless top-level Win32 browser window with the saved
+/// theme, backdrop material, and restored geometry so users see the window before CEF finishes
+/// initializing. Pure Win32; safe to call before `cef::initialize`.
+pub(crate) fn create_native_window(app: &AppHandle, label: &str) -> Result<WindowHandle, String> {
     ensure_window_class()?;
     let private = host::is_private_window(label);
     let extra = session::is_extra_window(label);
@@ -181,7 +218,9 @@ pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> 
     }
 
     let window = WindowHandle::new(label, hwnd);
-    let _ = window.set_theme(None);
+    let (theme, material) = initial_appearance();
+    let _ = window.set_theme(theme);
+    let _ = window.set_material(&material);
     register_window(window.clone());
 
     if private || extra {
@@ -198,6 +237,32 @@ pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> 
         let _ = window.set_icon(icon);
     }
 
+    let maximized = label == host::MAIN && RESTORE_MAXIMIZED.swap(false, Ordering::SeqCst);
+    let test_profile = host::profile_override().is_some() && !private;
+    let _ = window.show_initial(maximized, !test_profile);
+    Ok(window)
+}
+
+/// Drains pending Win32 paint messages once so the freshly shown DWM frame appears on screen
+/// before `cef::initialize` runs.
+pub(crate) fn flush_initial_paint() {
+    let mut msg = MSG::default();
+    unsafe {
+        while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+}
+
+/// Attaches the CEF Alloy trusted UI child browser to an already-created native window (or
+/// creates the native window first if needed). Must be called on the CEF UI thread.
+pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> {
+    let private = host::is_private_window(label);
+    let window = match app.get_window(label) {
+        Some(existing) => existing,
+        None => create_native_window(app, label)?,
+    };
     host::create_chrome_window(window, private)?;
     Ok(())
 }
