@@ -142,8 +142,12 @@ export function activate(store: BrowserStore, id: TabId, opts: { focus?: boolean
   tab.unread = false;
   for (const v of before)
     if (!store.visibleIds.includes(v)) store.hiddenAt.set(v, Date.now());
-  for (const v of store.visibleIds) store.hiddenAt.delete(v);
-  if (needsWebview(tab.url)) void store.wake(tab);
+  // A restored split may have several sleeping panes. Wake every visible page.
+  for (const v of store.visibleIds) {
+    store.hiddenAt.delete(v);
+    const pane = store.tabs[v];
+    if (pane && needsWebview(pane.url)) void store.wake(pane);
+  }
   if (opts.focus !== false)
     focusAfterLayout(tab.live || needsWebview(tab.url) ? id : null);
   scheduleLayout();

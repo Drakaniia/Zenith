@@ -5,6 +5,7 @@ import type { SessionFile } from "./model";
 import { SPACE_COLORS, INCOGNITO_SPACE, uid, makeTab } from "./model";
 import { settings } from "../settings/settings.svelte";
 import { spaceSplits } from "./split";
+import { restoreOrder } from "./session-order";
 
 export function snapshot(store: BrowserStore): string {
   const persistent = Object.values(store.tabs)
@@ -99,36 +100,34 @@ export function restore(store: BrowserStore, json: string | null, keepTabs: bool
     } as Partial<Tab>);
   }
   const validSplit = (g: SplitState | undefined): g is SplitState =>
-    !!g && Array.isArray(g.ids) && g.ids.length >= 2 && g.ids.every((id) => tabs[id]);
+    !!g && Array.isArray(g.ids) && g.ids.length >= 2 && new Set(g.ids).size === g.ids.length &&
+    g.ids.every((id) => Object.hasOwn(tabs, id));
   const spaces = file.spaces.map((s) => {
     const rawSplits = Array.isArray(s.splits) ? s.splits : s.split ? [s.split] : [];
     return {
       ...s,
-      tabIds: (s.tabIds ?? []).filter((id) => tabs[id] && !tabs[id].essential),
-      pinnedIds: (s.pinnedIds ?? []).filter(
-        (id) => tabs[id] && !tabs[id].essential,
-      ),
+      tabIds: s.tabIds ?? [],
+      pinnedIds: s.pinnedIds ?? [],
       folders: Array.isArray(s.folders)
         ? s.folders.map((f) => ({
             ...f,
-            tabIds: (f.tabIds ?? []).filter(
-              (id) => tabs[id] && !tabs[id].essential,
-            ),
+            tabIds: [...new Set(f.tabIds ?? [])].filter((id) => tabs[id]?.pinned && tabs[id].spaceId === s.id),
           }))
         : [],
       split: undefined,
       splits: rawSplits.filter(validSplit),
     };
   });
+  const essentials = restoreOrder(spaces, tabs, file.essentials ?? []);
   for (const s of spaces) {
-    if (s.activeTabId && !tabs[s.activeTabId])
+    if (s.activeTabId && !essentials.includes(s.activeTabId) && !s.pinnedIds.includes(s.activeTabId) && !s.tabIds.includes(s.activeTabId))
       s.activeTabId = [...s.pinnedIds, ...s.tabIds][0];
   }
   // A new window opens on its start page, not on one of the copied pinned tabs.
   if (fresh && !keepTabs) for (const s of spaces) s.activeTabId = undefined;
   store.tabs = tabs;
   store.spaces = spaces;
-  store.essentials = (file.essentials ?? []).filter((id) => tabs[id]);
+  store.essentials = essentials;
   store.closed = Array.isArray(file.closed) ? file.closed.slice(0, 25) : [];
   store.activeSpaceId = spaces.some((s) => s.id === file!.activeSpaceId)
     ? file.activeSpaceId
