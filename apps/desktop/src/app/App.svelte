@@ -192,13 +192,19 @@
     if (ui.find.open && !browser.tabs[ui.find.tabId]?.live) ui.find.open = false;
   });
 
-  /** The window is closing: save the session, then let the backend close it (or quit when it
-   *  is the last window). */
+  /** The window is closing: save any unsaved session/note edits, then let the backend close it
+   *  (or quit when it is the last window). */
   async function flushAndClose() {
     clearTimeout(saveTimer);
     try {
-      await notes.flush().catch(() => {});
-      if (!incognito) await tabsApi.sessionSave(browser.snapshot());
+      if (notes.unsaved > 0) await notes.flush().catch(() => {});
+      if (!incognito && browser.restored) {
+        const json = browser.snapshot();
+        if (json !== lastSaved) {
+          lastSaved = json;
+          await tabsApi.sessionSave(json);
+        }
+      }
     } finally {
       await windowApi.windowClose();
     }

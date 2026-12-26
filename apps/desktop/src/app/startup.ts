@@ -36,14 +36,24 @@ export async function startup(onMotionReady: () => void) {
   if (shouldOnboard(s, incognito)) onboarding.begin();
   const weekly = Date.now() - s.filterListsUpdated > 7 * 86_400_000;
   if (s.blockerEnabled) {
+    // Load the cached binary engine immediately; defer any weekly network refresh so cold start
+    // never blocks adblocking or competes for bandwidth with the first page.
     void blockerApi
-      .blockerConfigure(settings.enabledLists(), weekly, s.blockerDisabledSites)
-      .then(() => {
-        if (weekly) settings.update({ filterListsUpdated: Date.now() });
-      })
+      .blockerConfigure(settings.enabledLists(), false, s.blockerDisabledSites)
       .catch(() => {});
+    if (weekly) {
+      setTimeout(() => {
+        if (!settings.value.blockerEnabled) return;
+        void blockerApi
+          .blockerConfigure(settings.enabledLists(), true, settings.value.blockerDisabledSites)
+          .then(() => settings.update({ filterListsUpdated: Date.now() }))
+          .catch(() => {});
+      }, 5000);
+    }
   }
-  if (s.historyDays > 0) void historyApi.historyPrune(s.historyDays).catch(() => {});
+  if (s.historyDays > 0) {
+    setTimeout(() => void historyApi.historyPrune(settings.value.historyDays).catch(() => {}), 4000);
+  }
 
   requestAnimationFrame(() => onMotionReady());
   if (incognito) browser.startPrivate();
@@ -53,21 +63,20 @@ export async function startup(onMotionReady: () => void) {
     // The main window brings back the other windows that were open when Zenith quit.
     void windowApi.windowsRestore(s.restoreSession).catch(() => {});
   }
+  const infoPromise = windowApi.uiReady();
   await pushed;
   await tick();
-  requestAnimationFrame(async () => {
-    const info = await windowApi.uiReady();
-    appInfo.info = info;
-    for (const url of info.startupUrls) browser.openTab(url);
-    // A window with nothing to show opens the home page.
-    if (!incognito && !info.startupUrls.length && s.homepage && !browser.activeTab) browser.openTab(s.homepage);
-    scheduleLayout();
-    // Every launch (the main window only) asks to become the default browser while Zenith
-    // isn't; the setup assistant asks on its own last step.
-    if (!incognito && !onboarding.open && getCurrentWebviewWindow().label === 'main') {
-      setTimeout(() => void promptDefaultBrowser(), 1200);
-    }
-  });
+  const info = await infoPromise;
+  appInfo.info = info;
+  for (const url of info.startupUrls) browser.openTab(url);
+  // A window with nothing to show opens the home page.
+  if (!incognito && !info.startupUrls.length && s.homepage && !browser.activeTab) browser.openTab(s.homepage);
+  scheduleLayout();
+  // Every launch (the main window only) asks to become the default browser while Zenith
+  // isn't; the setup assistant asks on its own last step.
+  if (!incognito && !onboarding.open && getCurrentWebviewWindow().label === 'main') {
+    setTimeout(() => void promptDefaultBrowser(), 1200);
+  }
   startSleepScheduler();
   // Protect: an open Wi-Fi network is reported once per network (the backend remembers it).
   const wifi = () => {
@@ -78,12 +87,19 @@ export async function startup(onMotionReady: () => void) {
   };
   setTimeout(wifi, 3000);
   setInterval(wifi, 60_000);
-  void bookmarks.load();
+  if (s.bookmarksBar !== 'never' || s.bookmarksPanel) {
+    void bookmarks.load();
+  } else {
+    setTimeout(() => void bookmarks.load(), 350);
+  }
+  // Defer non-critical background loads until after first paint and active tab startup.
+  setTimeout(() => {
+    void vault.refresh();
+    void downloads.load();
+    void updates.load();
+  }, 500);
   // Today's automatic backup of the bookmarks (the first start of the day writes it).
-  if (!incognito) void bookmarksApi.bookmarksAutoBackup().catch(() => {});
-  void vault.refresh();
-  void downloads.load();
-  void updates.load();
+  if (!incognito) setTimeout(() => void bookmarksApi.bookmarksAutoBackup().catch(() => {}), 3500);
   // Pinned extension icons need the list; store updates are checked once a day at most.
   setTimeout(() => void extensions.refresh(), 1500);
   if (!incognito && s.extensionUpdates && Date.now() - (s.extensionUpdatesChecked ?? 0) > 86_400_000) {
