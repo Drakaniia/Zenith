@@ -38,13 +38,23 @@ pub fn init_services(app: &AppHandle) -> Result<(), String> {
     let _ = DB.set(Db::open(paths.db()));
     crate::storage::warm_startup_snapshots(&paths);
     let _ = PATHS.set(paths);
-    crate::incognito::sweep_stale();
-    crate::media::job::cleanup_temp();
-    crate::torrents::restore();
-    crate::security::init_safebrowsing();
-    super::db().exec(|c| {
-        let _ = crate::history::history_prune(c, 0, 100_000);
-    });
+    // Non-critical cold-start housekeeping runs off the launch critical path so CEF and the
+    // initial window never wait on disk scans or 500k-entry Safe Browsing sorts.
+    std::thread::Builder::new()
+        .name("zenith-startup-bg".into())
+        .spawn(|| {
+            crate::security::init_safebrowsing();
+            crate::torrents::restore();
+            crate::media::job::cleanup_temp();
+            crate::incognito::sweep_stale();
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            if !crate::app::is_quitting() {
+                super::db().exec(|c| {
+                    let _ = crate::history::history_prune(c, 0, 100_000);
+                });
+            }
+        })
+        .ok();
     Ok(())
 }
 
@@ -483,10 +493,29 @@ pub fn shutdown() {
     }
 }
 
-/// Closes every remaining CEF browser (chrome, tabs, extension-created) and quits the CEF loop.
+/// Clears host state, marks tabs closed, closes every remaining CEF browser (chrome, tabs,
+/// extension-created) once, and quits the CEF loop promptly.
 pub fn close_all_for_exit() {
     let (browsers, empty) = with_host(|h| {
         h.shutting_down = true;
+        h.permissions.clear();
+        h.cert_errors.clear();
+        h.protocol_prompts.clear();
+        h.pending_downloads.clear();
+        let _ = super::tab::warm::drain_warm(h);
+        for (_, mut tab) in h.tabs.drain() {
+            tab.shared.closed.store(true, std::sync::atomic::Ordering::SeqCst);
+            if let Some(dt) = tab.devtools.take() {
+                dt.shared.closed.store(true, std::sync::atomic::Ordering::SeqCst);
+                if dt.browser.is_none() {
+                    dt.destroy_container();
+                }
+            }
+            if tab.browser.is_none() {
+                tab.shared.destroy_container();
+            }
+        }
+        h.incognito_ctx = None;
         let list: Vec<Browser> = h.all_browsers.values().cloned().collect();
         let empty = list.is_empty();
         (list, empty)
@@ -504,8 +533,9 @@ pub fn close_all_for_exit() {
     }
     // Also ask Chromium to close any Chrome-owned windows created outside our client handlers.
     super::browser_cdp("Browser.close", "{}", |_| {});
-    // Safety net: quit the message pump if any external browser stalls close.
-    crate::app::runtime::post_ui_delayed(2500, || {
+    super::cef_app::schedule_work(0);
+    // Safety net: quit the message pump promptly if any external browser stalls close.
+    crate::app::runtime::post_ui_delayed(800, || {
         super::cef_app::quit_message_pump();
     });
 }

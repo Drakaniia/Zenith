@@ -103,7 +103,7 @@ pub fn apply_limits(cfg: &RuntimeConfig) {
 pub fn stop() {
     let Some(s) = existing() else { return };
     RUNTIME.block_on(async move {
-        let _ = tokio::time::timeout(Duration::from_secs(2), s.stop()).await;
+        let _ = tokio::time::timeout(Duration::from_millis(800), s.stop()).await;
     });
 }
 

@@ -15,6 +15,15 @@ const WM_CEF_TIMER: u32 = WM_APP + 2;
 const WM_CEF_QUIT: u32 = WM_APP + 3;
 const PUMP_TIMER_ID: usize = 1;
 const MAX_PUMP_DELAY_MS: u32 = 33;
+const QUITTING_PUMP_DELAY_MS: u32 = 8;
+
+fn pump_cap_ms() -> u32 {
+    if crate::app::is_quitting() {
+        QUITTING_PUMP_DELAY_MS
+    } else {
+        MAX_PUMP_DELAY_MS
+    }
+}
 
 thread_local! {
     static IN_WORK: Cell<bool> = const { Cell::new(false) };
@@ -30,7 +39,7 @@ fn do_pump_work(hwnd: HWND) {
     // CEF can return without scheduling another callback while the first window is hidden.
     // Keep a fallback deadline. An explicit CEF request can still wake us sooner.
     unsafe {
-        let _ = SetTimer(Some(hwnd), PUMP_TIMER_ID, MAX_PUMP_DELAY_MS, None);
+        let _ = SetTimer(Some(hwnd), PUMP_TIMER_ID, pump_cap_ms(), None);
     }
     cef::do_message_loop_work();
     IN_WORK.set(false);
@@ -131,7 +140,7 @@ pub fn destroy_message_pump() {
 }
 
 /// Asks the pump window to run CEF work now (`delay_ms <= 0`) or after a short timer.
-pub(super) fn schedule_work(delay_ms: i64) {
+pub fn schedule_work(delay_ms: i64) {
     let raw = PUMP_HWND.load(Ordering::Acquire);
     if raw == 0 {
         return;
@@ -141,7 +150,7 @@ pub(super) fn schedule_work(delay_ms: i64) {
         if delay_ms <= 0 {
             let _ = PostMessageW(Some(hwnd), WM_CEF_WORK, WPARAM(0), LPARAM(0));
         } else {
-            let ms = delay_ms.clamp(1, i64::from(MAX_PUMP_DELAY_MS)) as usize;
+            let ms = delay_ms.clamp(1, i64::from(pump_cap_ms())) as usize;
             let _ = PostMessageW(Some(hwnd), WM_CEF_TIMER, WPARAM(ms), LPARAM(0));
         }
     }

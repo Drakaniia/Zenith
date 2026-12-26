@@ -249,12 +249,34 @@ pub fn active() -> Vec<DownloadEvent> {
     entries.iter_mut().map(|(&id, e)| snapshot(id, e, limit).0).collect()
 }
 
-/// Saves upload totals and lets the engine save its state (Zenith is quitting).
+static SHUTDOWN_HANDLE: Mutex<Option<std::thread::JoinHandle<()>>> = Mutex::new(None);
+
+/// Saves upload totals and starts stopping the torrent engine on a background thread so it
+/// runs in parallel with CEF browser teardown instead of blocking the UI thread.
 pub fn shutdown() {
     if !lock().is_empty() {
         save_list();
     }
-    engine::stop();
+    if engine::existing().is_none() {
+        return;
+    }
+    if let Ok(mut slot) = SHUTDOWN_HANDLE.lock() {
+        if slot.is_none() {
+            *slot = std::thread::Builder::new()
+                .name("zenith-torrent-stop".into())
+                .spawn(engine::stop)
+                .ok();
+        }
+    }
+}
+
+/// Joins the background torrent shutdown thread before process exit.
+pub fn wait_shutdown() {
+    if let Ok(mut slot) = SHUTDOWN_HANDLE.lock() {
+        if let Some(h) = slot.take() {
+            let _ = h.join();
+        }
+    }
 }
 
 /// Continues the torrents of the last run (called at startup).

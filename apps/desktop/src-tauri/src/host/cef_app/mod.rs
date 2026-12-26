@@ -10,7 +10,7 @@
 mod pump;
 mod render;
 
-pub use pump::{destroy_message_pump, init_message_pump, quit_message_pump, run_message_pump};
+pub use pump::{destroy_message_pump, init_message_pump, quit_message_pump, run_message_pump, schedule_work};
 
 use std::sync::{Arc, Mutex};
 
