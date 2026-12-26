@@ -93,18 +93,27 @@ impl Master {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct Key {
+    pub uri: String,
+    pub iv: Option<[u8; 16]>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct Segment {
     pub uri: String,
     pub duration: f64,
     /// (offset, length) for `#EXT-X-BYTERANGE` segments.
     pub range: Option<(u64, u64)>,
     pub sequence: u64,
+    /// Clear-key `METHOD=AES-128` decryption info when present.
+    pub key: Option<Key>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct InitSegment {
     pub uri: String,
     pub range: Option<(u64, u64)>,
+    pub key: Option<Key>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -249,8 +258,32 @@ fn attr<'a>(attrs: &'a [(String, String)], name: &str) -> Option<&'a str> {
     attrs.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
 }
 
-fn method_encrypts(attrs: &[(String, String)]) -> bool {
-    attr(attrs, "METHOD").is_some_and(|m| !m.eq_ignore_ascii_case("NONE"))
+#[derive(Debug, Clone, PartialEq)]
+enum KeySpec {
+    None,
+    Aes128(Key),
+    Drm,
+}
+
+/// Distinguishes clear-key `METHOD=AES-128` (downloadable RFC 8216 transport encryption)
+/// from true DRM (`SAMPLE-AES`, `SAMPLE-AES-CTR`, `skd://`, non-HTTP key URIs).
+fn parse_key_spec(attrs: &[(String, String)], base: &str) -> KeySpec {
+    let Some(method) = attr(attrs, "METHOD") else {
+        return KeySpec::None;
+    };
+    if method.eq_ignore_ascii_case("NONE") {
+        return KeySpec::None;
+    }
+    if method.eq_ignore_ascii_case("AES-128") {
+        if let Some(raw_uri) = attr(attrs, "URI").filter(|u| !u.is_empty()) {
+            let uri = resolve(base, raw_uri);
+            if uri.starts_with("http://") || uri.starts_with("https://") {
+                let iv = attr(attrs, "IV").and_then(super::crypto::parse_hex_iv);
+                return KeySpec::Aes128(Key { uri, iv });
+            }
+        }
+    }
+    KeySpec::Drm
 }
 
 /// `n[@o]`; without `@o` the range continues where the previous one (same URI) ended.
@@ -296,7 +329,7 @@ fn parse_master(text: &str, base: &str) -> Master {
                 uri: attr(&a, "URI").filter(|u| !u.is_empty()).map(|u| resolve(base, u)),
             });
         } else if let Some(rest) = line.strip_prefix("#EXT-X-SESSION-KEY:") {
-            if method_encrypts(&attributes(rest)) {
+            if matches!(parse_key_spec(&attributes(rest), base), KeySpec::Drm) {
                 m.encrypted = true;
             }
         } else if line.starts_with('#') {
@@ -324,7 +357,7 @@ fn parse_media(text: &str, base: &str) -> Result<MediaPlaylist, String> {
     let mut duration: Option<f64> = None;
     let mut pending_range: Option<String> = None;
     let mut last_end: Option<(String, u64)> = None;
-    let mut key_active = false;
+    let mut key_spec = KeySpec::None;
     let mut saw_inf = false;
     for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
         if let Some(v) = line.strip_prefix("#EXT-X-TARGETDURATION:") {
@@ -338,20 +371,24 @@ fn parse_media(text: &str, base: &str) -> Result<MediaPlaylist, String> {
         } else if line.starts_with("#EXT-X-ENDLIST") {
             p.ended = true;
         } else if let Some(v) = line.strip_prefix("#EXT-X-KEY:") {
-            key_active = method_encrypts(&attributes(v));
+            key_spec = parse_key_spec(&attributes(v), base);
         } else if let Some(v) = line.strip_prefix("#EXT-X-MAP:") {
             let a = attributes(v);
             if let Some(u) = attr(&a, "URI") {
                 let map = InitSegment {
                     uri: resolve(base, u),
                     range: attr(&a, "BYTERANGE").and_then(|r| byterange(r, None)),
+                    key: match &key_spec {
+                        KeySpec::Aes128(k) => Some(k.clone()),
+                        _ => None,
+                    },
                 };
                 match &p.init {
                     None => p.init = Some(map),
                     Some(existing) if *existing != map => p.multiple_maps = true,
                     _ => {}
                 }
-                if key_active {
+                if key_spec == KeySpec::Drm {
                     p.encrypted = true;
                 }
             }
@@ -369,11 +406,15 @@ fn parse_media(text: &str, base: &str) -> Result<MediaPlaylist, String> {
             if let Some((off, len)) = range {
                 last_end = Some((uri.clone(), off + len));
             }
-            if key_active {
+            if key_spec == KeySpec::Drm {
                 p.encrypted = true;
             }
+            let key = match &key_spec {
+                KeySpec::Aes128(k) => Some(k.clone()),
+                _ => None,
+            };
             let sequence = p.media_sequence + p.segments.len() as u64;
-            p.segments.push(Segment { uri, duration: duration.take().unwrap_or(0.0), range, sequence });
+            p.segments.push(Segment { uri, duration: duration.take().unwrap_or(0.0), range, sequence, key });
         }
     }
     // Plain .m3u lists (internet radio) use `#EXTINF:-1` for endless streams; HLS never does.
@@ -463,13 +504,20 @@ mod tests {
     }
 
     #[test]
-    fn encryption_is_detected() {
-        let aes = "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\"\n#EXTINF:6,\na.ts\n#EXT-X-ENDLIST\n";
+    fn encryption_distinguishes_clear_key_aes128_from_drm() {
+        let aes = "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\",IV=0x00000000000000000000000000000007\n#EXTINF:6,\na.ts\n#EXT-X-ENDLIST\n";
         let Playlist::Media(p) = parse(aes, BASE).unwrap() else { panic!() };
-        assert!(p.encrypted);
+        assert!(!p.encrypted, "clear-key AES-128 is not DRM");
+        let k = p.segments[0].key.as_ref().expect("segment carries AES-128 key");
+        assert_eq!(k.uri, "https://cdn.example.com/video/key.bin");
+        assert_eq!(k.iv, Some(super::super::crypto::sequence_iv(7)));
         let clear = "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-KEY:METHOD=NONE\n#EXTINF:6,\na.ts\n#EXT-X-ENDLIST\n";
         let Playlist::Media(p) = parse(clear, BASE).unwrap() else { panic!() };
         assert!(!p.encrypted);
+        assert!(p.segments[0].key.is_none());
+        let drm = "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"skd://x\"\n#EXTINF:6,\na.ts\n#EXT-X-ENDLIST\n";
+        let Playlist::Media(p) = parse(drm, BASE).unwrap() else { panic!() };
+        assert!(p.encrypted);
         let session = "#EXTM3U\n#EXT-X-SESSION-KEY:METHOD=SAMPLE-AES,URI=\"skd://x\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n";
         let Playlist::Master(m) = parse(session, BASE).unwrap() else { panic!() };
         assert!(m.encrypted);

@@ -11,7 +11,9 @@ use std::time::Duration;
 
 use super::state::{Control, Progress, TrackProgress, CANCEL, RUN, STOP};
 use super::{lock, PARALLEL, RETRIES};
+use crate::media::crypto;
 use crate::media::dash::SegRef;
+use crate::media::hls;
 use crate::media::http::{self, Client};
 
 /// What the engine needs from the browser. (Which addresses may be contacted is the `Client`'s
@@ -47,6 +49,7 @@ pub struct Ctx<'a> {
     pub live_wait: Option<Duration>,
     pub(super) abort: AtomicBool,
     cookies: Mutex<HashMap<String, Option<String>>>,
+    keys: Mutex<HashMap<String, [u8; 16]>>,
 }
 
 impl<'a> Ctx<'a> {
@@ -70,6 +73,7 @@ impl<'a> Ctx<'a> {
             live_wait: None,
             abort: AtomicBool::new(false),
             cookies: Mutex::default(),
+            keys: Mutex::default(),
         }
     }
 
@@ -95,8 +99,12 @@ impl<'a> Ctx<'a> {
     }
 
     /// Request headers for `url`: the page's Referer/Origin plus the browser's cookies.
+    /// When using CEF's network stack, cookies are attached natively per RequestContext.
     pub(super) fn headers_for(&self, url: &str) -> Vec<(String, String)> {
         let mut h = self.headers.to_vec();
+        if self.client.is_cef() {
+            return h;
+        }
         let key = url::Url::parse(url).map(|u| u.origin().ascii_serialization()).unwrap_or_default();
         let cached = lock(&self.cookies).get(&key).cloned();
         let cookie = match cached {
@@ -111,6 +119,45 @@ impl<'a> Ctx<'a> {
             h.push(("Cookie".into(), c));
         }
         h
+    }
+
+    /// Fetches and caches a 16-byte clear-key HLS `METHOD=AES-128` key.
+    pub(super) fn hls_key(&self, uri: &str) -> Result<[u8; 16], http::Error> {
+        if let Some(k) = lock(&self.keys).get(uri).copied() {
+            return Ok(k);
+        }
+        let mut attempt = 0;
+        loop {
+            if self.stop_now() {
+                return Err(http::Error::Stopped);
+            }
+            let res = self
+                .client
+                .get(uri, &|u| self.headers_for(u), None, false)
+                .and_then(|mut r| r.bytes(1024));
+            match res {
+                Ok(bytes) if bytes.len() == 16 => {
+                    let mut key = [0u8; 16];
+                    key.copy_from_slice(&bytes);
+                    lock(&self.keys).insert(uri.to_string(), key);
+                    return Ok(key);
+                }
+                Ok(bytes) => {
+                    return Err(http::Error::Network(format!(
+                        "Invalid HLS AES-128 key length ({} bytes)",
+                        bytes.len()
+                    )));
+                }
+                Err(http::Error::Stopped) => return Err(http::Error::Stopped),
+                Err(e) if e.retryable() && attempt < RETRIES => {
+                    attempt += 1;
+                    if !self.pause_for(backoff(attempt)) {
+                        return Err(http::Error::Stopped);
+                    }
+                }
+                Err(e) => return Err(e),
+            }
+        }
     }
 }
 
@@ -156,9 +203,9 @@ fn http_range(range: Option<(u64, u64)>) -> Option<(u64, Option<u64>)> {
     range.map(|(o, l)| (o, Some(o + l.max(1) - 1)))
 }
 
-/// Downloads a small resource (initialisation segment) into memory.
-pub(super) fn fetch_small(ctx: &Ctx, seg: &SegRef) -> Result<Vec<u8>, Halt> {
-    with_retries(ctx, || {
+/// Downloads a small resource (initialisation segment) into memory, decrypting clear-key AES-128 when set.
+pub(super) fn fetch_small(ctx: &Ctx, seg: &SegRef, key: Option<(&hls::Key, u64)>) -> Result<Vec<u8>, Halt> {
+    let raw = with_retries(ctx, || {
         let mut r = ctx.client.get(&seg.url, &|u| ctx.headers_for(u), http_range(seg.range), false)?;
         match range_cut(seg.range, r.status) {
             (0, None) => r.bytes(64 << 20),
@@ -168,12 +215,26 @@ pub(super) fn fetch_small(ctx: &Ctx, seg: &SegRef) -> Result<Vec<u8>, Halt> {
                 Ok(buf)
             }
         }
-    })
+    })?;
+    let Some((k, seq)) = key else { return Ok(raw) };
+    let key_bytes = ctx.hls_key(&k.uri).map_err(|e| match e {
+        http::Error::Stopped => ctx.halt(),
+        other => Halt::Failed(other.to_string()),
+    })?;
+    let iv = k.iv.unwrap_or_else(|| crypto::sequence_iv(seq));
+    crypto::decrypt_aes128_cbc(&key_bytes, &iv, &raw).map_err(Halt::Failed)
 }
 
-/// Downloads one segment to `path` (written as `.part`, renamed when complete, reused when it is
-/// already there). `Err(None)` means the job was asked to stop.
-pub(super) fn fetch_segment(ctx: &Ctx, p: &TrackProgress, seg: &SegRef, path: &Path) -> Result<u64, Option<http::Error>> {
+/// Downloads one segment to `path` (written as `.part`, decrypted when AES-128 clear-key is
+/// active, renamed when complete, reused when it is already there). `Err(None)` means the job
+/// was asked to stop.
+pub(super) fn fetch_segment(
+    ctx: &Ctx,
+    p: &TrackProgress,
+    seg: &SegRef,
+    key: Option<(&hls::Key, u64)>,
+    path: &Path,
+) -> Result<u64, Option<http::Error>> {
     if let Ok(m) = fs::metadata(path) {
         return Ok(m.len());
     }
@@ -186,8 +247,22 @@ pub(super) fn fetch_segment(ctx: &Ctx, p: &TrackProgress, seg: &SegRef, path: &P
         let mut counted = 0u64;
         let result = (|| {
             let mut r = ctx.client.get(&seg.url, &|u| ctx.headers_for(u), http_range(seg.range), false)?;
-            let mut f = File::create(&tmp).map_err(|e| http::Error::Io(e.to_string()))?;
             let (skip, take) = range_cut(seg.range, r.status);
+            if let Some((k, seq)) = key {
+                let key_bytes = ctx.hls_key(&k.uri)?;
+                let mut cipher = Vec::new();
+                r.copy_to(&mut cipher, skip, take, &|| ctx.stop_now(), &mut |n| {
+                    counted += n;
+                    p.bytes.fetch_add(n, Ordering::Relaxed);
+                })?;
+                let iv = k.iv.unwrap_or_else(|| crypto::sequence_iv(seq));
+                let plain = crypto::decrypt_aes128_cbc(&key_bytes, &iv, &cipher).map_err(http::Error::Network)?;
+                let mut f = File::create(&tmp).map_err(|e| http::Error::Io(e.to_string()))?;
+                f.write_all(&plain).map_err(|e| http::Error::Io(e.to_string()))?;
+                f.flush().map_err(|e| http::Error::Io(e.to_string()))?;
+                return Ok::<u64, http::Error>(plain.len() as u64);
+            }
+            let mut f = File::create(&tmp).map_err(|e| http::Error::Io(e.to_string()))?;
             let n = r.copy_to(&mut f, skip, take, &|| ctx.stop_now(), &mut |n| {
                 counted += n;
                 p.bytes.fetch_add(n, Ordering::Relaxed);

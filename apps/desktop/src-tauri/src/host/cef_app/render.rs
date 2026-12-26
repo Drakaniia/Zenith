@@ -10,11 +10,14 @@ use cef::*;
 use super::cef_str;
 use crate::app::bridge::{bridge_init_script, IPC_EVENT_MSG, IPC_INVOKE_MSG, IPC_RESPONSE_MSG};
 use crate::app::security::is_trusted_origin;
+use crate::media::mse::{MSE_CHUNK_MSG, MSE_CTRL_MSG, MSE_ENDED_MSG, MSE_HOOK_SCRIPT, MSE_META_MSG};
 
 thread_local! {
     /// Registered V8 message callbacks for `TrustedUi` main frames on `TID_RENDERER`, avoiding
     /// per-message `execute_java_script` JS source compilation on IPC replies and events.
     static RECV_CBS: RefCell<HashMap<i32, (V8Context, V8Value)>> = RefCell::new(HashMap::new());
+    /// Per-frame MSE capture control callbacks (`frame_id -> (browser_id, context, fn)`).
+    static MSE_CTRL_CBS: RefCell<HashMap<String, (i32, V8Context, V8Value)>> = RefCell::new(HashMap::new());
 }
 
 #[derive(Clone)]
@@ -99,6 +102,133 @@ wrap_v8_handler! {
     }
 }
 
+wrap_v8_handler! {
+    struct MseSendHandler {
+        frame: Frame,
+        kind: &'static str,
+    }
+
+    impl V8Handler {
+        fn execute(
+            &self,
+            _name: Option<&CefString>,
+            _object: Option<&mut V8Value>,
+            arguments: Option<&[Option<V8Value>]>,
+            retval: Option<&mut Option<V8Value>>,
+            _exception: Option<&mut CefString>,
+        ) -> ::std::os::raw::c_int {
+            let a = arguments.unwrap_or(&[]);
+            match self.kind {
+                "meta" => {
+                    let mime = a.first().and_then(|v| v.as_ref()).map(|v| cef_str(v.string_value())).unwrap_or_default();
+                    let is_video = a.get(1).and_then(|v| v.as_ref()).is_none_or(|v| v.bool_value() != 0);
+                    let drm = a.get(2).and_then(|v| v.as_ref()).is_some_and(|v| v.bool_value() != 0);
+                    if let Some(mut msg) = process_message_create(Some(&CefString::from(MSE_META_MSG))) {
+                        if let Some(args) = msg.argument_list() {
+                            args.set_string(0, Some(&CefString::from(mime.as_str())));
+                            args.set_bool(1, i32::from(is_video));
+                            args.set_bool(2, i32::from(drm));
+                        }
+                        self.frame.send_process_message(ProcessId::BROWSER, Some(&mut msg));
+                    }
+                }
+                "chunk" => {
+                    let cid = a.first().and_then(|v| v.as_ref()).map(|v| v.int_value()).unwrap_or(0);
+                    let is_video = a.get(1).and_then(|v| v.as_ref()).is_none_or(|v| v.bool_value() != 0);
+                    let mime = a.get(2).and_then(|v| v.as_ref()).map(|v| cef_str(v.string_value())).unwrap_or_default();
+                    if let Some(buf) = a.get(3).and_then(|v| v.as_ref()).filter(|v| v.is_array_buffer() != 0) {
+                        let len = buf.array_buffer_byte_length();
+                        let ptr = buf.array_buffer_data();
+                        if !ptr.is_null() && len > 0 && len <= (16 << 20) {
+                            let bytes = unsafe { std::slice::from_raw_parts(ptr.cast::<u8>(), len) };
+                            if let (Some(mut bin), Some(mut msg)) = (
+                                binary_value_create(Some(bytes)),
+                                process_message_create(Some(&CefString::from(MSE_CHUNK_MSG))),
+                            ) {
+                                if let Some(args) = msg.argument_list() {
+                                    args.set_int(0, cid);
+                                    args.set_bool(1, i32::from(is_video));
+                                    args.set_string(2, Some(&CefString::from(mime.as_str())));
+                                    args.set_binary(3, Some(&mut bin));
+                                }
+                                self.frame.send_process_message(ProcessId::BROWSER, Some(&mut msg));
+                            }
+                        }
+                    }
+                }
+                "ended" => {
+                    let cid = a.first().and_then(|v| v.as_ref()).map(|v| v.int_value()).unwrap_or(0);
+                    if let Some(mut msg) = process_message_create(Some(&CefString::from(MSE_ENDED_MSG))) {
+                        if let Some(args) = msg.argument_list() {
+                            args.set_int(0, cid);
+                        }
+                        self.frame.send_process_message(ProcessId::BROWSER, Some(&mut msg));
+                    }
+                }
+                _ => {}
+            }
+            if let Some(ret) = retval {
+                *ret = v8_value_create_undefined();
+            }
+            1
+        }
+    }
+}
+
+wrap_v8_handler! {
+    struct MseCtrlRegHandler {
+        browser_id: i32,
+        frame_id: String,
+        context: V8Context,
+    }
+
+    impl V8Handler {
+        fn execute(
+            &self,
+            _name: Option<&CefString>,
+            _object: Option<&mut V8Value>,
+            arguments: Option<&[Option<V8Value>]>,
+            retval: Option<&mut Option<V8Value>>,
+            _exception: Option<&mut CefString>,
+        ) -> ::std::os::raw::c_int {
+            if let Some(cb) = arguments.and_then(|a| a.first()).and_then(|v| v.as_ref()).filter(|v| v.is_function() != 0) {
+                MSE_CTRL_CBS.with(|m| {
+                    m.borrow_mut().insert(self.frame_id.clone(), (self.browser_id, self.context.clone(), cb.clone()));
+                });
+            }
+            if let Some(ret) = retval {
+                *ret = v8_value_create_undefined();
+            }
+            1
+        }
+    }
+}
+
+fn install_mse_hook(browser_id: i32, frame: &Frame, context: &mut V8Context) {
+    let mut rv = None;
+    let mut exc = None;
+    if context.eval(
+        Some(&CefString::from(MSE_HOOK_SCRIPT)),
+        Some(&CefString::from("zenith://internal/mse.js")),
+        1,
+        Some(&mut rv),
+        Some(&mut exc),
+    ) == 0
+    {
+        return;
+    }
+    let Some(factory) = rv.filter(|v| v.is_function() != 0) else { return };
+    let mut h_meta = MseSendHandler::new(frame.clone(), "meta");
+    let mut h_chunk = MseSendHandler::new(frame.clone(), "chunk");
+    let mut h_ended = MseSendHandler::new(frame.clone(), "ended");
+    let mut h_ctrl = MseCtrlRegHandler::new(browser_id, cef_str(frame.identifier()), context.clone());
+    let f_meta = v8_value_create_function(Some(&CefString::from("m")), Some(&mut h_meta));
+    let f_chunk = v8_value_create_function(Some(&CefString::from("c")), Some(&mut h_chunk));
+    let f_ended = v8_value_create_function(Some(&CefString::from("e")), Some(&mut h_ended));
+    let f_ctrl = v8_value_create_function(Some(&CefString::from("r")), Some(&mut h_ctrl));
+    let _ = factory.execute_function_with_context(Some(context), None, Some(&[f_meta, f_chunk, f_ended, f_ctrl]));
+}
+
 wrap_render_process_handler! {
     pub(super) struct ZenithRenderHandler {
         state: Arc<Mutex<RenderState>>,
@@ -142,6 +272,9 @@ wrap_render_process_handler! {
             RECV_CBS.with(|m| {
                 m.borrow_mut().remove(&id);
             });
+            MSE_CTRL_CBS.with(|m| {
+                m.borrow_mut().retain(|_, (bid, _, _)| *bid != id);
+            });
             if let Ok(mut st) = self.state.lock() {
                 st.trusted.remove(&id);
                 st.pages.remove(&id);
@@ -154,12 +287,18 @@ wrap_render_process_handler! {
             frame: Option<&mut Frame>,
             _context: Option<&mut V8Context>,
         ) {
-            if frame.is_some_and(|f| f.is_main() != 0) {
-                if let Some(browser) = browser {
-                    let id = browser.identifier();
-                    RECV_CBS.with(|m| {
-                        m.borrow_mut().remove(&id);
-                    });
+            if let Some(f) = frame {
+                let fid = cef_str(f.identifier());
+                MSE_CTRL_CBS.with(|m| {
+                    m.borrow_mut().remove(&fid);
+                });
+                if f.is_main() != 0 {
+                    if let Some(browser) = browser {
+                        let id = browser.identifier();
+                        RECV_CBS.with(|m| {
+                            m.borrow_mut().remove(&id);
+                        });
+                    }
                 }
             }
         }
@@ -209,13 +348,16 @@ wrap_render_process_handler! {
                 eval_v8(context, &js, "zenith://internal/triggers.js");
             }
             eval_v8(context, crate::host::tab::PAGE_SCRIPT, "zenith://internal/page.js");
+            if url.starts_with("http://") || url.starts_with("https://") {
+                install_mse_hook(id, frame, context);
+            }
+            if page.media_button {
+                eval_v8(context, crate::media::detect::BUTTON_SCRIPT, "zenith://internal/media-btn.js");
+            }
             if is_main {
                 eval_v8(context, crate::host::autofill::PAGE_SCRIPT, "zenith://internal/autofill.js");
                 if !page.private {
                     eval_v8(context, crate::host::tab::STORE_SCRIPT, "zenith://internal/store.js");
-                }
-                if page.media_button {
-                    eval_v8(context, crate::media::detect::BUTTON_SCRIPT, "zenith://internal/media-btn.js");
                 }
                 let is_ext_page = url.starts_with("chrome-extension://");
                 if is_ext_page || page.ext_popup_opener.is_some() {
@@ -245,6 +387,21 @@ wrap_render_process_handler! {
         ) -> ::std::os::raw::c_int {
             let (Some(frame), Some(msg)) = (frame, message) else { return 0 };
             let name = cef_str(msg.name());
+            if name == MSE_CTRL_MSG {
+                let fid = cef_str(frame.identifier());
+                let entry = MSE_CTRL_CBS.with(|m| m.borrow().get(&fid).cloned());
+                if let (Some((_, mut ctx, cb)), Some(args)) = (entry, msg.argument_list()) {
+                    let action = cef_str(args.string(0));
+                    let cid = args.int(1);
+                    if ctx.enter() != 0 {
+                        let a_val = v8_value_create_string(Some(&CefString::from(action.as_str())));
+                        let c_val = v8_value_create_int(cid);
+                        let _ = cb.execute_function_with_context(Some(&mut ctx), None, Some(&[a_val, c_val]));
+                        let _ = ctx.exit();
+                    }
+                }
+                return 1;
+            }
             if name != IPC_RESPONSE_MSG && name != IPC_EVENT_MSG {
                 return 0;
             }

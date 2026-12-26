@@ -21,6 +21,13 @@ use crate::media::mp4;
 // ---------------------------------------------------------------------------------------------
 // The engine
 
+#[derive(Clone)]
+pub(super) struct SegItem {
+    pub(super) seg: SegRef,
+    pub(super) key: Option<hls::Key>,
+    pub(super) sequence: u64,
+}
+
 pub(super) struct Track {
     pub(super) index: usize,
     pub(super) source: Source,
@@ -29,7 +36,7 @@ pub(super) struct Track {
     pub(super) part_len: u64,
     /// VOD: number of segments appended.
     pub(super) appended: usize,
-    pub(super) resolved: Option<(Option<SegRef>, Vec<SegRef>)>,
+    pub(super) resolved: Option<(Option<SegItem>, Vec<SegItem>)>,
     /// Live: media sequence number of the last appended segment.
     pub(super) last_seq: Option<u64>,
     /// Live: recently recorded segment addresses (to notice a restarted sequence).
@@ -93,8 +100,8 @@ impl Track {
         Ok(f)
     }
 
-    pub(super) fn write_init(&mut self, ctx: &Ctx, out: &mut File, init: &SegRef) -> Result<(), Halt> {
-        let data = fetch_small(ctx, init)?;
+    pub(super) fn write_init(&mut self, ctx: &Ctx, out: &mut File, init: &SegItem) -> Result<(), Halt> {
+        let data = fetch_small(ctx, &init.seg, init.key.as_ref().map(|k| (k, init.sequence)))?;
         if mp4::is_protected(&data) {
             return Err(Halt::Failed(PROTECTED.into()));
         }
@@ -127,15 +134,26 @@ pub(super) fn media_playlist(ctx: &Ctx, url: &str) -> Result<hls::MediaPlaylist,
     Err(Halt::Failed("The stream's playlist could not be read".into()))
 }
 
-fn to_segrefs(p: &hls::MediaPlaylist) -> (Option<SegRef>, Vec<SegRef>) {
+fn to_segrefs(p: &hls::MediaPlaylist) -> (Option<SegItem>, Vec<SegItem>) {
     (
-        p.init.as_ref().map(|i| SegRef { url: i.uri.clone(), range: i.range }),
-        p.segments.iter().map(|s| SegRef { url: s.uri.clone(), range: s.range }).collect(),
+        p.init.as_ref().map(|i| SegItem {
+            seg: SegRef { url: i.uri.clone(), range: i.range },
+            key: i.key.clone(),
+            sequence: p.media_sequence,
+        }),
+        p.segments
+            .iter()
+            .map(|s| SegItem {
+                seg: SegRef { url: s.uri.clone(), range: s.range },
+                key: s.key.clone(),
+                sequence: s.sequence,
+            })
+            .collect(),
     )
 }
 
 /// Downloads `segs[t.appended..]` with parallel workers and appends them to `out` in order.
-fn fetch_segments(ctx: &Ctx, t: &mut Track, segs: &[SegRef], out: &mut File) -> Result<(), Halt> {
+fn fetch_segments(ctx: &Ctx, t: &mut Track, segs: &[SegItem], out: &mut File) -> Result<(), Halt> {
     let n = segs.len();
     let start = t.appended;
     if start >= n {
@@ -162,7 +180,8 @@ fn fetch_segments(ctx: &Ctx, t: &mut Track, segs: &[SegRef], out: &mut File) -> 
                         break;
                     }
                     let path = ctx.work.join(format!("t{index}-{i:06}.seg"));
-                    let r = fetch_segment(ctx, p, &segs[i], &path).map(|_| path);
+                    let item = &segs[i];
+                    let r = fetch_segment(ctx, p, &item.seg, item.key.as_ref().map(|k| (k, item.sequence)), &path).map(|_| path);
                     let stop = r.is_err();
                     lock(&ready).insert(i, r);
                     cv.notify_all();
@@ -300,7 +319,10 @@ pub(super) fn download(ctx: &Ctx, t: &mut Track) -> Result<(), Halt> {
             }
             return Ok(());
         }
-        Source::Segments { init, media, .. } => (init, media),
+        Source::Segments { init, media, .. } => (
+            init.map(|seg| SegItem { seg, key: None, sequence: 0 }),
+            media.into_iter().enumerate().map(|(i, seg)| SegItem { seg, key: None, sequence: i as u64 }).collect(),
+        ),
         Source::Hls(url) => {
             if t.resolved.is_none() {
                 let pl = media_playlist(ctx, &url)?;

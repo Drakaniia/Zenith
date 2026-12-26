@@ -39,6 +39,7 @@ pub fn start(record: &DownloadRecord) -> Result<i64, String> {
     let dir = path.parent().filter(|d| d.is_dir()).map(Path::to_path_buf).unwrap_or_else(job::download_dir);
     let req = Request {
         tab,
+        private: false,
         stem,
         mime: record.mime.clone(),
         source_url: record.url.clone(),

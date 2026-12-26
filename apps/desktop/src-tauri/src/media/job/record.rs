@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use super::fetch::{append, fetch_segment, io_halt, Ctx, Halt};
 use super::state::{CANCEL, STOP};
-use super::track::{download, media_playlist, Track};
+use super::track::{download, media_playlist, SegItem, Track};
 use super::{Source, LIVE_FAILURES, PROTECTED};
 use crate::media::dash::SegRef;
 use crate::media::hls;
@@ -61,7 +61,11 @@ fn record_until_end(ctx: &Ctx, t: &mut Track) -> Result<(), Halt> {
             t.ext = pl.container().to_string();
             t.mp4 = pl.init.is_some() || t.ext == "mp4";
             if let Some(init) = &pl.init {
-                let init = SegRef { url: init.uri.clone(), range: init.range };
+                let init = SegItem {
+                    seg: SegRef { url: init.uri.clone(), range: init.range },
+                    key: init.key.clone(),
+                    sequence: pl.media_sequence,
+                };
                 t.write_init(ctx, &mut out, &init)?;
             }
             t.init_done = true;
@@ -83,7 +87,13 @@ fn record_until_end(ctx: &Ctx, t: &mut Track) -> Result<(), Halt> {
                 break;
             }
             let path = ctx.work.join(format!("t{}-live-{}.seg", t.index, seg.sequence));
-            match fetch_segment(ctx, p, &SegRef { url: seg.uri.clone(), range: seg.range }, &path) {
+            match fetch_segment(
+                ctx,
+                p,
+                &SegRef { url: seg.uri.clone(), range: seg.range },
+                seg.key.as_ref().map(|k| (k, seg.sequence)),
+                &path,
+            ) {
                 Ok(_) => {
                     let len = append(&mut out, &path).map_err(io_halt)?;
                     let _ = fs::remove_file(&path);

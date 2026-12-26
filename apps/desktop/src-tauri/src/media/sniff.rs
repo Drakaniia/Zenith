@@ -5,8 +5,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Arc;
 
 use cef::*;
 use serde::{Deserialize, Serialize};
@@ -16,8 +15,10 @@ use super::{dash, hls, Found, Scan};
 use crate::app::runtime::{post_ui, post_ui_delayed};
 use crate::host::cef_app::cef_str;
 use crate::host::tab::TabShared;
-use crate::host::{config, emit_tab, eval_js, with_host};
+use crate::host::{cdp_call, config, emit_tab, eval_js, with_host};
 use crate::platform::urls::{host_of, site_of};
+
+pub use super::cookies::cookie_header_for;
 
 const MAX_MANIFEST: usize = 16 << 20;
 
@@ -156,9 +157,9 @@ pub fn apply_button_setting(_enabled: bool) {
     }
 }
 
-/// Syncs the per-site button disabled flag when a tab finishes loading.
-pub fn sync_frame_button(frame: &mut Frame, url: &str) {
-    if !button_allowed_for_url(url) {
+/// Syncs the per-site button disabled flag on any frame (main or iframe) when it finishes loading.
+pub fn sync_frame_button(frame: &mut Frame, page_url: &str) {
+    if !button_allowed_for_url(page_url) {
         let js = "window.__zenithMediaBtnOff = true; (() => { const el = document.querySelector('zenith-media-button'); if (el) el.style.setProperty('display', 'none', 'important'); })();";
         frame.execute_java_script(
             Some(&CefString::from(js)),
@@ -166,6 +167,30 @@ pub fn sync_frame_button(frame: &mut Frame, url: &str) {
             1,
         );
     }
+}
+
+/// Extracts replayable request headers (Referer, Origin, User-Agent, Authorization, Accept,
+/// and custom X-* auth/session headers), skipping hop-by-hop and browser-managed headers.
+pub(crate) fn extract_request_headers(req: &Request) -> Vec<(String, String)> {
+    let mut map = CefStringMultimap::new();
+    req.header_map(Some(&mut map));
+    let mut headers = Vec::new();
+    for (k, vals) in map {
+        let Some(v) = vals.into_iter().find(|s| !s.trim().is_empty()) else { continue };
+        let kl = k.to_ascii_lowercase();
+        let keep = matches!(kl.as_str(), "referer" | "origin" | "user-agent" | "authorization" | "accept")
+            || (kl.starts_with("x-") && !kl.starts_with("x-chrome-"));
+        if keep && headers.len() < 16 {
+            headers.push((k, v));
+        }
+    }
+    if !headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("referer")) {
+        let r = cef_str(req.referrer_url());
+        if !r.is_empty() {
+            headers.push(("Referer".into(), r));
+        }
+    }
+    headers
 }
 
 #[derive(Clone)]
@@ -178,6 +203,7 @@ struct PendingManifest {
     headers: Vec<(String, String)>,
     page: String,
     title: String,
+    private: bool,
 }
 
 enum Parsed {
@@ -215,33 +241,74 @@ fn register(p: &PendingManifest, parsed: Option<Parsed>) {
     }
 }
 
+/// Parses a manifest body tapped directly from CEF's `ResponseFilter` without re-fetching.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn register_tapped_manifest(
+    shared: Arc<TabShared>,
+    epoch: u64,
+    uri: String,
+    kind: Sniffed,
+    headers: Vec<(String, String)>,
+    page: String,
+    title: String,
+    bytes: Vec<u8>,
+) {
+    let p = PendingManifest {
+        tab: shared.id(),
+        epoch,
+        uri,
+        kind,
+        by: "network",
+        headers,
+        page,
+        title,
+        private: shared.private,
+    };
+    std::thread::spawn(move || {
+        let text = String::from_utf8_lossy(&bytes);
+        let parsed = parse_manifest(p.kind, &text, &p.uri);
+        if parsed.is_some() {
+            let _ = post_ui(move || register(&p, parsed));
+        }
+    });
+}
+
 fn fetch_manifest(p: PendingManifest) {
     std::thread::spawn(move || {
         let ua = p
             .headers
             .iter()
-            .find(|(k, _)| k == "User-Agent")
+            .find(|(k, _)| k.eq_ignore_ascii_case("user-agent"))
             .map(|(_, v)| v.clone())
             .filter(|v| !v.is_empty())
             .unwrap_or_else(default_user_agent);
         let site = host_of(&p.page)
             .map(|h| site_of(&h.to_ascii_lowercase()).to_string())
             .unwrap_or_default();
-        let base: Vec<(String, String)> = p.headers.iter().filter(|(k, _)| k != "User-Agent").cloned().collect();
+        let base: Vec<(String, String)> = p
+            .headers
+            .iter()
+            .filter(|(k, _)| !k.eq_ignore_ascii_case("user-agent"))
+            .cloned()
+            .collect();
         let with_cookies = p.by == "network";
-        let headers = |url: &str| {
-            let mut h = base.clone();
-            if with_cookies {
-                if let Some(c) = cookie_header(url, &site) {
-                    h.push(("Cookie".into(), c));
-                }
-            }
-            h
-        };
+        let private = p.private;
         let policy = super::job::network_policy(&p.page);
-        // `text` keeps the client alive while reading: dropping it closes the session and cancels the read.
-        let parsed = super::http::Client::with_policy(&ua, policy)
-            .and_then(|c| c.text(&p.uri, &headers, MAX_MANIFEST))
+        let client = super::http::Client::cef_with_policy(&ua, private, policy);
+        let parsed = client
+            .and_then(|c| {
+                let is_cef = c.is_cef();
+                let headers = |url: &str| {
+                    let mut h = base.clone();
+                    if with_cookies && !is_cef {
+                        if let Some(c) = cookie_header_for(url, &site, private) {
+                            h.push(("Cookie".into(), c));
+                        }
+                    }
+                    h
+                };
+                c.text(&p.uri, &headers, MAX_MANIFEST)
+            })
             .ok()
             .and_then(|(text, final_url)| parse_manifest(p.kind, &text, &final_url));
         let _ = post_ui(move || register(&p, parsed));
@@ -249,6 +316,8 @@ fn fetch_manifest(p: PendingManifest) {
 }
 
 /// Called from CEF `ResourceRequestHandler::on_resource_response` on the IO thread.
+/// Direct files are registered immediately; HLS/DASH manifests are tapped inline by
+/// `media::tap::maybe_filter` in `resource_response_filter` without re-fetching.
 pub fn on_cef_response(shared: &Arc<TabShared>, req: &mut Request, resp: &mut Response) {
     let status = resp.status();
     if !(200..300).contains(&status) {
@@ -265,59 +334,35 @@ pub fn on_cef_response(shared: &Arc<TabShared>, req: &mut Request, resp: &mut Re
     let content_range = cef_str(resp.header_by_name(Some(&CefString::from("content-range"))));
     let total = detect::content_range_total(&content_range).or(content_length);
 
-    let (media_context, wants_and_began, epoch) = {
-        let Ok(mut media) = shared.media.lock() else { return };
+    let kind = {
+        let Ok(media) = shared.media.lock() else { return };
         let mc = media.is_media_request(&uri);
-        let kind = match detect::classify(&uri, &content_type, mc, status as u16, total) {
+        match detect::classify(&uri, &content_type, mc, status as u16, total) {
             Some(k) => k,
             None => return,
-        };
-        let ok = kind == Sniffed::File || (media.wants_manifest(&uri) && media.begin_manifest(&uri));
-        (mc, (ok, kind), media.epoch)
+        }
     };
-    let _ = media_context;
-    let (ok, kind) = wants_and_began;
-    if !ok {
+    if kind != Sniffed::File {
         return;
     }
 
-    let mut headers = Vec::new();
-    for name in ["Referer", "Origin", "User-Agent"] {
-        let v = cef_str(req.header_by_name(Some(&CefString::from(name))));
-        if !v.is_empty() {
-            headers.push((name.to_string(), v));
-        }
-    }
+    let headers = extract_request_headers(req);
     let page = {
         let u = shared.url();
         if u.is_empty() { shared.nav_uri() } else { u }
     };
     let title = shared.title();
-    if kind == Sniffed::File {
-        let changed = shared
-            .media
-            .lock()
-            .map(|mut m| {
-                let found = Found { by: "network", headers, page_url: &page, title: &title };
-                m.add_file(&uri, &content_type, total, found)
-            })
-            .unwrap_or(false);
-        if changed {
-            notify(shared);
-        }
-        return;
+    let changed = shared
+        .media
+        .lock()
+        .map(|mut m| {
+            let found = Found { by: "network", headers, page_url: &page, title: &title };
+            m.add_file(&uri, &content_type, total, found)
+        })
+        .unwrap_or(false);
+    if changed {
+        notify(shared);
     }
-
-    fetch_manifest(PendingManifest {
-        tab: shared.id(),
-        epoch,
-        uri,
-        kind,
-        by: "network",
-        headers,
-        page,
-        title,
-    });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -336,6 +381,56 @@ fn finish_scan(token: u64) {
     }
 }
 
+fn collect_subframes(tree: &serde_json::Value, out: &mut Vec<String>) {
+    if let Some(children) = tree.get("childFrames").and_then(|c| c.as_array()) {
+        for child in children {
+            if out.len() >= 12 {
+                return;
+            }
+            if let Some(id) = child.get("frame").and_then(|f| f.get("id")).and_then(|v| v.as_str()) {
+                let url = child.get("frame").and_then(|f| f.get("url")).and_then(|v| v.as_str()).unwrap_or("");
+                if url.starts_with("http://") || url.starts_with("https://") {
+                    out.push(id.to_string());
+                }
+            }
+            collect_subframes(child, out);
+        }
+    }
+}
+
+fn apply_merged_scan(shared: &Arc<TabShared>, epoch: u64, scan: &Scan) {
+    let page = shared.url();
+    let title = shared.title();
+    let page_private = host_of(&page).is_some_and(detect::is_private_host);
+    let (changed, fetch) = {
+        match shared.media.lock() {
+            Ok(mut media) if media.epoch == epoch => {
+                let (changed, mut fetch) = media.apply_scan(scan, &page, &title);
+                fetch.retain(|(url, _)| page_private || !host_of(url).is_some_and(detect::is_private_host));
+                fetch.retain(|(url, _)| media.begin_manifest(url));
+                (changed, fetch)
+            }
+            _ => (false, Vec::new()),
+        }
+    };
+    for (uri, kind) in fetch {
+        fetch_manifest(PendingManifest {
+            tab: shared.id(),
+            epoch,
+            uri,
+            kind,
+            by: "page",
+            headers: vec![("Referer".into(), page.clone())],
+            page: page.clone(),
+            title: title.clone(),
+            private: shared.private,
+        });
+    }
+    if changed {
+        notify(shared);
+    }
+}
+
 pub fn scan(tab_id: &str, done: impl FnOnce() + 'static) {
     let tab = with_host(|h| {
         let t = h.tabs.get(tab_id)?;
@@ -348,129 +443,132 @@ pub fn scan(tab_id: &str, done: impl FnOnce() + 'static) {
     };
     let token = NEXT_SCAN.fetch_add(1, Ordering::Relaxed);
     PENDING_SCANS.with(|p| p.borrow_mut().insert(token, Box::new(done)));
-    post_ui_delayed(1500, move || finish_scan(token));
+    post_ui_delayed(1800, move || finish_scan(token));
 
     let epoch = shared.media.lock().map(|m| m.epoch).unwrap_or(0);
-    eval_js(&browser, detect::SCAN_SCRIPT, false, false, move |res| {
-        let scan: Scan = res
-            .ok()
-            .and_then(|v| serde_json::from_value(v).ok())
-            .unwrap_or_default();
-        let page = shared.url();
-        let title = shared.title();
-        let page_private = host_of(&page).is_some_and(detect::is_private_host);
-        let (changed, fetch) = {
-            match shared.media.lock() {
-                Ok(mut media) if media.epoch == epoch => {
-                    let (changed, mut fetch) = media.apply_scan(&scan, &page, &title);
-                    fetch.retain(|(url, _)| page_private || !host_of(url).is_some_and(detect::is_private_host));
-                    fetch.retain(|(url, _)| media.begin_manifest(url));
-                    (changed, fetch)
+    let acc = Arc::new(std::sync::Mutex::new((Scan::default(), 1usize)));
+    let finish_one = {
+        let shared = shared.clone();
+        let acc = acc.clone();
+        move |part: Scan| {
+            let done_now = if let Ok(mut g) = acc.lock() {
+                if g.0.title.is_empty() && !part.title.is_empty() {
+                    g.0.title = part.title;
                 }
-                _ => (false, Vec::new()),
+                if g.0.url.is_empty() && !part.url.is_empty() {
+                    g.0.url = part.url;
+                }
+                if !part.thumbnail.is_empty()
+                    && (g.0.thumbnail.is_empty() || (part.thumbnail.starts_with("data:") && !g.0.thumbnail.starts_with("data:")))
+                {
+                    g.0.thumbnail = part.thumbnail;
+                }
+                g.0.blobs = g.0.blobs.saturating_add(part.blobs);
+                g.0.drm = g.0.drm.saturating_add(part.drm);
+                for it in part.items {
+                    if g.0.items.len() < 60 && !g.0.items.iter().any(|x| x.url == it.url) {
+                        g.0.items.push(it);
+                    }
+                }
+                g.1 = g.1.saturating_sub(1);
+                g.1 == 0
+            } else {
+                true
+            };
+            if done_now {
+                if let Ok(g) = acc.lock() {
+                    apply_merged_scan(&shared, epoch, &g.0);
+                }
+                finish_scan(token);
             }
-        };
-        for (uri, kind) in fetch {
-            fetch_manifest(PendingManifest {
-                tab: shared.id(),
-                epoch,
-                uri,
-                kind,
-                by: "page",
-                headers: vec![("Referer".into(), page.clone())],
-                page: page.clone(),
-                title: title.clone(),
+        }
+    };
+
+    let b_sub = browser.clone();
+    let acc_sub = acc.clone();
+    let sh_sub = shared.clone();
+    cdp_call(&browser, "Page.getFrameTree", "{}", move |res| {
+        let mut subframes = Vec::new();
+        if let Ok(json) = res {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) {
+                if let Some(ft) = v.get("frameTree") {
+                    collect_subframes(ft, &mut subframes);
+                }
+            }
+        }
+        if !subframes.is_empty() {
+            if let Ok(mut g) = acc_sub.lock() {
+                g.1 += subframes.len();
+            }
+        }
+        for fid in subframes {
+            let b_eval = b_sub.clone();
+            let acc_f = acc_sub.clone();
+            let sh_f = sh_sub.clone();
+            let params = serde_json::json!({ "frameId": fid, "worldName": "zenith_scan" }).to_string();
+            cdp_call(&b_sub, "Page.createIsolatedWorld", &params, move |wres| {
+                let ctx_id = wres
+                    .ok()
+                    .and_then(|j| serde_json::from_str::<serde_json::Value>(&j).ok())
+                    .and_then(|v| v.get("executionContextId").and_then(|c| c.as_i64()));
+                let Some(ctx_id) = ctx_id else {
+                    let done_now = acc_f.lock().map(|mut g| { g.1 = g.1.saturating_sub(1); g.1 == 0 }).unwrap_or(true);
+                    if done_now {
+                        if let Ok(g) = acc_f.lock() { apply_merged_scan(&sh_f, epoch, &g.0); }
+                        finish_scan(token);
+                    }
+                    return;
+                };
+                let eval_params = serde_json::json!({
+                    "expression": detect::SCAN_SCRIPT,
+                    "contextId": ctx_id,
+                    "returnByValue": true,
+                })
+                .to_string();
+                cdp_call(&b_eval, "Runtime.evaluate", &eval_params, move |eres| {
+                    let part: Scan = eres
+                        .ok()
+                        .and_then(|j| serde_json::from_str::<serde_json::Value>(&j).ok())
+                        .and_then(|v| v.get("result").and_then(|r| r.get("value")).cloned())
+                        .and_then(|v| serde_json::from_value(v).ok())
+                        .unwrap_or_default();
+                    let done_now = if let Ok(mut g) = acc_f.lock() {
+                        if !part.thumbnail.is_empty()
+                            && (g.0.thumbnail.is_empty() || (part.thumbnail.starts_with("data:") && !g.0.thumbnail.starts_with("data:")))
+                        {
+                            g.0.thumbnail = part.thumbnail;
+                        }
+                        g.0.blobs = g.0.blobs.saturating_add(part.blobs);
+                        g.0.drm = g.0.drm.saturating_add(part.drm);
+                        for it in part.items {
+                            if g.0.items.len() < 60 && !g.0.items.iter().any(|x| x.url == it.url) {
+                                g.0.items.push(it);
+                            }
+                        }
+                        g.1 = g.1.saturating_sub(1);
+                        g.1 == 0
+                    } else {
+                        true
+                    };
+                    if done_now {
+                        if let Ok(g) = acc_f.lock() { apply_merged_scan(&sh_f, epoch, &g.0); }
+                        finish_scan(token);
+                    }
+                });
             });
         }
-        if changed {
-            notify(&shared);
-        }
-        finish_scan(token);
+        eval_js(&b_sub, detect::SCAN_SCRIPT, false, false, move |res| {
+            let scan: Scan = res
+                .ok()
+                .and_then(|v| serde_json::from_value(v).ok())
+                .unwrap_or_default();
+            finish_one(scan);
+        });
     });
 }
 
-// ---------------------------------------------------------------------------------------------
-// Cookies for authenticated media downloads via CEF CookieManager
-
-struct CookieDone {
-    parts: Arc<Mutex<Vec<String>>>,
-    tx: Mutex<Option<std::sync::mpsc::Sender<Option<String>>>>,
-}
-
-impl CookieDone {
-    fn finish(&self) {
-        if let Ok(mut tx) = self.tx.lock() {
-            if let Some(sender) = tx.take() {
-                let joined = self.parts.lock().ok().map(|p| p.join("; "));
-                let _ = sender.send(joined);
-            }
-        }
-    }
-}
-
-impl Drop for CookieDone {
-    fn drop(&mut self) {
-        self.finish();
-    }
-}
-
-wrap_cookie_visitor! {
-    struct HeaderCookieVisitor {
-        same_site: bool,
-        done: Arc<CookieDone>,
-    }
-
-    impl CookieVisitor {
-        fn visit(
-            &self,
-            cookie: Option<&Cookie>,
-            count: ::std::os::raw::c_int,
-            total: ::std::os::raw::c_int,
-            _delete_cookie: Option<&mut ::std::os::raw::c_int>,
-        ) -> ::std::os::raw::c_int {
-            if let Some(c) = cookie {
-                let strict = c.same_site == CookieSameSite::STRICT_MODE;
-                if !strict || self.same_site {
-                    let name = c.name.to_string();
-                    let value = c.value.to_string();
-                    if !name.is_empty() {
-                        if let Ok(mut parts) = self.done.parts.lock() {
-                            if parts.len() < 300 {
-                                parts.push(format!("{name}={value}"));
-                            }
-                        }
-                    }
-                }
-            }
-            if count + 1 >= total {
-                self.done.finish();
-            }
-            1
-        }
-    }
-}
-
 pub fn cookie_header(url: &str, page_site: &str) -> Option<String> {
-    let target = host_of(url).map(|h| site_of(&h.to_ascii_lowercase()).to_string())?;
-    let same_site = !page_site.is_empty() && target == page_site;
-    let (tx, rx) = std::sync::mpsc::channel::<Option<String>>();
-    let url = url.to_string();
-    post_ui(move || {
-        let done = Arc::new(CookieDone {
-            parts: Arc::new(Mutex::new(Vec::new())),
-            tx: Mutex::new(Some(tx)),
-        });
-        let Some(ctx) = request_context_get_global_context() else {
-            return;
-        };
-        let Some(cm) = ctx.cookie_manager(None) else {
-            return;
-        };
-        let mut visitor = HeaderCookieVisitor::new(same_site, done);
-        let _ = cm.visit_url_cookies(Some(&CefString::from(url.as_str())), 1, Some(&mut visitor));
-    })
-    .ok()?;
-    rx.recv_timeout(Duration::from_secs(3)).ok().flatten().filter(|c| !c.is_empty())
+    cookie_header_for(url, page_site, false)
 }
 
 #[cfg(test)]

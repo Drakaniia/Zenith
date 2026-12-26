@@ -72,9 +72,8 @@ pub fn classify(url: &str, content_type: &str, media_context: bool, status: u16,
     if media_context {
         return Some(Sniffed::File);
     }
-    // Requested by a script (Media Source players): only whole files read in ranges are files;
-    // anything else is a stream segment.
-    (status == 206 && total.is_some_and(|t| t >= 1 << 20)).then_some(Sniffed::File)
+    // Requested by a script (JS video players / MSE): whole files >= 1 MiB (206 ranged or 200 OK).
+    ((status == 206 || status == 200) && total.is_some_and(|t| t >= 1 << 20)).then_some(Sniffed::File)
 }
 
 /// Extension and audio-only flag for a progressive file.
@@ -157,7 +156,23 @@ pub fn guess_from_url(url: &str, meta: bool) -> Option<Sniffed> {
 pub const SCAN_SCRIPT: &str = r#"(() => {
   try {
     const abs = (u) => { try { return new URL(u, document.baseURI).href; } catch { return ''; } };
+    const httpUrl = (u) => { const a = abs(u || ''); return /^https?:/i.test(a) ? a : ''; };
+    const snap = (el) => {
+      try {
+        if (el.mediaKeys || el.readyState < 2 || !el.videoWidth || !el.videoHeight) return '';
+        const w = Math.min(256, el.videoWidth);
+        const h = Math.max(32, Math.min(256, Math.round(el.videoHeight * (w / el.videoWidth))));
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        if (!ctx) return '';
+        ctx.drawImage(el, 0, 0, w, h);
+        const u = c.toDataURL('image/jpeg', 0.76);
+        return u.length <= 160000 ? u : '';
+      } catch { return ''; }
+    };
     const items = []; const seen = new Set(); let blobs = 0, drm = 0;
+    let videoThumb = '', videoScore = -1, ldThumb = '', metaThumb = '';
     const push = (o) => { if (!o.url || seen.has(o.url) || items.length >= 60) return; seen.add(o.url); items.push(o); };
     const roots = [document];
     const walker = document.createTreeWalker(document.documentElement || document, NodeFilter.SHOW_ELEMENT);
@@ -166,8 +181,18 @@ pub const SCAN_SCRIPT: &str = r#"(() => {
     }
     for (const root of roots) {
       for (const el of root.querySelectorAll('video, audio')) {
+        const isVideo = el.tagName === 'VIDEO';
+        const poster = isVideo ? httpUrl(el.getAttribute('poster') || el.poster || '') : '';
+        const frame = isVideo ? snap(el) : '';
+        const thumb = (frame && (el.currentTime > 0.1 || !el.paused || !poster)) ? frame : (poster || frame || '');
+        if (isVideo && thumb) {
+          const r = el.getBoundingClientRect ? el.getBoundingClientRect() : { width: 0, height: 0 };
+          const area = (el.videoWidth * el.videoHeight) || (r.width * r.height) || 0;
+          const score = (!el.paused ? 1e12 : 0) + (frame ? 1e9 : 0) + area;
+          if (score > videoScore) { videoScore = score; videoThumb = thumb; }
+        }
         const meta = {
-          audio: el.tagName === 'AUDIO',
+          audio: !isVideo,
           duration: Number.isFinite(el.duration) ? el.duration : 0,
           width: el.videoWidth || 0,
           height: el.videoHeight || 0,
@@ -175,6 +200,7 @@ pub const SCAN_SCRIPT: &str = r#"(() => {
           playing: !el.paused,
           meta: false,
           type: '',
+          thumbnail: thumb,
         };
         if (el.mediaKeys) drm++;
         const src = el.currentSrc || el.src || '';
@@ -190,16 +216,29 @@ pub const SCAN_SCRIPT: &str = r#"(() => {
     for (const m of document.querySelectorAll(sel)) {
       const u = abs(m.getAttribute('content') || '');
       const p = m.getAttribute('property') || m.getAttribute('name') || '';
-      if (/^https?:/i.test(u)) push({ url: u, audio: /audio/.test(p), duration: 0, width: 0, height: 0, title: '', playing: false, meta: true, type: '' });
+      if (/^https?:/i.test(u)) push({ url: u, audio: /audio/.test(p), duration: 0, width: 0, height: 0, title: '', playing: false, meta: true, type: '', thumbnail: '' });
     }
+    for (const m of document.querySelectorAll('meta[property="og:image"],meta[property="og:image:secure_url"],meta[name="twitter:image"],meta[name="twitter:image:src"]')) {
+      const u = httpUrl(m.getAttribute('content') || '');
+      if (u) { metaThumb = u; break; }
+    }
+    const pickLdThumb = (v) => {
+      if (!v) return '';
+      if (typeof v === 'string') return httpUrl(v);
+      if (Array.isArray(v)) { for (const x of v) { const u = pickLdThumb(x); if (u) return u; } return ''; }
+      if (typeof v === 'object') return httpUrl(v.url || v.contentUrl || '');
+      return '';
+    };
     const scanLd = (node, depth) => {
       if (!node || depth > 5) return;
       if (Array.isArray(node)) { for (const x of node) scanLd(x, depth + 1); return; }
       if (typeof node !== 'object') return;
       const t = String(node['@type'] || '');
+      const th = pickLdThumb(node.thumbnailUrl || node.thumbnail);
+      if (/VideoObject/i.test(t) && th && !ldThumb) ldThumb = th;
       if (/VideoObject|AudioObject/i.test(t) && typeof node.contentUrl === 'string') {
         const u = abs(node.contentUrl);
-        if (/^https?:/i.test(u)) push({ url: u, audio: /AudioObject/i.test(t), duration: 0, width: Number(node.width) || 0, height: Number(node.height) || 0, title: String(node.name || '').slice(0, 200), playing: false, meta: true, type: String(node.encodingFormat || '').slice(0, 100) });
+        if (/^https?:/i.test(u)) push({ url: u, audio: /AudioObject/i.test(t), duration: 0, width: Number(node.width) || 0, height: Number(node.height) || 0, title: String(node.name || '').slice(0, 200), playing: false, meta: true, type: String(node.encodingFormat || '').slice(0, 100), thumbnail: /AudioObject/i.test(t) ? '' : th });
       }
       if (node['@graph']) scanLd(node['@graph'], depth + 1);
       if (node.video) scanLd(node.video, depth + 1);
@@ -207,9 +246,9 @@ pub const SCAN_SCRIPT: &str = r#"(() => {
     for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
       try { scanLd(JSON.parse(s.textContent || ''), 0); } catch {}
     }
-    return { title: String(document.title || '').slice(0, 300), url: location.href, blobs, drm, items };
+    return { title: String(document.title || '').slice(0, 300), url: location.href, blobs, drm, items, thumbnail: videoThumb || ldThumb || metaThumb || '' };
   } catch (e) {
-    return { title: '', url: '', blobs: 0, drm: 0, items: [] };
+    return { title: '', url: '', blobs: 0, drm: 0, items: [], thumbnail: '' };
   }
 })()"#;
 
@@ -257,12 +296,28 @@ pub const BUTTON_SCRIPT: &str = r#"(() => {
         if (!e.isTrusted || window.__zenithMediaBtnOff) return;
         const src = current ? (current.currentSrc || current.src || '') : '';
         const r = current ? current.getBoundingClientRect() : button.getBoundingClientRect();
+        let x = r.left, y = r.top, w = r.width, h = r.height;
+        if (window !== window.top) {
+          try {
+            let win = window;
+            while (win !== win.top) {
+              const fe = win.frameElement;
+              if (!fe) { w = 0; h = 0; break; }
+              const fr = fe.getBoundingClientRect();
+              x += fr.left;
+              y += fr.top;
+              win = win.parent;
+            }
+          } catch {
+            w = 0; h = 0;
+          }
+        }
         const payload = {
           src: /^https?:/i.test(src) ? src : location.href,
-          x: Math.round(r.left),
-          y: Math.round(r.top),
-          w: Math.round(r.width),
-          h: Math.round(r.height),
+          x: Math.round(x),
+          y: Math.round(y),
+          w: Math.round(w),
+          h: Math.round(h),
           dpr: window.devicePixelRatio || 1,
         };
         open('https://zenith.invalid/#' + encodeURIComponent(JSON.stringify(payload)), '_zenith_media');
@@ -280,9 +335,23 @@ pub const BUTTON_SCRIPT: &str = r#"(() => {
       set(host, { left: Math.max(4, r.right - w - 12) + 'px', top: Math.max(4, r.top + 12) + 'px' });
       current = v;
     };
+    const findVideos = () => {
+      const out = [];
+      const roots = [document];
+      for (let i = 0; i < roots.length && roots.length < 120; i++) {
+        const root = roots[i];
+        for (const v of root.querySelectorAll('video')) out.push(v);
+        const start = root === document ? (document.documentElement || document) : root;
+        const walker = document.createTreeWalker(start, NodeFilter.SHOW_ELEMENT);
+        for (let n = walker.nextNode(), k = 0; n && k < 4000 && roots.length < 120; n = walker.nextNode(), k++) {
+          if (n.shadowRoot) roots.push(n.shadowRoot);
+        }
+      }
+      return out;
+    };
     const hit = (x, y) => {
       if (document.fullscreenElement || window.__zenithMediaBtnOff) return null;
-      for (const v of document.getElementsByTagName('video')) {
+      for (const v of findVideos()) {
         const r = v.getBoundingClientRect();
         if (r.width >= MIN_W && r.height >= MIN_H && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return v;
       }
@@ -328,7 +397,8 @@ mod tests {
         assert_eq!(classify("https://a/click.mp3", "audio/mpeg", true, 200, Some(9_000)), None, "interface sounds");
         assert_eq!(classify("https://a/seg-1.ts", "video/mp2t", true, 200, None), None);
         assert_eq!(classify("https://a/seg-1.m4s", "video/mp4", false, 200, Some(3_000_000)), None);
-        assert_eq!(classify("https://a/chunk?n=3", "video/mp4", false, 200, Some(3_000_000)), None, "MSE segment");
+        assert_eq!(classify("https://a/chunk?n=3", "video/mp4", false, 200, Some(300_000)), None, "small MSE segment");
+        assert_eq!(classify("https://a/clip?n=3", "video/mp4", false, 200, Some(3_000_000)), Some(Sniffed::File), "200 OK full clip");
         assert_eq!(classify("https://a/full.mp4", "video/mp4", false, 206, Some(80_000_000)), Some(Sniffed::File));
         assert_eq!(classify("https://a/x.mp4", "application/octet-stream", true, 200, None), Some(Sniffed::File));
         assert_eq!(classify("https://a/x.bin", "application/octet-stream", true, 200, None), None);

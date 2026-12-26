@@ -16,6 +16,20 @@ fn now() -> i64 {
     crate::storage::now_ms()
 }
 
+fn prefer_thumb(slot: &mut Option<String>, candidate: Option<String>) -> bool {
+    let Some(cand) = candidate else { return false };
+    let replace = match slot.as_deref() {
+        None => true,
+        Some(cur) if cur == cand => false,
+        // Live captured video frames beat remote poster/og:image URLs (and refresh as playback moves).
+        Some(_) => cand.starts_with("data:"),
+    };
+    if replace {
+        *slot = Some(cand);
+    }
+    replace
+}
+
 impl TabMedia {
     /// A new page: forget everything.
     pub fn reset(&mut self) {
@@ -25,6 +39,7 @@ impl TabMedia {
         self.manifest_reads = 0;
         self.blobs = 0;
         self.drm = 0;
+        self.page_thumbnail = None;
         self.epoch += 1;
     }
 
@@ -85,6 +100,9 @@ impl TabMedia {
         if item.title.is_empty() {
             item.title = found.title.to_string();
         }
+        if !item.audio_only && item.thumbnail.is_none() {
+            item.thumbnail = self.page_thumbnail.clone();
+        }
         self.entries.push(Entry {
             item,
             manifest,
@@ -114,6 +132,7 @@ impl TabMedia {
             variants: Vec::new(),
             audio_tracks: Vec::new(),
             note: String::new(),
+            thumbnail: None,
         }
     }
 
@@ -217,17 +236,78 @@ impl TabMedia {
         true
     }
 
+    /// Records an active MediaSource (`SourceBuffer`) stream observed in a tab frame.
+    pub fn note_mse(&mut self, mime: &str, is_video: bool, drm: bool, page_url: &str, title: &str) -> bool {
+        if drm {
+            let mut changed = self.drm == 0;
+            self.drm = self.drm.saturating_add(1).min(1000);
+            for e in &mut self.entries {
+                if matches!(e.manifest, Manifest::Mse(_)) && !e.item.protected {
+                    e.item.protected = true;
+                    e.item.note = super::job::PROTECTED.into();
+                    changed = true;
+                }
+            }
+            return changed;
+        }
+        if let Some(e) = self.entries.iter_mut().find(|e| matches!(e.manifest, Manifest::Mse(_))) {
+            let Manifest::Mse(info) = &mut e.manifest else { unreachable!() };
+            let prev = info.clone();
+            if is_video {
+                if !mime.is_empty() {
+                    info.video_mime = Some(mime.to_string());
+                }
+            } else if !mime.is_empty() {
+                info.audio_mime = Some(mime.to_string());
+            }
+            e.item.ext = info.ext().to_string();
+            e.item.audio_only = info.audio_only();
+            if e.item.title.is_empty() && !title.is_empty() {
+                e.item.title = title.to_string();
+            }
+            return *info != prev;
+        }
+        let mut info = super::mse::MseInfo::default();
+        if !mime.is_empty() {
+            if is_video {
+                info.video_mime = Some(mime.to_string());
+            } else {
+                info.audio_mime = Some(mime.to_string());
+            }
+        }
+        let mut item = Self::blank("mse", page_url);
+        item.ext = info.ext().to_string();
+        item.audio_only = info.audio_only();
+        item.live = true;
+        item.protected = self.drm > 0;
+        item.note = if item.protected {
+            super::job::PROTECTED.into()
+        } else {
+            "Captures the playing stream directly — stop in Downloads to save".into()
+        };
+        let found = Found { by: "mse", headers: Vec::new(), page_url, title };
+        self.push(item, Manifest::Mse(info), found, Vec::new());
+        true
+    }
+
     /// Merges a page scan. Returns whether the list changed and the manifests to read.
     pub fn apply_scan(&mut self, scan: &Scan, page_url: &str, title: &str) -> (bool, Vec<(String, Sniffed)>) {
         let mut changed = (self.blobs, self.drm) != (scan.blobs, scan.drm);
         self.blobs = scan.blobs.min(1000);
         self.drm = scan.drm.min(1000);
+        let page_thumb = crate::downloads::thumbs::sanitize_source(&scan.thumbnail);
+        if prefer_thumb(&mut self.page_thumbnail, page_thumb) {
+            changed = true;
+        }
         let mut fetch = Vec::new();
         for it in scan.items.iter().take(60) {
             let url = it.url.trim();
             if !(url.starts_with("http://") || url.starts_with("https://")) || url.len() > 4096 {
                 continue;
             }
+            let item_thumb = (!it.audio)
+                .then(|| crate::downloads::thumbs::sanitize_source(&it.thumbnail).or_else(|| self.page_thumbnail.clone()))
+                .flatten();
             if let Some(e) = self.find_mut(url) {
                 if e.item.duration.is_none() && it.duration.is_finite() && it.duration > 0.0 {
                     e.item.duration = Some(it.duration);
@@ -236,6 +316,9 @@ impl TabMedia {
                 if e.item.height.is_none() && it.height > 0 {
                     e.item.width = Some(it.width);
                     e.item.height = Some(it.height);
+                    changed = true;
+                }
+                if !e.item.audio_only && prefer_thumb(&mut e.item.thumbnail, item_thumb) {
                     changed = true;
                 }
                 continue;
@@ -258,6 +341,9 @@ impl TabMedia {
                             e.item.duration = Some(it.duration).filter(|d| d.is_finite() && *d > 0.0);
                             e.item.width = Some(it.width).filter(|w| *w > 0);
                             e.item.height = Some(it.height).filter(|h| *h > 0);
+                            if !e.item.audio_only {
+                                prefer_thumb(&mut e.item.thumbnail, item_thumb);
+                            }
                         }
                         changed = true;
                     }
@@ -266,15 +352,23 @@ impl TabMedia {
                 None => {}
             }
         }
+        if let Some(pt) = self.page_thumbnail.clone() {
+            for e in &mut self.entries {
+                if !e.item.audio_only && prefer_thumb(&mut e.item.thumbnail, Some(pt.clone())) {
+                    changed = true;
+                }
+            }
+        }
         (changed, fetch)
     }
 
-    /// Items for the panel: downloadable first, then the longest and largest.
+    /// Items for the panel: downloadable direct/manifest streams first, then MSE fallback, then protected.
     pub fn items(&self) -> Vec<MediaItem> {
         let mut items: Vec<MediaItem> = self.entries.iter().map(|e| e.item.clone()).collect();
         items.sort_by(|a, b| {
             a.protected
                 .cmp(&b.protected)
+                .then((a.kind == "mse").cmp(&(b.kind == "mse")))
                 .then(b.duration.unwrap_or(0.0).total_cmp(&a.duration.unwrap_or(0.0)))
                 .then(b.size.cmp(&a.size))
                 .then(b.detected.cmp(&a.detected))

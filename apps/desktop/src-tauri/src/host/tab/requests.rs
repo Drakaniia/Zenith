@@ -180,6 +180,27 @@ wrap_resource_request_handler! {
             ReturnValue::CONTINUE
         }
 
+        fn on_resource_redirect(
+            &self,
+            _browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            request: Option<&mut Request>,
+            _response: Option<&mut Response>,
+            new_url: Option<&mut CefString>,
+        ) {
+            let (Some(req), Some(next)) = (request, new_url) else { return };
+            let old = cef_str(req.url());
+            let next_str = next.to_string();
+            if !is_web(&next_str) {
+                return;
+            }
+            if let Ok(mut media) = self.shared.media.lock() {
+                if req.resource_type() == ResourceType::MEDIA || media.is_media_request(&old) {
+                    media.note_media_request(&next_str);
+                }
+            }
+        }
+
         fn on_resource_response(
             &self,
             browser: Option<&mut Browser>,
@@ -193,6 +214,17 @@ wrap_resource_request_handler! {
                 open_in_pdf_viewer(browser.map(|b| b.clone()), req);
             }
             0
+        }
+
+        fn resource_response_filter(
+            &self,
+            _browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            request: Option<&mut Request>,
+            response: Option<&mut Response>,
+        ) -> Option<ResponseFilter> {
+            let (Some(req), Some(resp)) = (request, response) else { return None };
+            crate::media::tap::maybe_filter(&self.shared, req, resp)
         }
     }
 }

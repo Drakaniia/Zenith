@@ -89,6 +89,9 @@ impl TabMedia {
                     )
                 }
             }
+            Manifest::Mse(_) => {
+                return Err("MSE stream capture starts directly via media_download".into());
+            }
             Manifest::Dash(mpd) => {
                 if mpd.dynamic {
                     return Err("Live DASH streams can't be recorded".into());
@@ -172,6 +175,7 @@ impl TabMedia {
             plan,
             audio_format,
             source_is_audio,
+            private: false,
         })
     }
 }

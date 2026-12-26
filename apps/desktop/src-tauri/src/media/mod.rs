@@ -11,15 +11,20 @@
 //! - DRM-protected media (Encrypted Media Extensions, encrypted HLS, DASH ContentProtection,
 //!   Common Encryption) is detected and never downloaded.
 
+pub mod cef_http;
 pub mod commands;
+pub mod cookies;
+pub mod crypto;
 pub mod dash;
 pub mod detect;
 pub mod hls;
 pub mod http;
 pub mod job;
 pub mod mp4;
+pub mod mse;
 pub mod probe;
 pub mod sniff;
+pub mod tap;
 pub mod tools;
 pub mod ytdlp;
 
@@ -72,6 +77,9 @@ pub struct MediaItem {
     pub audio_tracks: Vec<Choice>,
     /// Why the item can't be downloaded, or other remarks.
     pub note: String,
+    /// Preview thumbnail (`data:image/...` or `http(s)` URL) for video items.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumbnail: Option<String>,
 }
 
 pub enum Manifest {
@@ -79,6 +87,7 @@ pub enum Manifest {
     HlsMaster(hls::Master),
     HlsMedia(hls::MediaSummary),
     Dash(dash::Mpd),
+    Mse(mse::MseInfo),
 }
 
 pub struct Entry {
@@ -110,6 +119,7 @@ pub struct Scan {
     pub blobs: u32,
     pub drm: u32,
     pub items: Vec<ScanItem>,
+    pub thumbnail: String,
 }
 
 #[derive(Deserialize, Default, Debug)]
@@ -123,6 +133,7 @@ pub struct ScanItem {
     pub meta: bool,
     #[serde(rename = "type")]
     pub mime: String,
+    pub thumbnail: String,
 }
 
 #[derive(Default)]
@@ -141,6 +152,8 @@ pub struct TabMedia {
     pub blobs: u32,
     /// Players using Encrypted Media Extensions (DRM).
     pub drm: u32,
+    /// Best video thumbnail observed on the current page (frame, poster, JSON-LD, or og:image).
+    pub page_thumbnail: Option<String>,
 }
 
 /// What the media panel receives.
@@ -196,12 +209,35 @@ pub fn download(
         .flatten()
         .ok_or("This tab is not loaded")?;
     let fmt = audio_format.as_deref().and_then(job::AudioFormat::parse);
+    let (mse_capture, item_thumb) = {
+        let media = shared.media.lock().map_err(|_| "media state unavailable")?;
+        let found = media.entries.iter().find(|e| e.item.id == item_id);
+        let thumb = found
+            .filter(|e| !e.item.audio_only)
+            .and_then(|e| e.item.thumbnail.clone().or_else(|| media.page_thumbnail.clone()));
+        let mse = found.and_then(|e| match &e.manifest {
+            Manifest::Mse(info) => Some((e.item.protected, e.item.title.clone(), e.page_url.clone(), info.clone())),
+            _ => None,
+        });
+        (mse, thumb)
+    };
+    if let Some((protected, title, page_url, info)) = mse_capture {
+        if protected {
+            return Err(job::PROTECTED.into());
+        }
+        let id = mse::start_capture(tab_id, &title, &page_url, info, fmt)?;
+        if fmt.is_none() {
+            crate::downloads::thumbs::seed_from_source(id, item_thumb, Some(page_url), shared.private);
+        }
+        return Ok(id);
+    }
     let ua = sniff::default_user_agent();
-    let request = shared
+    let mut request = shared
         .media
         .lock()
         .map_err(|_| "media state unavailable")?
         .request(tab_id, item_id, variant.as_deref(), audio.as_deref(), fmt, &ua)?;
+    request.private = shared.private;
     // If extracting audio from a video (not already an audio-only stream) requires FFmpeg, fail fast.
     if request.audio_format.is_some() && !request.source_is_audio && tools::find_ffmpeg().is_none() {
         return Err(format!("Audio extraction needs FFmpeg. {}", tools::Tool::Ffmpeg.unavailable()));
@@ -211,5 +247,11 @@ pub fn download(
             return Err(crate::downloads::already_message(&name));
         }
     }
-    job::start(request)
+    let seed_thumb = (request.audio_format.is_none() && !request.source_is_audio)
+        .then_some((item_thumb, request.page_url.clone()));
+    let id = job::start(request)?;
+    if let Some((thumb, page_url)) = seed_thumb {
+        crate::downloads::thumbs::seed_from_source(id, thumb, Some(page_url), shared.private);
+    }
+    Ok(id)
 }

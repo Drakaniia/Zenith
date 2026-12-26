@@ -19,8 +19,8 @@ const MAX_CACHED_PROBES: usize = 24;
 static NEXT_PROBE: AtomicU64 = AtomicU64::new(1);
 
 enum CachedProbe {
-    Native(TabMedia),
-    Ytdlp(MediaItem),
+    Native(TabMedia, bool),
+    Ytdlp(MediaItem, bool),
 }
 
 static PROBES: LazyLock<Mutex<HashMap<String, CachedProbe>>> = LazyLock::new(Mutex::default);
@@ -62,8 +62,9 @@ fn validate_probe_url(raw: &str) -> Result<String, String> {
     Ok(u.to_string())
 }
 
-/// Extracts `<title>` and candidate media URLs from a small HTML snippet (no regex dependency needed).
-pub(crate) fn extract_html_candidates(html: &str, base_url: &str) -> (String, Vec<String>) {
+/// Extracts `<title>`, best thumbnail URL (poster, JSON-LD `thumbnailUrl`, `og:image`), and
+/// candidate media URLs from a small HTML snippet (no regex dependency needed).
+pub(crate) fn extract_html_candidates(html: &str, base_url: &str) -> (String, Option<String>, Vec<String>) {
     let base = url::Url::parse(base_url).ok();
     let resolve = |raw: &str| -> Option<String> {
         let cleaned = raw.trim().replace("&amp;", "&");
@@ -82,13 +83,16 @@ pub(crate) fn extract_html_candidates(html: &str, base_url: &str) -> (String, Ve
         .unwrap_or_default();
 
     let mut urls = Vec::new();
+    let mut poster_thumb: Option<String> = None;
+    let mut ld_thumb: Option<String> = None;
+    let mut meta_thumb: Option<String> = None;
     let mut push = |u: String| {
         if !urls.contains(&u) && urls.len() < 12 {
             urls.push(u);
         }
     };
 
-    // 1. OpenGraph / Twitter stream meta tags
+    // 1. OpenGraph / Twitter stream and image meta tags
     let mut pos = 0;
     while let Some(rel) = lower[pos..].find("<meta") {
         let start = pos + rel;
@@ -101,11 +105,15 @@ pub(crate) fn extract_html_candidates(html: &str, base_url: &str) -> (String, Ve
                     push(val);
                 }
             }
+        } else if meta_thumb.is_none()
+            && (tag_l.contains("og:image") || tag_l.contains("twitter:image"))
+        {
+            meta_thumb = attr_value(tag, "content").as_deref().and_then(&resolve);
         }
         pos = start + end_rel + 1;
     }
 
-    // 2. <video src=...> / <source src=...> / <audio src=...>
+    // 2. <video src=... poster=...> / <source src=...> / <audio src=...>
     for needle in ["<video", "<source", "<audio"] {
         let mut p = 0;
         while let Some(rel) = lower[p..].find(needle) {
@@ -115,31 +123,38 @@ pub(crate) fn extract_html_candidates(html: &str, base_url: &str) -> (String, Ve
             if let Some(val) = attr_value(tag, "src").as_deref().and_then(&resolve) {
                 push(val);
             }
+            if needle == "<video" && poster_thumb.is_none() {
+                poster_thumb = attr_value(tag, "poster").as_deref().and_then(&resolve);
+            }
             p = start + end_rel + 1;
         }
     }
 
-    // 3. JSON-LD "contentUrl":"https://..."
+    // 3. JSON-LD "contentUrl" and "thumbnailUrl"
+    let json_url_after = |key: &str, from: usize| -> Option<(usize, String)> {
+        let rel = html[from..].find(key)?;
+        let start = from + rel + key.len();
+        let colon = html[start..].find(':')?;
+        let after = html[start + colon + 1..].trim_start().trim_start_matches('[').trim_start();
+        let rest = after.strip_prefix('"')?;
+        let end = rest.find('"')?;
+        let raw = rest[..end].replace("\\/", "/");
+        Some((start, raw))
+    };
     let mut p = 0;
-    while let Some(rel) = html[p..].find("\"contentUrl\"") {
-        let start = p + rel + "\"contentUrl\"".len();
-        if let Some(colon) = html[start..].find(':') {
-            let after = html[start + colon + 1..].trim_start();
-            if let Some(rest) = after.strip_prefix('"') {
-                if let Some(end) = rest.find('"') {
-                    let raw = rest[..end].replace("\\/", "/");
-                    if let Some(val) = resolve(&raw) {
-                        if detect::guess_from_url(&val, true).is_some() {
-                            push(val);
-                        }
-                    }
-                }
+    while let Some((next, raw)) = json_url_after("\"contentUrl\"", p) {
+        if let Some(val) = resolve(&raw) {
+            if detect::guess_from_url(&val, true).is_some() {
+                push(val);
             }
         }
-        p = start;
+        p = next;
+    }
+    if let Some((_, raw)) = json_url_after("\"thumbnailUrl\"", 0) {
+        ld_thumb = resolve(&raw);
     }
 
-    (title, urls)
+    (title, poster_thumb.or(ld_thumb).or(meta_thumb), urls)
 }
 
 fn attr_value(tag: &str, name: &str) -> Option<String> {
@@ -159,9 +174,9 @@ fn attr_value(tag: &str, name: &str) -> Option<String> {
     Some(val.trim().to_string())
 }
 
-fn probe_native(url: &str) -> Option<TabMedia> {
+fn probe_native(url: &str, private: bool) -> Option<TabMedia> {
     let ua = sniff::default_user_agent();
-    let client = http::Client::with_policy(&ua, job::network_policy(url)).ok()?;
+    let client = http::Client::cef_with_policy(&ua, private, job::network_policy(url)).ok()?;
     let no_headers = |_: &str| Vec::new();
     let mut resp = client.get(url, &no_headers, None, true).ok()?;
     let final_url = resp.final_url.clone();
@@ -214,7 +229,8 @@ fn probe_native(url: &str) -> Option<TabMedia> {
             }
         }
         let html = String::from_utf8_lossy(&buf);
-        let (title, candidates) = extract_html_candidates(&html, &final_url);
+        let (title, thumb, candidates) = extract_html_candidates(&html, &final_url);
+        media.page_thumbnail = thumb.as_deref().and_then(crate::downloads::thumbs::sanitize_source);
         for cand in candidates {
             match detect::guess_from_url(&cand, false) {
                 Some(Sniffed::Hls) => {
@@ -244,20 +260,33 @@ fn probe_native(url: &str) -> Option<TabMedia> {
     None
 }
 
-/// Probes any URL using Zenith's tiered engine: native Rust first, optional `yt-dlp` fallback.
-/// When `prefer_ytdlp` is true (e.g. "Inspect with yt-dlp" on a tab), tries `yt-dlp` directly.
-pub fn probe_url(raw_url: &str, prefer_ytdlp: bool) -> Result<UrlProbeResult, String> {
+/// Probes any URL using Zenith's tiered engine: native Rust/CEF first, optional `yt-dlp` fallback.
+/// When `prefer_ytdlp` is true (e.g. tab URL inspection), tries `yt-dlp` directly with live tab cookies.
+pub fn probe_url(raw_url: &str, prefer_ytdlp: bool, tab_id: Option<&str>) -> Result<UrlProbeResult, String> {
     let url = validate_probe_url(raw_url)?;
+    let private = tab_id.is_some_and(crate::host::tab_is_private);
     let ffmpeg_bin = tools::find_ffmpeg();
     let ffmpeg = ffmpeg_bin.is_some();
     let ytdlp_bin = tools::find_ytdlp();
     let ytdlp_ok = ytdlp_bin.is_some();
 
     if !prefer_ytdlp {
-        if let Some(native) = probe_native(&url) {
+        if let Some(mut native) = probe_native(&url, private) {
+            if let Some(pt) = native.page_thumbnail.as_deref() {
+                if pt.starts_with("http") {
+                    if let Some(data) = crate::downloads::thumbs::resolve_data_url(pt, Some(&url), private) {
+                        native.page_thumbnail = Some(data.clone());
+                        for e in &mut native.entries {
+                            if !e.item.audio_only {
+                                e.item.thumbnail = Some(data.clone());
+                            }
+                        }
+                    }
+                }
+            }
             let items = native.items();
             if !items.is_empty() {
-                let probe_id = cache_probe(CachedProbe::Native(native));
+                let probe_id = cache_probe(CachedProbe::Native(native, private));
                 return Ok(UrlProbeResult {
                     probe_id,
                     engine: "native",
@@ -271,9 +300,16 @@ pub fn probe_url(raw_url: &str, prefer_ytdlp: bool) -> Result<UrlProbeResult, St
     }
 
     if let Some(bin) = ytdlp_bin {
-        let item = ytdlp::probe(&bin, ffmpeg_bin.as_deref(), &url)?;
+        let mut item = ytdlp::probe(&bin, ffmpeg_bin.as_deref(), &url, private)?;
+        if let Some(t) = item.thumbnail.as_deref() {
+            if t.starts_with("http") {
+                if let Some(data) = crate::downloads::thumbs::resolve_data_url(t, Some(&url), private) {
+                    item.thumbnail = Some(data);
+                }
+            }
+        }
         let items = vec![item.clone()];
-        let probe_id = cache_probe(CachedProbe::Ytdlp(item));
+        let probe_id = cache_probe(CachedProbe::Ytdlp(item, private));
         return Ok(UrlProbeResult {
             probe_id,
             engine: "ytdlp",
@@ -312,18 +348,37 @@ pub fn download_probed(
     let map = PROBES.lock().map_err(|_| "probe cache unavailable")?;
     let entry = map.get(probe_id).ok_or("This inspected link expired; inspect it again")?;
     match entry {
-        CachedProbe::Native(media) => {
+        CachedProbe::Native(media, private) => {
             let ua = sniff::default_user_agent();
-            let req = media.request(&tab, item_id, variant.as_deref(), audio.as_deref(), fmt, &ua)?;
+            let thumb = media
+                .entries
+                .iter()
+                .find(|e| e.item.id == item_id)
+                .filter(|e| !e.item.audio_only)
+                .and_then(|e| e.item.thumbnail.clone().or_else(|| media.page_thumbnail.clone()));
+            let mut req = media.request(&tab, item_id, variant.as_deref(), audio.as_deref(), fmt, &ua)?;
+            req.private = *private || (!tab.is_empty() && crate::host::tab_is_private(&tab));
             if req.audio_format.is_some() && !req.source_is_audio && tools::find_ffmpeg().is_none() {
                 return Err(format!("Audio extraction needs FFmpeg. {}", tools::Tool::Ffmpeg.unavailable()));
             }
-            job::start(req)
+            let is_private = req.private;
+            let page_url = req.page_url.clone();
+            let seed = req.audio_format.is_none() && !req.source_is_audio;
+            let id = job::start(req)?;
+            if seed {
+                crate::downloads::thumbs::seed_from_source(id, thumb, Some(page_url), is_private);
+            }
+            Ok(id)
         }
-        CachedProbe::Ytdlp(item) => {
+        CachedProbe::Ytdlp(item, private) => {
             let bin = tools::find_ytdlp().ok_or_else(|| tools::Tool::Ytdlp.unavailable())?;
             let ff = tools::find_ffmpeg();
-            ytdlp::start_download(bin, ff, tab, item, variant.as_deref(), fmt)
+            let is_private = *private || (!tab.is_empty() && crate::host::tab_is_private(&tab));
+            let id = ytdlp::start_download(bin, ff, tab, item, variant.as_deref(), audio.as_deref(), fmt, is_private)?;
+            if fmt.is_none() && !item.audio_only {
+                crate::downloads::thumbs::seed_from_source(id, item.thumbnail.clone(), Some(item.url.clone()), is_private);
+            }
+            Ok(id)
         }
     }
 }
@@ -336,11 +391,13 @@ mod tests {
     fn extracts_html_video_og_and_jsonld_candidates() {
         let html = r#"<html><head>
             <title>Launch Event</title>
+            <meta property="og:image" content="https://cdn.example.com/og.jpg">
             <meta property="og:video:secure_url" content="https://cdn.example.com/hls/master.m3u8">
-            <script type="application/ld+json">{"@type":"VideoObject","contentUrl":"https:\/\/cdn.example.com\/clip.mp4"}</script>
-        </head><body><video src="/media/intro.mp4"></video></body></html>"#;
-        let (title, urls) = extract_html_candidates(html, "https://site.example.com/watch");
+            <script type="application/ld+json">{"@type":"VideoObject","thumbnailUrl":"https:\/\/cdn.example.com\/ld.jpg","contentUrl":"https:\/\/cdn.example.com\/clip.mp4"}</script>
+        </head><body><video poster="/img/poster.jpg" src="/media/intro.mp4"></video></body></html>"#;
+        let (title, thumb, urls) = extract_html_candidates(html, "https://site.example.com/watch");
         assert_eq!(title, "Launch Event");
+        assert_eq!(thumb.as_deref(), Some("https://site.example.com/img/poster.jpg"));
         assert!(urls.contains(&"https://cdn.example.com/hls/master.m3u8".to_string()));
         assert!(urls.contains(&"https://site.example.com/media/intro.mp4".to_string()));
         assert!(urls.contains(&"https://cdn.example.com/clip.mp4".to_string()));

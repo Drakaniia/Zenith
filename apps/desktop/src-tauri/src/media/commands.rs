@@ -53,8 +53,12 @@ pub async fn media_remove_tool(tool: String) -> CmdResult<()> {
 }
 
 /// Probes a video URL (native HTTP/HLS/DASH/HTML first, optional yt-dlp fallback).
-pub async fn media_probe_url(url: String, prefer_ytdlp: Option<bool>) -> CmdResult<crate::media::probe::UrlProbeResult> {
-    blocking(move || crate::media::probe::probe_url(&url, prefer_ytdlp.unwrap_or(false))).await?
+pub async fn media_probe_url(
+    url: String,
+    prefer_ytdlp: Option<bool>,
+    tab_id: Option<String>,
+) -> CmdResult<crate::media::probe::UrlProbeResult> {
+    blocking(move || crate::media::probe::probe_url(&url, prefer_ytdlp.unwrap_or(false), tab_id.as_deref())).await?
 }
 
 /// Starts downloading an item returned by `media_probe_url`.
@@ -70,4 +74,14 @@ pub async fn media_download_probed(
         crate::media::probe::download_probed(&probe_id, item_id, variant, audio, audio_format, tab_id)
     })
     .await?
+}
+
+/// Fetches and validates a remote media thumbnail URL as a raster `data:image/...` URL.
+pub async fn media_thumbnail(
+    url: String,
+    referer: Option<String>,
+    tab_id: Option<String>,
+) -> CmdResult<Option<String>> {
+    let private = tab_id.as_deref().is_some_and(crate::host::tab_is_private);
+    blocking(move || crate::downloads::thumbs::resolve_data_url(&url, referer.as_deref(), private)).await
 }

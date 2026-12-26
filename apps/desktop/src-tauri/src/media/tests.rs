@@ -101,7 +101,7 @@ fn standalone_hls_handles_live_protected_and_ended_updates() {
     assert!(req.plan.live);
     assert_eq!(req.ext, "mp4");
 
-    let ended = format!("{live}#EXT-X-KEY:METHOD=AES-128,URI=\"key\"\n#EXTINF:3,\nb.m4s\n#EXT-X-ENDLIST\n");
+    let ended = format!("{live}#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"skd://key\"\n#EXTINF:3,\nb.m4s\n#EXT-X-ENDLIST\n");
     assert!(m.add_hls(url, hls::parse_for_detection(&ended, url).unwrap(), found(url)));
     assert_eq!(m.count(), 1);
     let item = &m.entries[0].item;
@@ -202,4 +202,54 @@ fn file_names_are_windows_safe() {
     assert_eq!(quality_label(None, 0, None, false), "Default");
     assert_eq!(quality_label(Some(720), 2_500_000, Some(30.0), false), "720p · 2.5 Mbps");
     assert_eq!(quality_label(None, 96_000, None, true), "Audio only · 96 kbps");
+}
+
+#[test]
+fn mse_streams_register_sort_below_direct_and_honor_drm() {
+    let mut m = TabMedia::default();
+    let page = "https://player.example/watch/1";
+    assert!(m.note_mse("video/mp4; codecs=\"avc1.640028\"", true, false, page, "Custom Player"));
+    assert!(m.note_mse("audio/mp4; codecs=\"mp4a.40.2\"", false, false, page, "Custom Player"));
+    assert_eq!(m.count(), 1);
+    assert_eq!(m.items()[0].kind, "mse");
+    assert_eq!(m.items()[0].ext, "mp4");
+    assert!(!m.items()[0].audio_only);
+    assert!(!m.items()[0].protected);
+
+    assert!(m.add_file("https://cdn.example/direct.mp4", "video/mp4", Some(2_000_000), found(page)));
+    let ordered = m.items();
+    assert_eq!(ordered[0].kind, "file", "direct streams appear before MSE fallback");
+    assert_eq!(ordered[1].kind, "mse");
+
+    assert!(m.note_mse("", true, true, page, "Custom Player"));
+    let mse = m.items().into_iter().find(|i| i.kind == "mse").unwrap();
+    assert!(mse.protected);
+    assert_eq!(m.drm, 1);
+}
+
+#[test]
+fn scan_attaches_video_thumbnails_and_upgrades_to_live_frame() {
+    let mut m = TabMedia::default();
+    let page = "https://watch.example/v/1";
+    m.add_file("https://cdn.example/video.mp4", "video/mp4", Some(5_000_000), found(page));
+    m.add_file("https://cdn.example/song.mp3", "audio/mpeg", Some(3_000_000), found(page));
+
+    let scan1 = Scan {
+        thumbnail: "https://cdn.example/poster.jpg".into(),
+        ..Default::default()
+    };
+    let (changed, _) = m.apply_scan(&scan1, page, "Demo");
+    assert!(changed);
+    let vid = m.items().into_iter().find(|i| i.ext == "mp4").unwrap();
+    let aud = m.items().into_iter().find(|i| i.ext == "mp3").unwrap();
+    assert_eq!(vid.thumbnail.as_deref(), Some("https://cdn.example/poster.jpg"));
+    assert_eq!(aud.thumbnail, None);
+
+    // Live frame (valid raster PNG data URL) upgrades the remote poster.
+    let frame = crate::downloads::thumbs::bytes_to_data_url(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4]).unwrap();
+    let scan2 = Scan { thumbnail: frame.clone(), ..Default::default() };
+    let (changed2, _) = m.apply_scan(&scan2, page, "Demo");
+    assert!(changed2);
+    let vid2 = m.items().into_iter().find(|i| i.ext == "mp4").unwrap();
+    assert_eq!(vid2.thumbnail.as_deref(), Some(frame.as_str()));
 }

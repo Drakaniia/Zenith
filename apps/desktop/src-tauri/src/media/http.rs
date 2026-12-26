@@ -93,8 +93,13 @@ pub type Headers<'a> = &'a dyn Fn(&str) -> Vec<(String, String)>;
 
 const MAX_REDIRECTS: usize = 10;
 
+enum Transport {
+    WinHttp(Handle),
+    Cef { user_agent: String, private: bool },
+}
+
 pub struct Client {
-    session: Handle,
+    transport: Transport,
     allow: Policy,
 }
 
@@ -103,9 +108,13 @@ enum Hop {
     Redirect(String),
 }
 
+enum Body {
+    WinHttp { request: Handle, _connect: Handle },
+    Cef(super::cef_http::CefBody),
+}
+
 pub struct Response {
-    request: Handle,
-    _connect: Handle,
+    body: Body,
     pub status: u32,
     pub content_type: String,
     pub content_length: Option<u64>,
@@ -181,8 +190,26 @@ impl Client {
                 WINHTTP_OPTION_ENABLE_HTTP_PROTOCOL,
                 Some(&WINHTTP_PROTOCOL_FLAG_HTTP2.to_ne_bytes()),
             );
-            Ok(Client { session, allow })
+            Ok(Client { transport: Transport::WinHttp(session), allow })
         }
+    }
+
+    /// Uses CEF's Chromium network stack (TLS/HTTP2/HTTP3, Cloudflare clearance, profile/incognito
+    /// cookies) when CEF is running, falling back to WinHTTP in headless tests.
+    pub fn cef_with_policy(user_agent: &str, private: bool, allow: Policy) -> Result<Client, Error> {
+        if crate::host::STARTED.get().is_some() {
+            Ok(Client {
+                transport: Transport::Cef { user_agent: user_agent.to_string(), private },
+                allow,
+            })
+        } else {
+            Self::with_policy(user_agent, allow)
+        }
+    }
+
+    /// True when requests run over CEF's network stack (cookies attached automatically per context).
+    pub fn is_cef(&self) -> bool {
+        matches!(self.transport, Transport::Cef { .. })
     }
 
     /// Starts a GET request, following redirects. `range` is (first byte, last byte inclusive).
@@ -220,6 +247,29 @@ impl Client {
         range: Option<(u64, Option<u64>)>,
         decompress: bool,
     ) -> Result<Hop, Error> {
+        if let Transport::Cef { user_agent, private } = &self.transport {
+            let (head, body) = super::cef_http::request(url, user_agent, *private, headers, range)?;
+            if matches!(head.status, 301 | 302 | 303 | 307 | 308) {
+                return match head.location {
+                    Some(location) => Ok(Hop::Redirect(location)),
+                    None => Err(Error::Status(head.status)),
+                };
+            }
+            if !(200..300).contains(&head.status) {
+                return Err(Error::Status(head.status));
+            }
+            return Ok(Hop::Done(Response {
+                final_url: String::new(),
+                body: Body::Cef(body),
+                status: head.status,
+                content_type: head.content_type,
+                content_length: head.content_length,
+                total: head.total,
+            }));
+        }
+        let Transport::WinHttp(session) = &self.transport else {
+            unreachable!();
+        };
         let u = Url::parse(url).map_err(|e| Error::Network(format!("bad address: {e}")))?;
         let secure = match u.scheme() {
             "https" => true,
@@ -234,7 +284,7 @@ impl Client {
             object.push_str(q);
         }
         unsafe {
-            let connect = check(WinHttpConnect(self.session.0, &HSTRING::from(host.as_str()), port, 0), "WinHttpConnect")?;
+            let connect = check(WinHttpConnect(session.0, &HSTRING::from(host.as_str()), port, 0), "WinHttpConnect")?;
             let flags = if secure { WINHTTP_FLAG_SECURE } else { WINHTTP_OPEN_REQUEST_FLAGS(0) };
             let request = check(
                 WinHttpOpenRequest(
@@ -295,8 +345,7 @@ impl Client {
             };
             Ok(Hop::Done(Response {
                 final_url: String::new(),
-                request,
-                _connect: connect,
+                body: Body::WinHttp { request, _connect: connect },
                 status,
                 content_type,
                 content_length,
@@ -316,10 +365,15 @@ impl Client {
 impl Response {
     /// Reads the next chunk; 0 at the end of the body.
     pub fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
-        let mut read = 0u32;
-        unsafe { WinHttpReadData(self.request.0, buf.as_mut_ptr() as *mut c_void, buf.len() as u32, &mut read) }
-            .map_err(net)?;
-        Ok(read as usize)
+        match &mut self.body {
+            Body::WinHttp { request, .. } => {
+                let mut read = 0u32;
+                unsafe { WinHttpReadData(request.0, buf.as_mut_ptr() as *mut c_void, buf.len() as u32, &mut read) }
+                    .map_err(net)?;
+                Ok(read as usize)
+            }
+            Body::Cef(body) => body.read(buf),
+        }
     }
 
     /// The whole body, refusing anything larger than `max`.

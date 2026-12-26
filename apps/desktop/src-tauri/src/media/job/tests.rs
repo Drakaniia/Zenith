@@ -272,16 +272,39 @@ fn files_resume_from_partial_data() {
 }
 
 #[test]
-fn encrypted_and_missing_streams_fail_cleanly() {
+fn clear_key_aes128_hls_decrypts_and_drm_streams_fail_cleanly() {
+    let key = *b"0123456789abcdef";
+    let p0 = b"segment zero plaintext payload!!".to_vec();
+    let p1 = b"segment one plaintext payload with extra bytes".to_vec();
+    let c0 = crate::media::crypto::encrypt_aes128_cbc(&key, &crate::media::crypto::sequence_iv(10), &p0);
+    let c1 = crate::media::crypto::encrypt_aes128_cbc(&key, &crate::media::crypto::sequence_iv(11), &p1);
     let mut routes = Routes::new();
+    routes.insert(
+        "/aes/index.m3u8".into(),
+        (
+            "application/vnd.apple.mpegurl".into(),
+            b"#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:10\n#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\"\n#EXTINF:4,\n0.ts\n#EXTINF:4,\n1.ts\n#EXT-X-ENDLIST\n".to_vec(),
+        ),
+    );
+    routes.insert("/aes/key.bin".into(), ("application/octet-stream".into(), key.to_vec()));
+    routes.insert("/aes/0.ts".into(), ("video/mp2t".into(), c0));
+    routes.insert("/aes/1.ts".into(), ("video/mp2t".into(), c1));
     routes.insert(
         "/e/index.m3u8".into(),
         (
             "application/vnd.apple.mpegurl".into(),
-            b"#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-KEY:METHOD=AES-128,URI=\"k\"\n#EXTINF:4,\n0.ts\n#EXT-X-ENDLIST\n".to_vec(),
+            b"#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"skd://k\"\n#EXTINF:4,\n0.ts\n#EXT-X-ENDLIST\n".to_vec(),
         ),
     );
     let server = serve(routes);
+    let plan = Plan { main: Source::Hls(format!("{}/aes/index.m3u8", server.base)), audio: None, live: false };
+    let (result, root) = run_plan(plan, "aes", |_| {});
+    let out = result.unwrap();
+    let mut expected = p0;
+    expected.extend_from_slice(&p1);
+    assert_eq!(fs::read(&out.files[0]).unwrap(), expected);
+    let _ = fs::remove_dir_all(root);
+
     let plan = Plan { main: Source::Hls(format!("{}/e/index.m3u8", server.base)), audio: None, live: false };
     let (result, root) = run_plan(plan, "enc", |_| {});
     assert_eq!(result.unwrap_err(), Halt::Failed(PROTECTED.into()));

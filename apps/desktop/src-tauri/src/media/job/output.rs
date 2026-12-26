@@ -168,13 +168,97 @@ impl Job {
     }
 }
 
-/// `-protocol_whitelist file -f <demuxer> -i <part>`: FFmpeg reads the part as the container it
-/// is, and never follows addresses inside it (a hostile "segment" could be a playlist).
-fn ffmpeg_input(t: &Track) -> Vec<&std::ffi::OsStr> {
-    let demuxer = if t.mp4 {
+/// Finalizes one or two captured local track files (used by MSE stream capture) using the same
+/// native fMP4 merger, FFmpeg muxer, audio extraction, and unique file naming as HLS/DASH jobs.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn finish_captured_tracks(
+    work: &Path,
+    dir: &Path,
+    stem: &str,
+    main: (PathBuf, String, bool),
+    audio: Option<(PathBuf, String, bool)>,
+    audio_format: Option<AudioFormat>,
+    source_is_audio: bool,
+    ffmpeg: Option<&Path>,
+    progress: &super::state::Progress,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Output, Halt> {
+    let (main_path, main_ext, main_mp4) = main;
+    if let Some(fmt) = audio_format {
+        let (src_path, src_ext, src_mp4, is_aud) = match audio {
+            Some((ap, ae, am)) => (ap, ae, am, true),
+            None => (main_path, main_ext, main_mp4, source_is_audio),
+        };
+        if audio_matches_natively(fmt, &src_ext, src_mp4, is_aud) {
+            return place(&src_path, dir, stem, fmt.ext()).map(|f| Output { files: vec![f], note: String::new() });
+        }
+        let Some(ff) = ffmpeg else {
+            return Err(Halt::Failed(format!("Audio extraction needs FFmpeg. {}", Tool::Ffmpeg.unavailable())));
+        };
+        let target_ext = fmt.ext();
+        progress.set_stage(&format!("Extracting {} audio…", target_ext.to_ascii_uppercase()));
+        let out = work.join(format!("audio.{target_ext}"));
+        let run_extract = |codec_args: &[&str]| -> Result<(), String> {
+            let mut args = ffmpeg_path_input(&src_path, &src_ext, src_mp4);
+            args.push(os("-vn"));
+            for a in codec_args {
+                args.push(os(a));
+            }
+            args.push(out.as_os_str());
+            run_ffmpeg(ff, &args, cancelled)
+        };
+        let res = match fmt {
+            AudioFormat::M4a => run_extract(&["-c:a", "copy", "-movflags", "+faststart"])
+                .or_else(|_| run_extract(&["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"])),
+            AudioFormat::Opus => run_extract(&["-c:a", "libopus", "-b:a", "128k"]),
+            AudioFormat::Mp3 => run_extract(&["-c:a", "libmp3lame", "-q:a", "2"]),
+        };
+        return match res {
+            Ok(()) => place(&out, dir, stem, target_ext).map(|f| Output { files: vec![f], note: String::new() }),
+            Err(_) if cancelled() => Err(Halt::Canceled),
+            Err(e) => Err(Halt::Failed(format!("Audio extraction failed: {e}"))),
+        };
+    }
+
+    let Some((aud_path, aud_ext, aud_mp4)) = audio else {
+        return place(&main_path, dir, stem, &main_ext).map(|f| Output { files: vec![f], note: String::new() });
+    };
+    progress.set_stage("Merging audio and video…");
+    if main_mp4 && aud_mp4 {
+        let out = work.join("merged.mp4");
+        match mp4::merge(&main_path, &aud_path, &out, cancelled) {
+            Ok(()) => return place(&out, dir, stem, "mp4").map(|f| Output { files: vec![f], note: String::new() }),
+            Err(_) if cancelled() => return Err(Halt::Canceled),
+            Err(e) if e.contains("DRM") => return Err(Halt::Failed(PROTECTED.into())),
+            Err(e) => eprintln!("[zenith] native MSE merge failed: {e}"),
+        }
+    }
+    if let Some(ff) = ffmpeg {
+        let webm = |e: &str| matches!(e, "webm" | "weba" | "opus" | "ogg");
+        let ext = if webm(&main_ext) && webm(&aud_ext) { "webm" } else if webm(&main_ext) || webm(&aud_ext) { "mkv" } else { "mp4" };
+        let out = work.join(format!("merged.{ext}"));
+        let mut args = ffmpeg_path_input(&main_path, &main_ext, main_mp4);
+        args.extend(ffmpeg_path_input(&aud_path, &aud_ext, aud_mp4));
+        args.extend([os("-map"), os("0:v:0"), os("-map"), os("1:a:0"), os("-c"), os("copy"), out.as_os_str()]);
+        match run_ffmpeg(ff, &args, cancelled) {
+            Ok(()) => return place(&out, dir, stem, ext).map(|f| Output { files: vec![f], note: String::new() }),
+            Err(_) if cancelled() => return Err(Halt::Canceled),
+            Err(e) => eprintln!("[zenith] FFmpeg MSE merge failed: {e}"),
+        }
+    }
+    let v = place(&main_path, dir, stem, &main_ext)?;
+    let a = place(&aud_path, dir, &format!("{stem} (audio)"), if aud_mp4 { "m4a" } else { &aud_ext })?;
+    Ok(Output {
+        files: vec![v, a],
+        note: "Video and audio were saved as separate files.".into(),
+    })
+}
+
+fn ffmpeg_path_input<'a>(path: &'a Path, ext: &str, mp4: bool) -> Vec<&'a std::ffi::OsStr> {
+    let demuxer = if mp4 {
         "mov"
     } else {
-        match t.ext.as_str() {
+        match ext {
             "ts" => "mpegts",
             "mp4" | "m4a" | "m4v" | "mov" => "mov",
             "webm" | "weba" | "mkv" => "matroska",
@@ -188,8 +272,14 @@ fn ffmpeg_input(t: &Track) -> Vec<&std::ffi::OsStr> {
     if !demuxer.is_empty() {
         args.extend([os("-f"), os(demuxer)]);
     }
-    args.extend([os("-i"), t.part.as_os_str()]);
+    args.extend([os("-i"), path.as_os_str()]);
     args
+}
+
+/// `-protocol_whitelist file -f <demuxer> -i <part>`: FFmpeg reads the part as the container it
+/// is, and never follows addresses inside it (a hostile "segment" could be a playlist).
+fn ffmpeg_input(t: &Track) -> Vec<&std::ffi::OsStr> {
+    ffmpeg_path_input(&t.part, &t.ext, t.mp4)
 }
 
 fn os(s: &str) -> &std::ffi::OsStr {

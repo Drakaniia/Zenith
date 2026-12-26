@@ -211,6 +211,12 @@ fn emit_locked(j: &mut Running) {
     let event = DownloadEvent { origin: j.origin.take(), ..snapshot(j) };
     if event.record.state == "completed" {
         crate::downloads::remember_finished(event.record.id, &event.record.path);
+        crate::downloads::thumbs::ensure_completed_video(
+            event.record.id,
+            event.record.path.clone(),
+            event.record.mime.clone(),
+            crate::host::tab_is_private(&event.tab_id),
+        );
     }
     if event.record.state != "progress" && j.persisted != event.record.state {
         j.persisted = event.record.state.clone();

@@ -105,6 +105,7 @@ fn request(tab: &str, s: &Started, page: &str, user_agent: String) -> Request {
         ext,
         audio_format: None,
         source_is_audio: false,
+        private: false,
     }
 }
 

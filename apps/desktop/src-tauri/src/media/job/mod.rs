@@ -6,7 +6,7 @@
 //! it to the downloads UI, the cookie store and the settings.
 
 mod fetch;
-mod output;
+pub(crate) mod output;
 mod ranged;
 mod record;
 mod state;
@@ -207,6 +207,8 @@ pub struct Request {
     pub audio_format: Option<AudioFormat>,
     /// True when `plan.main` is already an audio-only stream/file.
     pub source_is_audio: bool,
+    /// True when started from a private/incognito tab (routes CEF requests & cookies through incognito context).
+    pub private: bool,
 }
 
 /// The default downloads folder, or the one chosen in settings.
@@ -225,6 +227,7 @@ pub fn find_ffmpeg() -> Option<PathBuf> {
 
 struct HostEnv {
     page_site: String,
+    private: bool,
 }
 
 /// Which addresses a download from `page_url` may contact: a public page may not point Zenith
@@ -236,7 +239,7 @@ pub fn network_policy(page_url: &str) -> http::Policy {
 
 impl Env for HostEnv {
     fn cookies(&self, url: &str) -> Option<String> {
-        super::sniff::cookie_header(url, &self.page_site)
+        super::sniff::cookie_header_for(url, &self.page_site, self.private)
     }
     fn ffmpeg(&self) -> Option<PathBuf> {
         find_ffmpeg()
@@ -405,7 +408,7 @@ fn run(id: i64, req: Request, dir: PathBuf, control: Arc<Control>, progress: Arc
     let work = work_root().join(id.to_string());
     let _ = fs::create_dir_all(&work);
     let site = crate::platform::urls::host_of(&req.page_url).map(crate::platform::urls::site_of).unwrap_or("").to_string();
-    let env = HostEnv { page_site: site };
+    let env = HostEnv { page_site: site, private: req.private };
     let done = Arc::new(AtomicBool::new(false));
     {
         let done = done.clone();
@@ -416,7 +419,7 @@ fn run(id: i64, req: Request, dir: PathBuf, control: Arc<Control>, progress: Arc
             }
         });
     }
-    let client = match Client::with_policy(&req.user_agent, network_policy(&req.page_url)) {
+    let client = match Client::cef_with_policy(&req.user_agent, req.private, network_policy(&req.page_url)) {
         Ok(c) => c,
         Err(e) => {
             done.store(true, Ordering::Relaxed);
