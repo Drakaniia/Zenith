@@ -424,7 +424,7 @@ pub fn detach_window(label: &str) {
                 if let Some(b) = tab.browser.take() {
                     browsers.push(b);
                 } else {
-                    tab.destroy_container();
+                    tab.shared.destroy_container();
                 }
             }
         }
@@ -469,7 +469,7 @@ pub fn shutdown() {
             if let Some(b) = tab.browser.take() {
                 out.push(b);
             } else {
-                tab.destroy_container();
+                tab.shared.destroy_container();
             }
         }
         h.incognito_ctx = None;

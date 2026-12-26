@@ -66,6 +66,12 @@ wrap_life_span_handler! {
             let Some(browser) = browser else { return };
             let bid = browser.identifier();
             track_browser(browser);
+            if self.shared.closed.load(Ordering::SeqCst) {
+                if let Some(host) = browser.host() {
+                    host.close_browser(1);
+                }
+                return;
+            }
             let (id, window) = (self.shared.id(), self.shared.window());
             let role = BrowserRole::UntrustedPage { tab_id: id.clone(), window: window.clone() };
             let gen = GENERATIONS.lock().map(|mut g| g.register(bid, role)).unwrap_or(0);
@@ -81,7 +87,7 @@ wrap_life_span_handler! {
                         return scheme;
                     }
                 }
-                if let Some(tab) = h.tabs.get_mut(&id) {
+                if let Some(tab) = h.tabs.get_mut(&id).filter(|t| Arc::ptr_eq(&t.shared, &self.shared)) {
                     tab.browser = Some(browser.clone());
                     tab.browser_hwnd = browser_hwnd;
                     if let Some(host) = browser.host() {
@@ -119,7 +125,7 @@ wrap_life_span_handler! {
             });
         }
 
-        fn do_close(&self, browser: Option<&mut Browser>) -> ::std::os::raw::c_int {
+        fn do_close(&self, _browser: Option<&mut Browser>) -> ::std::os::raw::c_int {
             if !self.shared.closed.load(Ordering::SeqCst) {
                 if self.shared.is_warm() {
                     return 1;
@@ -132,20 +138,8 @@ wrap_life_span_handler! {
             }
             // Tab close initiated by Zenith: destroy only this child browser's HWND on the next
             // UI tick and return 1 so CEF does NOT send WM_CLOSE to our top-level parent window.
-            if let Some(raw) = browser
-                .and_then(|b| b.host())
-                .map(|h| h.window_handle().0 as isize)
-                .filter(|&p| p != 0)
-            {
-                post(move || {
-                    let hwnd = HWND(raw as *mut _);
-                    if !hwnd.is_invalid() {
-                        unsafe {
-                            let _ = windows::Win32::UI::WindowsAndMessaging::DestroyWindow(hwnd);
-                        }
-                    }
-                });
-            }
+            let shared = self.shared.clone();
+            post(move || shared.destroy_container());
             1
         }
 
@@ -157,20 +151,11 @@ wrap_life_span_handler! {
                 }
                 untrack_browser(bid);
             }
-            let raw = self.shared.container_hwnd.swap(0, Ordering::SeqCst);
-            if raw != 0 {
-                post(move || {
-                    let hwnd = HWND(raw as *mut _);
-                    if !hwnd.is_invalid() {
-                        unsafe {
-                            let _ = windows::Win32::UI::WindowsAndMessaging::DestroyWindow(hwnd);
-                        }
-                    }
-                    maybe_drop_incognito_context();
-                });
-            } else {
+            let shared = self.shared.clone();
+            post(move || {
+                shared.destroy_container();
                 maybe_drop_incognito_context();
-            }
+            });
         }
     }
 }
@@ -252,10 +237,16 @@ wrap_load_handler! {
                 return;
             }
             if let Some(frame) = frame {
+                let top_url = {
+                    let u = self.shared.url();
+                    if u.is_empty() { cef_str(frame.url()) } else { u }
+                };
                 if frame.is_main() != 0 {
                     let url = cef_str(frame.url());
                     super::requests::inject_cosmetic_css(frame, &url);
                     crate::media::sniff::sync_frame_button(frame, &url);
+                } else {
+                    crate::media::sniff::sync_frame_button(frame, &top_url);
                 }
             }
         }
@@ -373,7 +364,7 @@ wrap_display_handler! {
             _browser: Option<&mut Browser>,
             fullscreen: ::std::os::raw::c_int,
         ) {
-            if self.shared.is_warm() {
+            if self.shared.closed.load(Ordering::SeqCst) || self.shared.is_warm() {
                 return;
             }
             let on = fullscreen != 0;
@@ -392,7 +383,7 @@ wrap_focus_handler! {
 
     impl FocusHandler {
         fn on_got_focus(&self, _browser: Option<&mut Browser>) {
-            if self.shared.is_warm() {
+            if self.shared.closed.load(Ordering::SeqCst) || self.shared.is_warm() {
                 return;
             }
             let id = self.shared.id();
@@ -441,6 +432,9 @@ wrap_request_handler! {
             is_redirect: ::std::os::raw::c_int,
         ) -> ::std::os::raw::c_int {
             let is_main = frame.is_some_and(|f| f.is_main() != 0);
+            if self.shared.closed.load(Ordering::SeqCst) {
+                return 1;
+            }
             if !is_main || self.shared.is_warm() {
                 return 0;
             }
@@ -521,7 +515,7 @@ wrap_request_handler! {
                     }
                 }
             }
-            if self.shared.is_warm() {
+            if self.shared.closed.load(Ordering::SeqCst) || self.shared.is_warm() {
                 return;
             }
             let state = match status {
@@ -574,6 +568,15 @@ wrap_client! {
         }
         fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
             Some(TabContextMenuHandler::new(self.shared.clone(), Default::default()))
+        }
+        fn on_process_message_received(
+            &self,
+            _browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            _source_process: ProcessId,
+            message: Option<&mut ProcessMessage>,
+        ) -> ::std::os::raw::c_int {
+            message.is_some_and(|m| crate::media::mse::handle_process_message(&self.shared, m)) as i32
         }
     }
 }

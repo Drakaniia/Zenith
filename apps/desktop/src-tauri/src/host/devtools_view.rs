@@ -99,6 +99,19 @@ pub struct TabDevTools {
 }
 
 impl TabDevTools {
+    pub(super) fn close(mut self, tab_browser: Option<&Browser>) {
+        self.shared.closed.store(true, Ordering::SeqCst);
+        self.set_visible(false);
+        super::placement::detach_container(self.container_hwnd);
+        if let Some(host) = tab_browser.and_then(|b| b.host()).filter(|h| h.has_dev_tools() != 0) {
+            host.close_dev_tools();
+        } else if let Some(host) = self.browser.as_ref().and_then(|b| b.host()) {
+            host.close_browser(1);
+        } else {
+            self.destroy_container();
+        }
+    }
+
     pub fn set_visible(&mut self, show: bool) {
         self.visible = show;
         if !self.container_hwnd.is_invalid() {
@@ -402,29 +415,8 @@ pub fn close_tab_devtools(id: &str) -> Result<bool, String> {
     };
 
     let had_dt = dt.is_some();
-    if let Some(mut dt) = dt {
-        dt.shared.closed.store(true, Ordering::SeqCst);
-        dt.set_visible(false);
-        let closed_via_host = tab_browser
-            .as_ref()
-            .and_then(|b| b.host())
-            .is_some_and(|host| {
-                if host.has_dev_tools() != 0 {
-                    host.close_dev_tools();
-                    true
-                } else {
-                    false
-                }
-            });
-        if !closed_via_host {
-            if let Some(b) = dt.browser {
-                if let Some(host) = b.host() {
-                    host.close_browser(1);
-                }
-            } else {
-                dt.destroy_container();
-            }
-        }
+    if let Some(dt) = dt {
+        dt.close(tab_browser.as_ref());
     } else if let Some(host) = tab_browser.as_ref().and_then(|b| b.host()) {
         if host.has_dev_tools() != 0 {
             host.close_dev_tools();

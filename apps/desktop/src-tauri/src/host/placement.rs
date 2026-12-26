@@ -42,6 +42,18 @@ unsafe extern "system" fn container_wnd_proc(
     DefWindowProcW(hwnd, msg, wparam, lparam)
 }
 
+// Chrome-style children skip DoClose and notify the root HWND. Make this
+// hidden container its own root before asking CEF to close the page.
+pub(crate) fn detach_container(hwnd: HWND) {
+    unsafe {
+        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+        SetWindowLongW(hwnd, GWL_STYLE, ((style & !WS_CHILD.0) | WS_POPUP.0) as i32);
+        if let Err(err) = SetParent(hwnd, None) {
+            eprintln!("[zenith] failed to detach closing browser: {err}");
+        }
+    }
+}
+
 pub(crate) fn create_container(parent: HWND, x: i32, y: i32, w: i32, h: i32) -> Result<HWND, String> {
     unsafe {
         let hinstance = GetModuleHandleW(None).map_err(|e| format!("GetModuleHandleW: {e}"))?;

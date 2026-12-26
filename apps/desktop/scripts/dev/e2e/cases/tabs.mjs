@@ -26,6 +26,21 @@ export const sleepTimeout = [];
 let list = scenarios;
 const test = (name, fn, limitMs) => list.push({ name, fn, limitMs });
 
+test("closing-a-live-tab-keeps-the-window", async () => {
+  const original = await waitFor(activeTabId, "original tab");
+  await openUrl("https://example.org/");
+  await page("example.org");
+  const added = await waitFor(async () => {
+    const id = await activeTabId();
+    return id !== original && id;
+  }, "new web tab");
+  await ui(`document.querySelector('${tabSel(added, " .close")}').click()`);
+  await waitFor(async () => (await activeTabId()) === original, "original tab selected");
+  await waitFor(async () => !(await layout()).tabs.some(t => t.id === added), "native tab removed");
+  await pageOf(original);
+  return "closed the child browser and kept the original window";
+});
+
 test("glance", async () => {
   const t = await page("example.com");
   await clickSelector(t, "a", 1 /* Alt */);

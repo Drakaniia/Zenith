@@ -31,7 +31,7 @@ pub(crate) use super::placement::create_container;
 
 use super::{
     config, emit_devtools_changed, emit_tab, handle_devtools_command, incognito_context,
-    maybe_drop_incognito_context, with_host, with_win, TabDevTools,
+    with_host, TabDevTools,
 };
 use crate::platform::urls::host_of;
 
@@ -215,6 +215,15 @@ impl TabShared {
         self.blocked.load(Ordering::Relaxed)
     }
 
+    pub fn destroy_container(&self) {
+        let raw = self.container_hwnd.swap(0, Ordering::SeqCst);
+        if raw != 0 {
+            unsafe {
+                let _ = DestroyWindow(HWND(raw as *mut _));
+            }
+        }
+    }
+
     pub fn restore_page_after_download(&self) {
         let url = self.url();
         if url.is_empty() {
@@ -256,14 +265,6 @@ impl Tab {
         if !self.container_hwnd.is_invalid() {
             unsafe {
                 let _ = ShowWindow(self.container_hwnd, if show { SW_SHOWNOACTIVATE } else { SW_HIDE });
-            }
-        }
-    }
-
-    pub fn destroy_container(&self) {
-        if !self.container_hwnd.is_invalid() {
-            unsafe {
-                let _ = DestroyWindow(self.container_hwnd);
             }
         }
     }
@@ -403,7 +404,7 @@ pub fn create(opts: CreateOptions) -> Result<(), String> {
     {
         with_host(|h| {
             if let Some(t) = h.tabs.remove(&opts.id) {
-                t.destroy_container();
+                t.shared.destroy_container();
             }
         });
         return Err("browser_host_create_browser failed for tab".into());
@@ -427,11 +428,13 @@ pub fn close(id: &str) {
     super::autofill::forget(id);
     let label = super::window_of_tab(id);
     let removed = with_host(|h| {
-        if let Some(w) = h.wins.get_mut(&label) {
-            if w.fullscreen_tab.as_deref() == Some(id) {
+        let tab = h.tabs.remove(id)?;
+        let fullscreen = h.wins.get_mut(&label)
+            .filter(|w| w.fullscreen_tab.as_deref() == Some(id))
+            .map(|w| {
                 w.fullscreen_tab = None;
-            }
-        }
+                w.window.clone()
+            });
         h.permissions.retain(|_, p| p.tab != id);
         h.cert_errors.retain(|_, p| p.tab != id);
         h.protocol_prompts.retain(|_, p| p.tab != id);
@@ -439,60 +442,29 @@ pub fn close(id: &str) {
         if let Ok(mut sb) = crate::security::SAFE_BROWSING.write() {
             sb.drop_tab(id);
         }
-        let mut tab = h.tabs.remove(id)?;
         tab.shared.closed.store(true, Ordering::SeqCst);
-        tab.set_visible(false);
-        Some(tab)
+        Some((tab, fullscreen))
     })
     .flatten();
 
-    if let Some(mut tab) = removed {
-        if let Some(mut dt) = tab.devtools.take() {
-            dt.shared.closed.store(true, Ordering::SeqCst);
-            dt.set_visible(false);
-            let closed_via_host = tab
-                .browser
-                .as_ref()
-                .and_then(|b| b.host())
-                .is_some_and(|h| {
-                    if h.has_dev_tools() != 0 {
-                        h.close_dev_tools();
-                        true
-                    } else {
-                        false
-                    }
-                });
-            if !closed_via_host {
-                if let Some(b) = dt.browser {
-                    if let Some(h) = b.host() {
-                        h.close_browser(1);
-                    }
-                } else {
-                    dt.destroy_container();
-                }
-            }
+    if let Some((mut tab, fullscreen)) = removed {
+        tab.set_visible(false);
+        if let Some(dt) = tab.devtools.take() {
+            dt.close(tab.browser.as_ref());
             emit_devtools_changed(&label, id, false, false);
         }
-        if let Some(b) = tab.browser {
-            if let Some(host) = b.host() {
-                // Defer destroying `container_hwnd` until `on_before_close` so Chromium
-                // finishes tearing down its child HWND first.
-                host.close_browser(1);
-            }
-        } else {
-            let raw = tab.shared.container_hwnd.swap(0, Ordering::SeqCst);
-            if raw != 0 {
-                unsafe {
-                    let _ = DestroyWindow(HWND(raw as *mut _));
-                }
-            }
-            maybe_drop_incognito_context();
+        // A pending CreateBrowser still needs its parent. OnAfterCreated will see
+        // the closed flag and dispose of that exact instance, even after a wake.
+        let host = tab.browser.as_ref().and_then(|b| b.host());
+        if host.as_ref().is_none_or(|h| h.runtime_style() == RuntimeStyle::CHROME) {
+            super::placement::detach_container(tab.container_hwnd);
         }
-    }
-
-    let window = with_win(&label, |w| w.window.clone());
-    if let Some(w) = window {
-        if w.is_fullscreen() {
+        if let Some(host) = host {
+            // Defer destroying `container_hwnd` until `on_before_close` so Chromium
+            // finishes tearing down its child HWND first.
+            host.close_browser(1);
+        }
+        if let Some(w) = fullscreen {
             let _ = w.set_fullscreen(false);
         }
     }
