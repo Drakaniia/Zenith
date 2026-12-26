@@ -66,12 +66,19 @@ test("popup-blocking-and-user-popups", async () => {
     t,
     `(() => { const a = document.createElement('a'); a.id = 'zp'; a.href = 'https://example.org/'; a.target = '_blank'; a.textContent = 'popup'; a.style.cssText = 'position:fixed;left:10px;top:10px;font-size:30px'; document.body.append(a); })()`,
   );
+  await ui(`document.querySelectorAll('.toast').forEach(x => x.dataset.previous = 'true')`);
   await clickSelector(t, "#zp");
+  await waitUi(
+    `[...document.querySelectorAll('.toast:not([data-previous])')].some(x => x.textContent.includes('Pop-up blocked'))`,
+    "click-triggered popup blocked",
+  );
+  if ((await tabTitles()).length !== before) throw new Error("Site opened a tab despite popup blocking");
+  await ui(`[...document.querySelectorAll('.toast:not([data-previous]) button')].find(b => b.textContent.trim() === 'Open').click()`);
   await waitFor(
     async () => (await tabTitles()).length === before + 1,
-    "target=_blank opened as tab",
+    "explicit Open action opened one tab",
   );
-  return `blocked scripted popup, opened link popup as tab (${before + 1} tabs)`;
+  return "blocked scripted and click-triggered popups, allowed explicit Open";
 });
 
 test("crash-recovery", async () => {

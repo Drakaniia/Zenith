@@ -38,7 +38,9 @@ Turning **Block ads and trackers** off disables blocking everywhere. The same se
 
 ## Pop-ups
 
-**Block pop-ups** (on by default) blocks windows that pages try to open without you clicking anything. When Zenith blocks one, it shows a message that lets you open it anyway. Links you click that open in a new window still open, as a tab next to the page.
+**Block pop-ups** is on by default. It stops sites from opening tabs and windows, even when a click triggers the request. Links that stay in the same tab still work.
+
+Use **Ctrl+click** or middle-click to open a link in a background tab. You can also choose **Open** on the blocked pop-up message. If a sign-in or payment flow needs its own window, turn off **Block pop-ups** in Settings, then retry the action.
 
 ## Data saver
 

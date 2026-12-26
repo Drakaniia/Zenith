@@ -178,7 +178,7 @@
       <Toggle checked={s.protectWarnings} onchange={(v) => set('protectWarnings', v)} label="Protect warnings" />
     </div>
     <div class="row">
-      <div class="text"><b>Block pop-ups</b><span>Windows a page opens without you clicking anything.</span></div>
+      <div class="text"><b>Block pop-ups</b><span>Stop sites from opening tabs or windows, even after a click. Use Ctrl+click to open a link yourself.</span></div>
       <Toggle checked={s.blockPopups} onchange={(v) => set('blockPopups', v)} label="Block pop-ups" />
     </div>
     <div class="row">

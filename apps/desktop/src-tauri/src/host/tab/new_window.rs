@@ -2,7 +2,7 @@
 //! unprivileged `_zenith_*` page signals, magnet links, popup blocking, and real OAuth/payment
 //! popups embedded as Zenith child tabs preserving `window.opener`.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use cef::*;
@@ -14,7 +14,13 @@ use super::{create_container, is_web, ClickOrigin, OpenRequest, Tab, TabPatch, T
 use crate::host::{config, emit_tab, post, set_tab_window, with_host};
 use crate::platform::urls::{host_of, site_of};
 
-static NEXT_POPUP: AtomicU32 = AtomicU32::new(1);
+// Popup tabs can outlive this process in the saved session. A counter starting
+// at one would overwrite the first restored popup whenever Zenith restarts.
+fn popup_id() -> Option<String> {
+    let mut bytes = [0; 16];
+    getrandom::getrandom(&mut bytes).ok()?;
+    Some(format!("w{:032x}", u128::from_le_bytes(bytes)))
+}
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -47,6 +53,9 @@ pub(super) fn handle_before_popup(
     settings: Option<&mut BrowserSettings>,
     extra_info: Option<&mut Option<DictionaryValue>>,
 ) -> ::std::os::raw::c_int {
+    if sh.closed.load(Ordering::SeqCst) {
+        return 1;
+    }
     let opener = sh.id();
     let main_frame = frame.is_some_and(|f| f.is_main() != 0);
 
@@ -130,14 +139,16 @@ pub(super) fn handle_before_popup(
         return 1;
     }
 
-    if !user && config().block_popups {
+    // A click can run an unrelated ad script. A user gesture alone is not
+    // permission to open a window. Explicit Zenith commands were handled above.
+    if config().block_popups {
         emit_tab(&opener.clone(), "popup-blocked", PopupBlocked { tab_id: opener, url: uri.to_string() });
         return 1;
     }
 
     // Real popup or target=_blank preserving `window.opener`: embed directly as a child tab!
     let popup = popup_features.is_some_and(|f| f.width_set != 0 || f.height_set != 0);
-    let id = format!("w{}", NEXT_POPUP.fetch_add(1, Ordering::Relaxed));
+    let Some(id) = popup_id() else { return 1 };
     let parent_hwnd = with_host(|h| h.wins.get(&window).map(|w| w.hwnd)).flatten();
     let Some(parent_hwnd) = parent_hwnd else {
         return 1;
@@ -255,6 +266,13 @@ pub(super) fn intercept_pinned_external(sh: &TabShared, uri: &str, user_gesture:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn popup_ids_do_not_reuse_legacy_session_slots() {
+        let first = popup_id().unwrap();
+        assert_ne!(first, popup_id().unwrap());
+        assert!(first.starts_with('w') && first.len() == 33);
+    }
 
     #[test]
     fn parse_origin_clamps_and_rejects_bad_input() {

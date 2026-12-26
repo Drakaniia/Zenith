@@ -39,7 +39,7 @@ Passwords, payment cards and the start page have their own settings, described i
 | Block ads and trackers | Network-level blocking in every tab. Shows the number of rules and of requests blocked this session. | On |
 | Filter lists | The built-in Zenith list (always on), EasyList, EasyPrivacy and Peter Lowe's list, plus any list you add by URL. **Update now** downloads them again. | EasyList and EasyPrivacy on |
 | Blocking turned off on | Sites where you switched blocking off. Remove a site to turn blocking back on there. | |
-| Block pop-ups | Blocks windows a page opens without you clicking anything. | On |
+| Block pop-ups | Blocks tabs and windows opened by sites, including after a click. Use Ctrl+click to open a link yourself. | On |
 | Save browsing history | | On |
 | Keep history for | 1 week, 1 month, 3 months, 1 year or Forever. | 3 months |
 
