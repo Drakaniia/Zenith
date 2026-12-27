@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -135,12 +135,18 @@ try {
         };
       })();
     `);
+    const branding = await readFile(
+      "apps/desktop/firefox/src/browser/branding/zenith/pref/firefox-branding.js",
+      "utf8"
+    );
+    const expectedVersion = branding.match(/pref\("zenith\.app\.version",\s*"([^"]+)"\)/)?.[1];
+    assert.ok(expectedVersion, "Could not read zenith.app.version from firefox-branding.js");
     assert.deepEqual(state, {
       activePane: "workspaces",
       before: false,
       after: true,
       mediaVisible: true,
-      updateVersion: "0.8.1",
+      updateVersion: expectedVersion,
       hasUpdateBtn: true,
       buildInfoHasZenith: true,
       hasUpdateStatus: true,
