@@ -15,6 +15,7 @@ pub async fn ext_list(app: AppHandle) -> CmdResult<Vec<ExtensionInfo>> {
 }
 
 async fn install_staged(app: &AppHandle, dir: PathBuf, store_id: Option<String>) -> CmdResult<ExtensionInfo> {
+    let _ = app.run_on_main_thread(extensions::runtime::init);
     let ext = on_main_cb(app, move |done| extensions::install_folder(dir, store_id, move |r| done(r))).await?;
     extensions::private_profile::sync();
     ext
@@ -70,6 +71,7 @@ pub async fn ext_offer_accept(app: AppHandle, window: WindowHandle, token: u64) 
         extensions::discard(token);
         return Err("Installing extensions is not available in an incognito window".into());
     }
+    let _ = app.run_on_main_thread(extensions::runtime::init);
     let ext = on_main_cb(&app, move |done| extensions::accept(token, move |r| done(r))).await?;
     extensions::private_profile::sync();
     ext
@@ -105,6 +107,9 @@ pub async fn ext_set_incognito(window: WindowHandle, id: String, allowed: bool) 
 }
 
 pub async fn ext_set_enabled(app: AppHandle, id: String, enabled: bool) -> CmdResult<()> {
+    if enabled {
+        let _ = app.run_on_main_thread(extensions::runtime::init);
+    }
     let r = on_main_cb(&app, move |done| extensions::set_enabled(id, enabled, move |r| done(r))).await?;
     extensions::private_profile::sync();
     r
