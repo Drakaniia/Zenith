@@ -10,6 +10,8 @@ $firefoxDir = $PSScriptRoot
 & (Join-Path $firefoxDir 'run-mach.ps1') build
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+& (Join-Path $firefoxDir 'patch-icons.ps1')
+
 $helperBin = Join-Path $firefoxDir '..\..\companion\target\release\zenith-helper.exe'
 $distBin = Join-Path $firefoxDir '..\engine\obj-zenith\dist\bin'
 if ((Test-Path -LiteralPath $helperBin) -and (Test-Path -LiteralPath $distBin)) {
