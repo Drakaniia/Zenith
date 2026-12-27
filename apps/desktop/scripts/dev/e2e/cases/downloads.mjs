@@ -32,7 +32,6 @@ test("download", async () => {
     config: {
       downloadDir,
       recordHistory: true,
-      blockPopups: true,
     },
     appearance: {
       theme: "system",
@@ -167,23 +166,14 @@ test("media-downloader", async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
   let saved = "";
+  const setButton = (mediaButton) => invoke("apply_settings", {
+    config: { downloadDir, recordHistory: true, mediaButton, useFfmpeg: false },
+    appearance: { theme: "system", pageBackground: [32, 32, 36], contentScheme: "system" },
+  });
   try {
     rmSync(downloadDir, { recursive: true, force: true });
     mkdirSync(downloadDir, { recursive: true });
-    await invoke("apply_settings", {
-      config: {
-        downloadDir,
-        recordHistory: true,
-        blockPopups: true,
-        mediaButton: true,
-        useFfmpeg: false,
-      },
-      appearance: {
-        theme: "system",
-        pageBackground: [32, 32, 36],
-        contentScheme: "system",
-      },
-    });
+    await setButton(false);
     await openUrl(`${base}/watch`);
     const t = await page(`${base}/watch`);
     const id = await waitFor(activeTabId, "media tab id");
@@ -210,7 +200,11 @@ test("media-downloader", async () => {
       `!!document.querySelector('.pill .media')`,
       "download button in the address pill",
     );
-    // The button over the video (trusted pointer input) opens the panel for that video.
+    // Opting into the button should work in an open tab without patching the player.
+    await setButton(true);
+    await waitFor(() => evalIn(t, "!!window.__zenithRemoveMediaButton"), "button enabled");
+    if (!await evalIn(t, "SourceBuffer.prototype.appendBuffer.toString().includes('[native code]')"))
+      throw new Error("Enabling the button also enabled stream capture");
     const v = await evalIn(
       t,
       `(() => { const b = document.getElementById('v').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`,
@@ -257,6 +251,8 @@ test("media-downloader", async () => {
     await ui(
       `document.querySelector('.panel header .icon-btn:last-child').click()`,
     );
+    await setButton(false);
+    await waitFor(() => evalIn(t, "!window.__zenithRemoveMediaButton && !document.querySelector('zenith-media-button')"), "button removed");
     return `listed ${listed.items.map((i) => i.kind).join(" + ")}; in-page button opened the panel; saved "${saved.split(/[\\/]/).pop()}" (${expected.length} bytes, exact)`;
   } finally {
     server.close();

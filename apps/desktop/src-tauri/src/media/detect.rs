@@ -258,6 +258,9 @@ pub const SCAN_SCRIPT: &str = r#"(() => {
 /// Styles are set through CSSOM so page CSP rules for inline styles do not apply.
 pub const BUTTON_SCRIPT: &str = r#"(() => {
   try {
+    if (window.__zenithRemoveMediaButton) return;
+    const controller = new AbortController();
+    const options = { capture: true, passive: true, signal: controller.signal };
     const open = window.open.bind(window);
     const MIN_W = 220, MIN_H = 124;
     let host = null, button = null, current = null, hideTimer = 0, last = 0;
@@ -293,7 +296,7 @@ pub const BUTTON_SCRIPT: &str = r#"(() => {
       button.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (!e.isTrusted || window.__zenithMediaBtnOff) return;
+        if (!e.isTrusted) return;
         const src = current ? (current.currentSrc || current.src || '') : '';
         const r = current ? current.getBoundingClientRect() : button.getBoundingClientRect();
         let x = r.left, y = r.top, w = r.width, h = r.height;
@@ -326,7 +329,6 @@ pub const BUTTON_SCRIPT: &str = r#"(() => {
       root.appendChild(button);
     };
     const show = (v) => {
-      if (window.__zenithMediaBtnOff) { hide(); return; }
       if (!host) build();
       if (!host.isConnected) (document.body || document.documentElement).appendChild(host);
       const r = v.getBoundingClientRect();
@@ -350,7 +352,7 @@ pub const BUTTON_SCRIPT: &str = r#"(() => {
       return out;
     };
     const hit = (x, y) => {
-      if (document.fullscreenElement || window.__zenithMediaBtnOff) return null;
+      if (document.fullscreenElement) return null;
       for (const v of findVideos()) {
         const r = v.getBoundingClientRect();
         if (r.width >= MIN_W && r.height >= MIN_H && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return v;
@@ -368,9 +370,15 @@ pub const BUTTON_SCRIPT: &str = r#"(() => {
       } else if (current && !hideTimer && !(host && e.composedPath().includes(host))) {
         hideTimer = setTimeout(() => { hideTimer = 0; hide(); }, 700);
       }
-    }, { capture: true, passive: true });
-    addEventListener('scroll', () => { if (current) hide(); }, { capture: true, passive: true });
-    document.addEventListener('fullscreenchange', hide);
+    }, options);
+    addEventListener('scroll', () => { if (current) hide(); }, options);
+    document.addEventListener('fullscreenchange', hide, options);
+    window.__zenithRemoveMediaButton = () => {
+      controller.abort();
+      clearTimeout(hideTimer);
+      host?.remove();
+      delete window.__zenithRemoveMediaButton;
+    };
   } catch (e) {}
 })();"#;
 

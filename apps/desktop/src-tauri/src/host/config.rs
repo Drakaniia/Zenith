@@ -13,8 +13,8 @@ use crate::app::runtime::post_ui;
 pub struct RuntimeConfig {
     pub download_dir: Option<PathBuf>,
     pub record_history: bool,
-    pub block_popups: bool,
     pub media_button: bool,
+    pub media_stream_capture: bool,
     pub media_disabled_sites: Vec<String>,
     pub use_ffmpeg: bool,
     pub ffmpeg_path: Option<PathBuf>,
@@ -56,8 +56,8 @@ impl Default for RuntimeConfig {
         Self {
             download_dir: None,
             record_history: true,
-            block_popups: true,
-            media_button: true,
+            media_button: false,
+            media_stream_capture: false,
             media_disabled_sites: Vec::new(),
             use_ffmpeg: true,
             ffmpeg_path: None,
@@ -131,7 +131,7 @@ pub fn apply_config(cfg: RuntimeConfig) {
         Err(_) => false,
     };
     if changed {
-        let _ = post_ui(move || crate::media::sniff::apply_button_setting(button));
+        let _ = post_ui(crate::media::sniff::apply_button_setting);
     }
     if triggers_changed {
         let _ = post_ui(move || super::tab::apply_triggers(&triggers_json));

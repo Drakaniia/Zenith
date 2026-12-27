@@ -9,13 +9,6 @@
 <div class="rows">
   <div class="row">
     <div class="text">
-      <b>Block pop-ups</b>
-      <span>Windows a page tries to open without you clicking anything. You can still open each one.</span>
-    </div>
-    <Toggle checked={s.blockPopups} label="Block pop-ups" onchange={(v) => onboarding.set('blockPopups', v)} />
-  </div>
-  <div class="row">
-    <div class="text">
       <b>Save browsing history</b>
       <span>Kept only on this PC. It powers address-bar suggestions and most visited sites.</span>
     </div>

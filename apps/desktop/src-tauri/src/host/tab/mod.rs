@@ -336,8 +336,8 @@ pub fn create(opts: CreateOptions) -> Result<(), String> {
     let private_flag = CefString::from(if private { "1" } else { "0" });
     extra.set_string(Some(&CefString::from("zenith_private")), Some(&private_flag));
     extra.set_string(
-        Some(&CefString::from("zenith_media_button")),
-        Some(&CefString::from(if config().media_button { "1" } else { "0" })),
+        Some(&CefString::from("zenith_media_stream_capture")),
+        Some(&CefString::from(if config().media_stream_capture { "1" } else { "0" })),
     );
     let trig = super::config::triggers_json_for(&config());
     extra.set_string(Some(&CefString::from("zenith_triggers")), Some(&CefString::from(trig.as_str())));

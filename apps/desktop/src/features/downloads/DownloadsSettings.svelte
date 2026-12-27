@@ -83,11 +83,18 @@
     <div class="row">
       <div class="text">
         <b>Show a download button on videos</b>
-        <span>Appears when you point at a video in a page, with an inline quality and audio picker. Videos can also be saved from the address bar, the page menu or by right-clicking a video.</span>
+        <span>Show a floating button when you point at a video. You can always download from the address bar or page menu.</span>
       </div>
       <Toggle checked={s.mediaButton} onchange={(v) => set('mediaButton', v)} label="Download button on videos" />
     </div>
-    {#if s.mediaDisabledSites.length > 0}
+    <div class="row">
+      <div class="text">
+        <b>Enable stream capture in new tabs</b>
+        <span>Monitor streaming APIs for videos without a direct download link. This can affect site players. Recording starts only when you choose Capture.</span>
+      </div>
+      <Toggle checked={s.mediaStreamCapture} onchange={(v) => set('mediaStreamCapture', v)} label="Enable stream capture in new tabs" />
+    </div>
+    {#if s.mediaButton && s.mediaDisabledSites.length > 0}
       <div class="row">
         <div class="text">
           <b>Button hidden on sites</b>

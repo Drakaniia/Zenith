@@ -139,8 +139,8 @@ pub fn button_allowed_for_url(url: &str) -> bool {
         .any(|s| s.trim().trim_start_matches("www.").eq_ignore_ascii_case(&h))
 }
 
-/// Immediately hides or shows the in-page video download button on all open tabs when settings change.
-pub fn apply_button_setting(_enabled: bool) {
+/// Apply changes to open players, including those inside cross-origin frames.
+pub fn apply_button_setting() {
     let tabs: Vec<(Browser, String)> = with_host(|h| {
         h.tabs
             .values()
@@ -149,24 +149,34 @@ pub fn apply_button_setting(_enabled: bool) {
     })
     .unwrap_or_default();
     for (browser, url) in tabs {
-        let off = !button_allowed_for_url(&url);
-        let js = format!(
-            "(() => {{ window.__zenithMediaBtnOff = {off}; if ({off}) {{ const el = document.querySelector('zenith-media-button'); if (el) el.style.setProperty('display', 'none', 'important'); }} }})()"
-        );
-        eval_js(&browser, &js, false, false, |_| {});
+        let enabled = button_allowed_for_url(&url);
+        let mut ids = CefStringList::new();
+        browser.frame_identifiers(Some(&mut ids));
+        for id in ids {
+            if let Some(mut frame) = browser.frame_by_identifier(Some(&CefString::from(id.as_str()))) {
+                update_frame_button(&mut frame, enabled);
+            }
+        }
     }
 }
 
-/// Syncs the per-site button disabled flag on any frame (main or iframe) when it finishes loading.
+/// With the default settings, no button script runs in a newly loaded document.
 pub fn sync_frame_button(frame: &mut Frame, page_url: &str) {
-    if !button_allowed_for_url(page_url) {
-        let js = "window.__zenithMediaBtnOff = true; (() => { const el = document.querySelector('zenith-media-button'); if (el) el.style.setProperty('display', 'none', 'important'); })();";
-        frame.execute_java_script(
-            Some(&CefString::from(js)),
-            Some(&CefString::from("zenith://internal/media-btn-sync.js")),
-            1,
-        );
+    if button_allowed_for_url(page_url) {
+        update_frame_button(frame, true);
     }
+}
+
+fn update_frame_button(frame: &mut Frame, enabled: bool) {
+    if !crate::host::tab::is_web(&cef_str(frame.url())) {
+        return;
+    }
+    let js = if enabled { detect::BUTTON_SCRIPT } else { "window.__zenithRemoveMediaButton?.()" };
+    frame.execute_java_script(
+        Some(&CefString::from(js)),
+        Some(&CefString::from("zenith://internal/media-btn.js")),
+        1,
+    );
 }
 
 /// Extracts replayable request headers (Referer, Origin, User-Agent, Authorization, Accept,

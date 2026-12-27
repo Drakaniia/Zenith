@@ -92,13 +92,6 @@ export function listenBackend(flushAndClose: () => Promise<void>): Promise<() =>
     on('insecure-form', () => {
       ui.toast("Not secure: don't enter passwords or card numbers here", { icon: 'unlock', timeout: 8000 });
     }),
-    on('popup-blocked', ({ tabId, url }) => {
-      ui.toast('Pop-up blocked', {
-        icon: 'shield',
-        timeout: 6000,
-        action: { label: 'Open', run: () => browser.openTab(url, { openerId: tabId }) },
-      });
-    }),
     // The setup assistant is modal: only Quit gets through.
     on('shortcut', (s) => {
       if (onboarding.open && s.action !== 'quit') return;

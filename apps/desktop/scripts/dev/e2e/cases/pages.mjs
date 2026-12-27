@@ -54,31 +54,19 @@ test("permission-prompt", async () => {
   return text.trim();
 });
 
-test("popup-blocking-and-user-popups", async () => {
+test("target-blank-opens-tab", async () => {
   const t = await page("example.com");
   const before = (await tabTitles()).length;
-  await evalIn(t, `window.open('https://example.org/', '_blank'); true`);
-  await waitUi(
-    `[...document.querySelectorAll('.toast')].some((x) => x.textContent.includes('Pop-up blocked'))`,
-    "popup blocked toast",
-  );
   await evalIn(
     t,
     `(() => { const a = document.createElement('a'); a.id = 'zp'; a.href = 'https://example.org/'; a.target = '_blank'; a.textContent = 'popup'; a.style.cssText = 'position:fixed;left:10px;top:10px;font-size:30px'; document.body.append(a); })()`,
   );
-  await ui(`document.querySelectorAll('.toast').forEach(x => x.dataset.previous = 'true')`);
   await clickSelector(t, "#zp");
-  await waitUi(
-    `[...document.querySelectorAll('.toast:not([data-previous])')].some(x => x.textContent.includes('Pop-up blocked'))`,
-    "click-triggered popup blocked",
-  );
-  if ((await tabTitles()).length !== before) throw new Error("Site opened a tab despite popup blocking");
-  await ui(`[...document.querySelectorAll('.toast:not([data-previous]) button')].find(b => b.textContent.trim() === 'Open').click()`);
   await waitFor(
     async () => (await tabTitles()).length === before + 1,
-    "explicit Open action opened one tab",
+    "target=_blank click opened a new tab",
   );
-  return "blocked scripted and click-triggered popups, allowed explicit Open";
+  return "target=_blank click opened a new tab";
 });
 
 test("crash-recovery", async () => {

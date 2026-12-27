@@ -5,6 +5,8 @@ description: Manage downloads, download torrents and magnet links, and save vide
 
 ## Playing video on a page
 
+Zenith leaves the site's player and controls in place. The floating download button and stream capture are off by default, including when you upgrade from a version that combined them.
+
 If Play opens a video file or the player stays blank, check that **Settings › Privacy › Data saver** is off. Data saver stops video and audio requests. If the site offers several formats, try WebM. Builds with stock CEF cannot decode H.264 video or AAC audio, which are common in MP4 files. The download helpers do not change playback support.
 
 ## Downloads
@@ -59,8 +61,8 @@ Zenith can save videos and audio that pages play (progressive files, HLS and DAS
 
 ### Start a download
 
-- Point at a video on the page and click the floating **Download** button to open the inline quality and audio picker right over the video.
 - Click the download button in the address pill, choose the video download item in the page menu, or right-click a video.
+- If you enabled the floating **Download** button, point at a video and click the button to choose quality and audio.
 - On the **Downloads** page (or in the downloads popover), click **Download video** and paste a direct stream link or a video page URL.
 
 The **Download video on this page** action has no default shortcut; you can set one in **Settings › Keyboard shortcuts**.
@@ -80,7 +82,10 @@ Zenith can save direct files, HLS and DASH streams and merge compatible MP4 trac
 
 ### Settings
 
-Under **Settings › Downloads › Video downloader**, turn **Show a download button on videos** off to hide the floating button everywhere. **Hide on …** in the picker hides it for just that site. Other download entry points still work.
+Under **Settings › Downloads › Video downloader**, you can enable two options independently.
+
+- **Show a download button on videos** adds the floating button to open pages. **Hide on …** in the picker hides it for one site.
+- **Enable stream capture in new tabs** lets Zenith monitor Media Source Extensions (MSE) for streams without a direct download link. Recording starts when you choose **Capture**. If a player behaves differently, turn this off and reopen the page in a new tab.
 
 Expand **Advanced** to see each helper’s download status and which executable is in use. **Choose executable…** selects an existing copy instead. Turning a helper off keeps your saved path; **Use automatic path** clears the override. **Remove legacy copy** only removes the separately managed copy from an older version.
 

@@ -31,7 +31,7 @@ struct TrustedMeta {
 struct PageMeta {
     private: bool,
     ext_popup_opener: Option<String>,
-    media_button: bool,
+    media_stream_capture: bool,
     triggers_json: Option<String>,
 }
 
@@ -253,7 +253,7 @@ wrap_render_process_handler! {
                 }
             } else if role == "page" {
                 let private = cef_str(info.string(Some(&CefString::from("zenith_private")))) == "1";
-                let media_button = cef_str(info.string(Some(&CefString::from("zenith_media_button")))) == "1";
+                let media_stream_capture = cef_str(info.string(Some(&CefString::from("zenith_media_stream_capture")))) == "1";
                 let trig = cef_str(info.string(Some(&CefString::from("zenith_triggers"))));
                 let triggers_json = (!trig.is_empty()).then_some(trig);
                 let opener = cef_str(info.string(Some(&CefString::from("zenith_ext_opener"))));
@@ -262,7 +262,7 @@ wrap_render_process_handler! {
                 } else {
                     None
                 };
-                st.pages.insert(id, PageMeta { private, ext_popup_opener, media_button, triggers_json });
+                st.pages.insert(id, PageMeta { private, ext_popup_opener, media_stream_capture, triggers_json });
             }
         }
 
@@ -348,11 +348,8 @@ wrap_render_process_handler! {
                 eval_v8(context, &js, "zenith://internal/triggers.js");
             }
             eval_v8(context, crate::host::tab::PAGE_SCRIPT, "zenith://internal/page.js");
-            if should_install_mse_hook(&url, page.media_button) {
+            if should_install_mse_hook(&url, page.media_stream_capture) {
                 install_mse_hook(id, frame, context);
-            }
-            if page.media_button {
-                eval_v8(context, crate::media::detect::BUTTON_SCRIPT, "zenith://internal/media-btn.js");
             }
             if is_main {
                 eval_v8(context, crate::host::autofill::PAGE_SCRIPT, "zenith://internal/autofill.js");
@@ -454,10 +451,10 @@ fn eval_v8(context: &mut V8Context, script: &str, name: &str) {
     );
 }
 
-/// Skip patching MediaSource/SourceBuffer/setMediaKeys when the media button is off or on
+/// Skip patching MediaSource/SourceBuffer/setMediaKeys when stream capture is off or on
 /// Google search/accounts/captcha origins that do not use Zenith's MSE capture.
-fn should_install_mse_hook(url: &str, media_button: bool) -> bool {
-    if !media_button || !(url.starts_with("http://") || url.starts_with("https://")) {
+fn should_install_mse_hook(url: &str, media_stream_capture: bool) -> bool {
+    if !media_stream_capture || !(url.starts_with("http://") || url.starts_with("https://")) {
         return false;
     }
     let Some(host) = crate::platform::urls::host_of(url) else {

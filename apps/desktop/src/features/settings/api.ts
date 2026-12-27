@@ -5,8 +5,8 @@ import type { MemoryStats } from "./types";
 export interface RuntimeConfig {
   downloadDir: string | null;
   recordHistory: boolean;
-  blockPopups: boolean;
   mediaButton: boolean;
+  mediaStreamCapture: boolean;
   mediaDisabledSites: string[];
   useFfmpeg: boolean;
   ffmpegPath: string | null;

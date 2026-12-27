@@ -1,6 +1,6 @@
 //! New-window requests from pages (`LifeSpanHandler::on_before_popup`): handles Zenith's
-//! unprivileged `_zenith_*` page signals, magnet links, popup blocking, and real OAuth/payment
-//! popups embedded as Zenith child tabs preserving `window.opener`.
+//! unprivileged `_zenith_*` page signals, magnet links, and real popups / `target="_blank"`
+//! links embedded as Zenith child tabs preserving `window.opener`.
 
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -29,13 +29,6 @@ struct TabCreated {
     opener_id: String,
     url: String,
     popup: bool,
-}
-
-#[derive(Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct PopupBlocked {
-    tab_id: String,
-    url: String,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -84,7 +77,7 @@ pub(super) fn handle_before_popup(
             return 1;
         }
         "_zenith_media" => {
-            if user {
+            if user && crate::media::sniff::button_allowed_for_url(&sh.url()) {
                 crate::media::sniff::request_from_button(&opener, uri);
             }
             return 1;
@@ -139,13 +132,6 @@ pub(super) fn handle_before_popup(
         return 1;
     }
 
-    // A click can run an unrelated ad script. A user gesture alone is not
-    // permission to open a window. Explicit Zenith commands were handled above.
-    if config().block_popups {
-        emit_tab(&opener.clone(), "popup-blocked", PopupBlocked { tab_id: opener, url: uri.to_string() });
-        return 1;
-    }
-
     // Real popup or target=_blank preserving `window.opener`: embed directly as a child tab!
     let popup = popup_features.is_some_and(|f| f.width_set != 0 || f.height_set != 0);
     let Some(id) = popup_id() else { return 1 };
@@ -185,8 +171,8 @@ pub(super) fn handle_before_popup(
                 Some(&CefString::from(if sh.private { "1" } else { "0" })),
             );
             extra.set_string(
-                Some(&CefString::from("zenith_media_button")),
-                Some(&CefString::from(if config().media_button { "1" } else { "0" })),
+                Some(&CefString::from("zenith_media_stream_capture")),
+                Some(&CefString::from(if config().media_stream_capture { "1" } else { "0" })),
             );
             let trig = crate::host::config::triggers_json_for(&config());
             extra.set_string(Some(&CefString::from("zenith_triggers")), Some(&CefString::from(trig.as_str())));

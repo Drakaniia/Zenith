@@ -70,7 +70,8 @@ Under **Manage** you can open the bookmarks library, import from another browser
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Save files to | The download folder. **Reset** goes back to your Windows Downloads folder. | Downloads |
-| Show a download button on videos | Appears when you point at a video, opening an inline quality and audio picker. Individual sites can be hidden from the dropdown and cleared here. | On |
+| Show a download button on videos | Adds a floating download button when you point at a video. You can hide it on individual sites. | Off |
+| Enable stream capture in new tabs | Monitors streaming APIs for videos without direct download links. Reopen the page in a new tab after changing this setting. | Off |
 | Video downloader › Advanced › FFmpeg | Converts audio to M4A, MP3 or Opus and merges tracks that the native downloader cannot combine. | On |
 | Video downloader › Advanced › yt-dlp | Checks supported video sites when native stream detection finds nothing. Turning it off does not disable native downloads. | On |
 | Download torrents in Zenith | Magnet links you click and `.torrent` files you download start in the downloads list. Off: magnet links go to another app. | On |

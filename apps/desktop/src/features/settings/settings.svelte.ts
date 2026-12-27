@@ -56,7 +56,6 @@ export interface Settings {
   suspendHidden: boolean;
   sleepOnSpaceSwitch: boolean;
   memoryPressure: boolean;
-  blockPopups: boolean;
   /** Data saver: pages load without images, video, audio or web fonts. */
   dataSaver: boolean;
   recordHistory: boolean;
@@ -64,6 +63,8 @@ export interface Settings {
   downloadDir: string | null;
   /** Media downloader: button over videos in pages. */
   mediaButton: boolean;
+  /** Allow stream capture to instrument MediaSource in newly opened tabs. */
+  mediaStreamCapture: boolean;
   /** Sites where the hover video download button is hidden. */
   mediaDisabledSites: string[];
   /** Use FFmpeg (when found) to convert .ts recordings, extract audio and merge streams. */
@@ -213,12 +214,12 @@ export function defaultSettings(): Settings {
     suspendHidden: false,
     sleepOnSpaceSwitch: false,
     memoryPressure: false,
-    blockPopups: true,
     dataSaver: false,
     recordHistory: true,
     historyDays: 90,
     downloadDir: null,
-    mediaButton: true,
+    mediaButton: false,
+    mediaStreamCapture: false,
     mediaDisabledSites: [],
     useFfmpeg: true,
     ffmpegPath: null,
@@ -318,7 +319,7 @@ class SettingsStore {
       if (raw) {
         const saved = JSON.parse(raw) as Partial<Settings>;
         // Ignore retired preferences in older profiles and omit them on the next save.
-        for (const key of ["translucentSidebar", "blockerEnabled", "blockerDisabledSites", "filterLists", "filterListsUpdated"]) {
+        for (const key of ["translucentSidebar"]) {
           Reflect.deleteProperty(saved, key);
         }
         const base = defaultSettings();
@@ -327,6 +328,10 @@ class SettingsStore {
         this.value = {
           ...base,
           ...saved,
+          // Older profiles saved the default-on button even without a user choice.
+          // The separate capture preference marks profiles with explicit opt-in controls.
+          mediaButton: typeof saved.mediaStreamCapture === "boolean" && saved.mediaButton === true,
+          mediaStreamCapture: saved.mediaStreamCapture === true,
           shortcuts,
           startPage: normalizeStartPage(saved.startPage, GALLERY_IDS),
         };
@@ -396,8 +401,8 @@ class SettingsStore {
       {
         downloadDir: s.downloadDir,
         recordHistory: s.recordHistory,
-        blockPopups: s.blockPopups,
         mediaButton: s.mediaButton,
+        mediaStreamCapture: s.mediaStreamCapture,
         mediaDisabledSites: Array.isArray(s.mediaDisabledSites) ? s.mediaDisabledSites : [],
         useFfmpeg: s.useFfmpeg,
         ffmpegPath: s.ffmpegPath,

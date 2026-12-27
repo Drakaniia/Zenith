@@ -5,7 +5,7 @@
 //! - Registers the `zenith://app/` custom scheme for the trusted Svelte UI.
 //! - Injects the authenticated V8 bridge ONLY into `TrustedUi` main frames; ordinary web pages
 //!   receive ONLY Zenith's unprivileged page scripts (modified-click, autofill, Web Store,
-//!   media button, extension popup helper).
+//!   optional stream capture, extension popup helper).
 
 mod pump;
 mod render;

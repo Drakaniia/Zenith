@@ -456,7 +456,7 @@
               openInternal('downloads');
             }}><Icon name="download" size={14} />Downloads</button
           >
-          {#if tabHost}
+          {#if settings.value.mediaButton && tabHost}
             <button class="hint" title={siteHidden ? `Show the hover button on ${tabHost} again` : `Hide the floating video button on ${tabHost}`} onclick={toggleHideOnSite}>
               {siteHidden ? `Show on ${tabHost}` : `Hide on ${tabHost}`}
             </button>
