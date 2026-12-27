@@ -1,42 +1,23 @@
 /* Zenith browser chrome layer (loaded after browser-shared.css). */
 
+@import url("chrome://zenith/content/theme/zenith-tokens.css");
+@import url("chrome://zenith/content/theme/zenith-chrome.css");
+@import url("chrome://zenith/content/common/zenith-compact-mode.css");
+@import url("chrome://zenith/content/common/zenith-urlbar.css");
+@import url("chrome://zenith/content/tabs/zenith-tabs.css");
+@import url("chrome://zenith/content/tabs/zenith-folders.css");
+@import url("chrome://zenith/content/tabs/zenith-split-view.css");
+@import url("chrome://zenith/content/tabs/zenith-glance.css");
+@import url("chrome://zenith/content/mods/zenith-boosts.css");
 @import url("chrome://zenith/content/workspaces/zenith-workspaces.css");
 @import url("chrome://zenith/content/workspaces/zenith-workspace-design.css");
 @import url("chrome://zenith/content/media/zenith-media.css");
 @import url("chrome://zenith/content/updates/zenith-updates.css");
 
-:root {
-  --zenith-content-radius: 10px;
-  --zenith-frame-gap: 6px;
-}
-
-/* Rounded content viewport inset (Zen-style framing, removed in fullscreen). */
-:root:not([inFullscreen]) #tabbrowser-tabbox {
-  padding: 0 var(--zenith-frame-gap) var(--zenith-frame-gap) 0;
-}
-
-:root:not([inFullscreen]) #tabbrowser-tabpanels {
-  border-radius: var(--zenith-content-radius);
-  overflow: clip;
-  box-shadow: 0 1px 4px color-mix(in srgb, black 18%, transparent);
-}
-
-/* Clean vertical sidebar spacing & Essentials pinned-tab grid. */
-sidebar-main {
-  padding-inline: 4px;
-}
-
+/* Clean vertical sidebar pinned container spacing. */
 #pinned-tabs-container[orient="vertical"] {
   gap: 4px;
   padding-block: 4px;
-}
-
-#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab {
-  margin-block: 1px;
-}
-
-#tabbrowser-tabs[orient="vertical"] .tab-background {
-  border-radius: 8px;
 }
 
 /* Zenith Glance modal overlay. */

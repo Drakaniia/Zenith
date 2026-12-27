@@ -20,6 +20,10 @@
   }
 
   function tint(space) {
+    if (window.ZenithThemeEngine?.applySpace) {
+      window.ZenithThemeEngine.applySpace(space);
+      return;
+    }
     const stops = space.stops || [space.color];
     const amount = space.opacity ?? 40;
     const mix = color => "color-mix(in srgb," + color + " " + amount + "%,transparent)";
@@ -196,6 +200,19 @@
       index = 0;
       draw();
     }));
+    const styleModes = el("div", "zw-row zw-modes");
+    for (const [styleKey, label] of [["linear", "Linear"], ["radial", "Mesh"]]) {
+      const styleBtn = button(label + " gradient", label, () => {
+        draft.style = styleKey;
+        for (const child of styleModes.children) {
+          child.setAttribute("aria-pressed", String(child.dataset.style === styleKey));
+        }
+        tint(draft);
+      });
+      styleBtn.dataset.style = styleKey;
+      styleBtn.setAttribute("aria-pressed", String((draft.style || "linear") === styleKey));
+      styleModes.append(styleBtn);
+    }
     function presets() {
       palette.replaceChildren();
       for (const colors of themes.slice(page, page + 9)) {
@@ -212,7 +229,7 @@
     presets();
     const brightness = control("Brightness", light);
     brightness.classList.add("zw-slider");
-    view.append(preview, wheel, stops, modes, palette, brightness, range("Angle", "angle", 0, 360),
+    view.append(preview, wheel, stops, modes, styleModes, palette, brightness, range("Angle", "angle", 0, 360),
       range("Opacity", "opacity", 25, 80), range("Texture", "grain", 0, 100),
       button("Done", "Done", done, "zw-primary"));
     draw();

@@ -23,6 +23,48 @@ pref("browser.tabs.unloadOnLowMemory", true);
 pref("browser.startup.page", 3);
 pref("zenith.workspaces.routeContainers", false);
 
+// Windows 11 Mica translucency & recessed rounded chrome (Artifact Build safe).
+pref("widget.windows.mica", true);
+pref("widget.windows.mica.toplevel-backdrop", 2);
+pref("browser.tabs.allow_transparent_browser", true);
+pref("zenith.theme.mica", true);
+pref("zenith.theme.roundedWebview", true);
+pref("zenith.theme.frameGap", 7);
+pref("zenith.theme.contentRadius", 10);
+
+// Compact Mode, vertical sidebar & Single Toolbar preferences.
+pref("zenith.compact.enabled", false);
+pref("zenith.compact.hideSidebar", true);
+pref("zenith.compact.hideToolbar", true);
+pref("zenith.compact.showOnHover", true);
+pref("zenith.sidebar.hoverExpand", false);
+pref("zenith.sidebar.pinnedWidth", 240);
+pref("zenith.layout.singleToolbar", false);
+
+// Floating URL bar preferences ("always" | "on-type" | "off").
+pref("zenith.urlbar.floating", "always");
+pref("zenith.urlbar.acrylic", true);
+
+// Tab management, Split View (up to 4 panes), Glance, and Tab Unloading.
+pref("zenith.splitView.defaultLayout", "vertical");
+pref("zenith.splitView.enableDragToSplit", true);
+pref("zenith.glance.enabled", true);
+pref("zenith.glance.activationModifier", "alt");
+pref("zenith.tabs.autoUnloadMinutes", 0);
+
+// Zen Mods & Per-Site Boosts preferences.
+pref("zenith.mods.disableAll", false);
+pref("zenith.boosts.enabled", true);
+pref("zen.themes.disable-all", false);
+pref("zen.mods.updated-value-observer", false);
+
+// Zen Mods compatibility preference mirrors.
+pref("zen.view.compact.hide-tabbar", true);
+pref("zen.view.compact.hide-toolbar", true);
+pref("zen.theme.acrylic-urlbar", true);
+pref("zen.theme.acrylic-sidebar", true);
+pref("zen.theme.content-element-separation", 7);
+
 // Media & DRM: H.264/AAC (WMF) + Widevine CDM enabled out of the box.
 pref("media.eme.enabled", true);
 // Zenith Video Downloader: docked above-video pill enabled by default, per-site overrides in JSON.

@@ -44,6 +44,7 @@
       angle: bounded(data.angle, 0, 360, 155),
       opacity: bounded(data.opacity, 25, 80, 40),
       grain: bounded(data.grain, 0, 100, 0),
+      style: data.style === "radial" ? "radial" : "linear",
       locked: data.locked === true,
       collapsed: data.collapsed === true,
       containerId: Number.isSafeInteger(data.containerId) ? data.containerId : 0,

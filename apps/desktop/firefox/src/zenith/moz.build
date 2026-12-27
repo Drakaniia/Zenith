@@ -5,7 +5,10 @@
 DIRS += [
     "common",
     "media",
+    "mods",
     "settings",
+    "tabs",
+    "theme",
     "updates",
     "workspaces",
 ]

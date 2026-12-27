@@ -15,6 +15,10 @@
   let glanceContainerId = 0;
 
   function toggleSplitView() {
+    if (window.ZenithSplitView) {
+      window.ZenithSplitView.toggle();
+      return;
+    }
     if (!window.gBrowser?.addTabSplitView) return;
     const current = gBrowser.selectedTab;
     if (!current || current.pinned) return;
@@ -37,6 +41,10 @@
   }
 
   function closeGlance() {
+    if (window.ZenithGlance) {
+      window.ZenithGlance.close();
+      return;
+    }
     if (!glanceBackdrop) return;
     glanceBackdrop.hidden = true;
     if (glanceBrowser) {
@@ -49,6 +57,10 @@
   }
 
   function openGlance(url) {
+    if (window.ZenithGlance) {
+      window.ZenithGlance.open(url);
+      return;
+    }
     if (!url || !/^https?:\/\//i.test(url)) return;
     ensureGlanceDom();
     glanceCurrentUrl = url;
@@ -219,6 +231,34 @@
     window.addEventListener("keydown", onKeyDown, true);
     window.ZenithChrome = { toggleSplitView, openGlance, closeGlance, openSettings };
 
+    try {
+      Services.scriptloader.loadSubScript("chrome://zenith/content/theme/zenith-theme-engine.js", window);
+    } catch (err) {
+      console.error("[zenith] theme engine init failed:", err);
+    }
+    try {
+      Services.scriptloader.loadSubScript("chrome://zenith/content/common/zenith-compact-mode.js", window);
+    } catch (err) {
+      console.error("[zenith] compact mode init failed:", err);
+    }
+    try {
+      Services.scriptloader.loadSubScript("chrome://zenith/content/common/zenith-urlbar.js", window);
+    } catch (err) {
+      console.error("[zenith] urlbar init failed:", err);
+    }
+    try {
+      for (const file of ["zenith-folders", "zenith-tabs", "zenith-split-view", "zenith-glance", "zenith-tab-unloader"]) {
+        Services.scriptloader.loadSubScript("chrome://zenith/content/tabs/" + file + ".js", window);
+      }
+    } catch (err) {
+      console.error("[zenith] tabs init failed:", err);
+    }
+    try {
+      Services.scriptloader.loadSubScript("chrome://zenith/content/mods/zenith-mods.js", window);
+      Services.scriptloader.loadSubScript("chrome://zenith/content/mods/zenith-boosts.js", window);
+    } catch (err) {
+      console.error("[zenith] mods/boosts init failed:", err);
+    }
     try {
       if (window.toolbar.visible && !PrivateBrowsingUtils.isWindowPrivate(window)) {
         for (const file of ["zenith-workspaces", "zenith-workspace-assets", "zenith-workspace-design",

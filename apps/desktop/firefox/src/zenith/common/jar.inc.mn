@@ -2,5 +2,9 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-  content/zenith/common/zenith.css             (../../../../zenith/common/zenith.css)
-  content/zenith/common/zenith-browser.js      (../../../../zenith/common/zenith-browser.js)
+  content/zenith/common/zenith.css                (../../../../zenith/common/zenith.css)
+  content/zenith/common/zenith-browser.js         (../../../../zenith/common/zenith-browser.js)
+  content/zenith/common/zenith-compact-mode.css   (../../../../zenith/common/zenith-compact-mode.css)
+  content/zenith/common/zenith-compact-mode.js    (../../../../zenith/common/zenith-compact-mode.js)
+  content/zenith/common/zenith-urlbar.css         (../../../../zenith/common/zenith-urlbar.css)
+  content/zenith/common/zenith-urlbar.js          (../../../../zenith/common/zenith-urlbar.js)

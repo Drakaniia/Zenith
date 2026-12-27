@@ -1,0 +1,218 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * Adapted from Zen Browser's src/zen/compact-mode/zen-compact-mode.css,
+ * sidebar.inc.css, and toolbar.inc.css (MPL-2.0). */
+
+/* ==========================================================================
+ * 1. Edge Hover Trigger Strips (Pure JS/CSS replacement for ZenMouseTracker)
+ * ========================================================================== */
+.zenith-compact-edge {
+  display: none;
+  position: fixed;
+  z-index: 45;
+  pointer-events: auto;
+  background: transparent;
+}
+
+#zenith-compact-sidebar-edge {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 8px;
+}
+
+:root[zenith-right-side="true"] #zenith-compact-sidebar-edge {
+  left: auto;
+  right: 0;
+}
+
+#zenith-compact-toolbar-edge {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+}
+
+:root[zenith-compact-mode="true"][zenith-compact-hover="true"]:not([customizing]):not([inFullscreen]):not([inDOMFullscreen="true"]) {
+  &[zenith-compact-hide-sidebar="true"] #zenith-compact-sidebar-edge {
+    display: block;
+  }
+
+  &[zenith-compact-hide-toolbar="true"] #zenith-compact-toolbar-edge {
+    display: block;
+  }
+}
+
+/* ==========================================================================
+ * 2. Compact Mode: Auto-Hiding Vertical Sidebar
+ * ========================================================================== */
+:root[zenith-compact-mode="true"][zenith-compact-hide-sidebar="true"]:not([customizing]):not([inFullscreen]):not([inDOMFullscreen="true"]) {
+  #sidebar-launcher-splitter {
+    visibility: collapse !important;
+    width: 0 !important;
+    min-width: 0 !important;
+  }
+
+  #sidebar-container {
+    position: fixed !important;
+    top: calc(var(--zenith-frame-gap) + 2px);
+    bottom: calc(var(--zenith-frame-gap) + 2px);
+    left: var(--zenith-frame-gap);
+    z-index: 50;
+    min-width: var(--zenith-sidebar-expanded-width);
+    max-width: min(360px, 42vw);
+    border-radius: calc(var(--zenith-content-radius) + 2px);
+    overflow: hidden;
+    background: var(--zenith-compact-toolbar-bg);
+    outline: 1px solid var(--zenith-compact-outline-color);
+    outline-offset: -1px;
+    box-shadow: var(--zenith-big-shadow);
+    transform: translateX(calc(-100% - var(--zenith-frame-gap) - 12px));
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform var(--zenith-spring-transition),
+      opacity 0.16s ease;
+  }
+
+  &[zenith-right-side="true"] #sidebar-container {
+    left: auto;
+    right: var(--zenith-frame-gap);
+    transform: translateX(calc(100% + var(--zenith-frame-gap) + 12px));
+  }
+
+  &:not([zenith-compact-hide-toolbar="true"]) #sidebar-container {
+    top: calc(var(--zenith-toolbar-height) + var(--zenith-frame-gap));
+  }
+
+  @media (not (prefers-reduced-transparency: reduce)) {
+    #sidebar-container {
+      background: var(--zenith-compact-acrylic-bg);
+      backdrop-filter: blur(var(--zenith-backdrop-blur));
+    }
+  }
+
+  #sidebar-container:is(
+    [zenith-has-hover="true"],
+    [zen-has-hover="true"],
+    [has-popup-menu="true"],
+    [zenith-user-show="true"],
+    :focus-within
+  ),
+  #sidebar-container:has(sidebar-main[zw-editing]) {
+    transform: translateX(0) !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+}
+
+/* ==========================================================================
+ * 3. Compact Mode: Auto-Hiding Top Toolbar
+ * ========================================================================== */
+:root[zenith-compact-mode="true"][zenith-compact-hide-toolbar="true"]:not([customizing]):not([inFullscreen]):not([inDOMFullscreen="true"]) {
+  #navigator-toolbox {
+    position: fixed !important;
+    top: var(--zenith-frame-gap);
+    left: var(--zenith-frame-gap);
+    right: var(--zenith-frame-gap);
+    z-index: 55;
+    border-radius: calc(var(--zenith-content-radius) + 2px);
+    background: var(--zenith-compact-toolbar-bg) !important;
+    outline: 1px solid var(--zenith-compact-outline-color);
+    outline-offset: -1px;
+    box-shadow: var(--zenith-big-shadow) !important;
+    transform: translateY(calc(-100% - var(--zenith-frame-gap) - 12px));
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform var(--zenith-spring-transition),
+      opacity 0.16s ease;
+  }
+
+  @media (not (prefers-reduced-transparency: reduce)) {
+    #navigator-toolbox {
+      background: var(--zenith-compact-acrylic-bg) !important;
+      backdrop-filter: blur(var(--zenith-backdrop-blur));
+    }
+  }
+
+  #navigator-toolbox:is(
+    [zenith-has-hover="true"],
+    [zen-has-hover="true"],
+    [has-popup-menu="true"],
+    [zenith-user-show="true"],
+    :focus-within
+  ),
+  #navigator-toolbox:has(#urlbar[open]),
+  #navigator-toolbox:has(#urlbar[focused="true"]) {
+    transform: translateY(0) !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  /* Reclaim full top area for recessed webview */
+  #tabbrowser-tabbox {
+    padding-top: var(--zenith-frame-gap);
+  }
+}
+
+/* ==========================================================================
+ * 4. Vertical Sidebar Hover-to-Expand (Non-Compact Mode)
+ * ========================================================================== */
+:root[zenith-hover-expand="true"]:not([zenith-compact-mode="true"]):not([customizing]):not([inFullscreen]) {
+  #sidebar-container[zenith-hover-expanded="true"] {
+    position: relative;
+    z-index: 48;
+  }
+
+  #sidebar-container[zenith-hover-expanded="true"] > sidebar-main {
+    width: var(--zenith-sidebar-expanded-width) !important;
+    min-width: var(--zenith-sidebar-expanded-width) !important;
+    border-radius: var(--zenith-content-radius);
+    background: var(--zenith-compact-acrylic-bg) !important;
+    backdrop-filter: blur(var(--zenith-backdrop-blur));
+    box-shadow: var(--zenith-big-shadow);
+    outline: 1px solid var(--zenith-compact-outline-color);
+  }
+}
+
+/* ==========================================================================
+ * 5. Right-Side Sidebar Placement Helper
+ * ========================================================================== */
+:root[zenith-right-side="true"] #browser {
+  #sidebar-container {
+    order: 6;
+  }
+
+  #sidebar-launcher-splitter {
+    order: 5;
+  }
+}
+
+/* Compact Mode toggle toolbar button */
+#zenith-compact-toggle {
+  list-style-image: none;
+  padding: 0 5px;
+}
+
+#zenith-compact-toggle[checked="true"] > .toolbarbutton-icon,
+#zenith-compact-toggle[checked="true"] .zenith-compact-icon {
+  color: var(--zenith-primary-color);
+}
+
+.zenith-compact-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[zenith-compact-mode="true"] #sidebar-container,
+  :root[zenith-compact-mode="true"] #navigator-toolbox {
+    transition: none !important;
+  }
+}

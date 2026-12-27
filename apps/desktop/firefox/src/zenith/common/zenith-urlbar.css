@@ -1,0 +1,132 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * Adapted from Zen Browser's src/zen/common/styles/zen-omnibox.css (MPL-2.0). */
+
+/* Dimmed backdrop scrim shown behind the centered floating URL bar */
+#zenith-urlbar-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: color-mix(in srgb, black 28%, transparent);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+#zenith-urlbar-scrim[active="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Streamlined inline URL bar pill */
+#urlbar-container {
+  min-height: 34px;
+}
+
+#urlbar:not([open]):not([breakout-extend]) .urlbar-background {
+  background: var(--zenith-toolbar-element-bg) !important;
+  border: 1px solid transparent !important;
+  border-radius: 9px !important;
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+#urlbar:not([open]):not([breakout-extend]):hover .urlbar-background {
+  background: var(--zenith-toolbar-element-bg-hover) !important;
+}
+
+#urlbar:not([open])[focused="true"] .urlbar-background {
+  border-color: color-mix(in srgb, var(--zenith-primary-color) 55%, transparent) !important;
+}
+
+/* Centered Floating URL Bar Overlay (#urlbar[open]) */
+#urlbar[open][zenith-floating="true"],
+#urlbar[open][zen-floating-urlbar="true"] {
+  position: fixed !important;
+  top: clamp(72px, 16vh, 170px) !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  width: var(--zenith-urlbar-floating-width) !important;
+  min-width: min(88vw, 520px) !important;
+  max-width: 740px !important;
+  z-index: 120 !important;
+  margin: 0 !important;
+  padding: 6px !important;
+  font-size: 1.08em !important;
+}
+
+#urlbar[open][zenith-floating="true"] > .urlbar-background,
+#urlbar[open][zen-floating-urlbar="true"] > .urlbar-background {
+  background-color: var(--zenith-urlbar-bg) !important;
+  border: none !important;
+  outline: 1px solid var(--zenith-urlbar-floating-outline) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--zenith-urlbar-floating-shadow) !important;
+}
+
+@media -moz-pref("zenith.urlbar.acrylic", true) and (not (prefers-reduced-transparency: reduce)) {
+  #urlbar[open][zenith-floating="true"] > .urlbar-background,
+  #urlbar[open][zen-floating-urlbar="true"] > .urlbar-background {
+    background-color: var(--zenith-urlbar-acrylic-bg) !important;
+    backdrop-filter: blur(40px) !important;
+  }
+}
+
+#urlbar[open][zenith-floating="true"] .urlbar-input-container,
+#urlbar[open][zen-floating-urlbar="true"] .urlbar-input-container {
+  min-height: 44px;
+  padding-inline: 8px;
+}
+
+#urlbar[open][zenith-floating="true"] .urlbarView,
+#urlbar[open][zen-floating-urlbar="true"] .urlbarView {
+  margin-inline: 0 !important;
+  width: 100% !important;
+  border-top: 1px solid var(--zenith-colors-border-contrast);
+  padding-top: 4px;
+}
+
+#urlbar[open][zenith-floating="true"] .urlbarView-row-inner,
+#urlbar[open][zen-floating-urlbar="true"] .urlbarView-row-inner {
+  border-radius: 9px;
+  padding-block: 7px;
+  padding-inline: 10px;
+}
+
+/* Compact Copy URL page-action button */
+#zenith-copy-url-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  color: inherit;
+  opacity: 0.72;
+  cursor: pointer;
+  margin-inline-end: 2px;
+  transition: opacity 0.12s ease, background-color 0.12s ease;
+}
+
+#zenith-copy-url-btn:hover {
+  opacity: 1;
+  background-color: var(--zenith-toolbar-element-bg-hover);
+}
+
+#zenith-copy-url-btn[copied="true"] {
+  opacity: 1;
+  color: var(--zenith-primary-color);
+}
+
+#urlbar[open] #zenith-copy-url-btn {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #zenith-urlbar-scrim {
+    transition: none !important;
+  }
+}

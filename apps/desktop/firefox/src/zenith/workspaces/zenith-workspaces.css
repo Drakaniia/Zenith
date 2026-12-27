@@ -38,7 +38,7 @@
 
 #pinned-tabs-container:not(:has(.tabbrowser-tab:not([hidden]))),
 #pinned-tabs-container:not(:has(.tabbrowser-tab:not([hidden]))) + #vertical-pinned-tabs-splitter,
-tab-group:has(.tabbrowser-tab[zenith-workspace]):not(:has(.tabbrowser-tab:not([hidden]))) {
+:is(tab-group, zen-folder):has(.tabbrowser-tab[zenith-workspace]):not(:has(.tabbrowser-tab:not([hidden]))) {
   display: none;
 }
 

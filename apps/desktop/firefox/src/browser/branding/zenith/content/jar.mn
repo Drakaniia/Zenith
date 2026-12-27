@@ -24,6 +24,9 @@ browser.jar:
   content/branding/aboutDialog.css
 
 #include ../../../../zenith/common/jar.inc.mn
+#include ../../../../zenith/theme/jar.inc.mn
+#include ../../../../zenith/tabs/jar.inc.mn
+#include ../../../../zenith/mods/jar.inc.mn
 #include ../../../../zenith/workspaces/jar.inc.mn
 #include ../../../../zenith/media/jar.inc.mn
 #include ../../../../zenith/updates/jar.inc.mn
