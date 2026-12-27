@@ -186,14 +186,17 @@ pub(crate) fn create_native_window(app: &AppHandle, label: &str) -> Result<Windo
 
     let hwnd = unsafe {
         let hinstance = GetModuleHandleW(None).map_err(|e| format!("GetModuleHandleW: {e}"))?;
-        let style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
+        // DWM can paint WS_CAPTION before the transparent CEF surface has a frame.
+        // Keep resizing, snapping and the system menu, but let Zenith own the buttons.
+        let style = WS_POPUP | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
+            | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
         CreateWindowExW(
             WINDOW_EX_STYLE(0),
             w!("ZenithBrowserWindow"),
             &HSTRING::from(&title),
             style,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
+            0,
+            0,
             1280,
             820,
             None,
