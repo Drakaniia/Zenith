@@ -1,0 +1,13 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+  content/zenith/mods/ZenithModsService.sys.mjs            (../../../../zenith/mods/ZenithModsService.sys.mjs)
+  content/zenith/mods/ZenithModsMarketplaceChild.sys.mjs   (../../../../zenith/mods/ZenithModsMarketplaceChild.sys.mjs)
+  content/zenith/mods/ZenithModsMarketplaceParent.sys.mjs  (../../../../zenith/mods/ZenithModsMarketplaceParent.sys.mjs)
+  content/zenith/mods/ZenithBoostsService.sys.mjs          (../../../../zenith/mods/ZenithBoostsService.sys.mjs)
+  content/zenith/mods/ZenithBoostsChild.sys.mjs            (../../../../zenith/mods/ZenithBoostsChild.sys.mjs)
+  content/zenith/mods/ZenithBoostsParent.sys.mjs           (../../../../zenith/mods/ZenithBoostsParent.sys.mjs)
+  content/zenith/mods/zenith-mods.js                       (../../../../zenith/mods/zenith-mods.js)
+  content/zenith/mods/zenith-boosts.css                    (../../../../zenith/mods/zenith-boosts.css)
+  content/zenith/mods/zenith-boosts.js                     (../../../../zenith/mods/zenith-boosts.js)

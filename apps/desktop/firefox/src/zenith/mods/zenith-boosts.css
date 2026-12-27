@@ -1,0 +1,200 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * Adapted from Zen Browser's src/zen/boosts/zen-boosts.css (MPL-2.0). */
+
+#zenith-boosts-button {
+  list-style-image: none;
+  padding: 0 5px;
+  position: relative;
+}
+
+.zenith-boosts-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: currentColor;
+  position: relative;
+}
+
+#zenith-boosts-button[zenith-boost-active="true"] .zenith-boosts-icon {
+  color: var(--zenith-primary-color);
+}
+
+#zenith-boosts-panel {
+  --panel-padding: 0;
+  --panel-border-radius: 14px;
+}
+
+.zb-panel {
+  width: 348px;
+  max-height: min(82vh, 620px);
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  font: menu;
+  font-size: 12.5px;
+  color: var(--panel-color, inherit);
+}
+
+.zb-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.zb-title-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.zb-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.zb-host {
+  font-size: 11.5px;
+  opacity: 0.68;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.zb-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--zenith-toolbar-element-bg);
+}
+
+.zb-tab {
+  appearance: none;
+  flex: 1;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  padding: 5px 8px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.zb-tab[aria-selected="true"] {
+  background: light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.16));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.zb-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zb-section[hidden] {
+  display: none !important;
+}
+
+.zb-slider-row {
+  display: grid;
+  grid-template-columns: 78px 1fr 38px;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.zb-slider-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--zenith-primary-color);
+}
+
+.zb-input,
+.zb-select,
+.zb-code {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid var(--zenith-colors-border-contrast);
+  background: Field;
+  color: FieldText;
+  padding: 6px 8px;
+  font: inherit;
+}
+
+.zb-code {
+  min-height: 140px;
+  resize: vertical;
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.zb-btn {
+  appearance: none;
+  border: 1px solid var(--zenith-colors-border-contrast);
+  background: var(--zenith-toolbar-element-bg);
+  color: inherit;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.zb-btn:hover {
+  background: var(--zenith-toolbar-element-bg-hover);
+}
+
+.zb-btn-primary {
+  background: color-mix(in srgb, var(--zenith-primary-color) 65%, black);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.zb-btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+.zb-btn-active {
+  background: rgba(255, 92, 124, 0.22);
+  border-color: rgba(255, 92, 124, 0.55);
+}
+
+.zb-warning {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(234, 179, 8, 0.14);
+  border: 1px solid rgba(234, 179, 8, 0.35);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.zb-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.zb-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--zenith-colors-border-contrast);
+}
