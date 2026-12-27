@@ -3,8 +3,8 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -17,10 +17,24 @@ mod store;
 #[cfg(test)]
 mod tests;
 
-use store::{load_persisted, open_in_shell, persist_index, sync_metrics, INDEX_FILE};
+#[cfg(test)]
+use store::INDEX_FILE;
+use store::{load_persisted, persist_index, sync_metrics};
 
-const MAX_ACTIVE: usize = 2;
+const DEFAULT_MAX_ACTIVE: usize = 2;
 const MAX_HISTORY: usize = 60;
+
+#[derive(Debug, Clone, Default)]
+pub struct JobMeta {
+    pub quality: String,
+    pub engine: String,
+    pub is_live: bool,
+    pub thumbnail: Option<String>,
+    pub duration: Option<f64>,
+    pub ext: Option<String>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobSnapshot {
@@ -39,6 +53,16 @@ pub struct JobSnapshot {
     pub speed_bps: u64,
     pub percent: f32,
     pub recorded_secs: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumbnail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ext: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -72,6 +96,7 @@ struct Inner {
 
 pub struct JobManager {
     seq: AtomicU64,
+    max_concurrent: AtomicUsize,
     state_dir: Option<PathBuf>,
     inner: Mutex<Inner>,
     listener: Mutex<Option<EventCallback>>,
@@ -110,10 +135,16 @@ impl JobManager {
         let (next_seq, inner) = load_persisted(state_dir.as_deref());
         Arc::new(Self {
             seq: AtomicU64::new(next_seq),
+            max_concurrent: AtomicUsize::new(DEFAULT_MAX_ACTIVE),
             state_dir,
             inner: Mutex::new(inner),
             listener: Mutex::default(),
         })
+    }
+
+    pub fn set_max_concurrent(self: &Arc<Self>, n: usize) {
+        self.max_concurrent.store(n.clamp(1, 5), Ordering::Relaxed);
+        self.pump();
     }
 
     pub fn set_listener(&self, cb: EventCallback) {
@@ -145,13 +176,7 @@ impl JobManager {
         }
     }
 
-    pub fn start(
-        self: &Arc<Self>,
-        mut plan: DownloadPlan,
-        quality_label: String,
-        engine_label: String,
-        is_live: bool,
-    ) -> JobSnapshot {
+    pub fn start(self: &Arc<Self>, mut plan: DownloadPlan, meta: JobMeta) -> JobSnapshot {
         let id = format!("j{}", self.seq.fetch_add(1, Ordering::Relaxed));
         if plan.staging_dir.is_none() {
             plan.staging_dir = self.staging_for(&id);
@@ -161,10 +186,10 @@ impl JobManager {
             id: id.clone(),
             title: if plan.title.trim().is_empty() { "Video".into() } else { plan.title.clone() },
             url: plan.url.clone(),
-            quality: if quality_label.is_empty() { "Best".into() } else { quality_label },
+            quality: if meta.quality.is_empty() { "Best".into() } else { meta.quality },
             output_format: fmt,
-            engine: engine_label,
-            is_live,
+            engine: meta.engine,
+            is_live: meta.is_live,
             status: "queued".into(),
             stage: "Queued".into(),
             downloaded_bytes: 0,
@@ -172,6 +197,11 @@ impl JobManager {
             speed_bps: 0,
             percent: 0.0,
             recorded_secs: 0,
+            thumbnail: meta.thumbnail,
+            duration: meta.duration,
+            ext: meta.ext,
+            width: meta.width,
+            height: meta.height,
             output_path: None,
             note: None,
             error: None,
@@ -212,7 +242,8 @@ impl JobManager {
         let mut to_spawn = Vec::new();
         {
             let mut inner = self.inner.lock().unwrap();
-            while inner.active.len() < MAX_ACTIVE {
+            let max_active = self.max_concurrent.load(Ordering::Relaxed).clamp(1, 5);
+            while inner.active.len() < max_active {
                 let Some(next_id) = inner.queue.pop_front() else { break };
                 let Some(entry) = inner.jobs.get_mut(&next_id) else { continue };
                 if entry.snapshot.status != "queued" {
@@ -290,6 +321,9 @@ impl JobManager {
                             entry.snapshot.stage = "Completed".into();
                             entry.snapshot.percent = 100.0;
                             entry.snapshot.is_live = out.is_live;
+                            if let Some(ext) = out.output_path.extension().and_then(|e| e.to_str()) {
+                                entry.snapshot.ext = Some(ext.to_ascii_lowercase());
+                            }
                             entry.snapshot.output_path = Some(out.output_path.display().to_string());
                             entry.snapshot.note = (!out.note.is_empty()).then_some(out.note);
                             entry.snapshot.error = None;
@@ -481,7 +515,7 @@ impl JobManager {
     }
 
     pub fn retry(self: &Arc<Self>, id: &str) -> Result<JobSnapshot, String> {
-        let (mut plan, quality, engine_name, is_live) = {
+        let (mut plan, meta) = {
             let inner = self.inner.lock().unwrap();
             let entry = inner.jobs.get(id).ok_or_else(|| "Job not found".to_string())?;
             if entry.snapshot.status == "downloading" {
@@ -489,13 +523,20 @@ impl JobManager {
             }
             (
                 entry.plan.clone(),
-                entry.snapshot.quality.clone(),
-                entry.snapshot.engine.clone(),
-                entry.snapshot.is_live,
+                JobMeta {
+                    quality: entry.snapshot.quality.clone(),
+                    engine: entry.snapshot.engine.clone(),
+                    is_live: entry.snapshot.is_live,
+                    thumbnail: entry.snapshot.thumbnail.clone(),
+                    duration: entry.snapshot.duration,
+                    ext: entry.snapshot.ext.clone(),
+                    width: entry.snapshot.width,
+                    height: entry.snapshot.height,
+                },
             )
         };
         plan.staging_dir = None;
-        Ok(self.start(plan, quality, engine_name, is_live))
+        Ok(self.start(plan, meta))
     }
 
     pub fn remove(&self, id: &str) -> Result<(), String> {
@@ -516,32 +557,6 @@ impl JobManager {
             self.cleanup_staging(&p);
         }
         Ok(())
-    }
-
-    /// Opens a completed download file or reveals it in Explorer. Only allows paths that belong to
-    /// a known job's `output_path` so untrusted callers cannot launch arbitrary executables.
-    pub fn open_output(&self, raw_path: &str, reveal: bool) -> Result<(), String> {
-        let allowed = {
-            let inner = self.inner.lock().unwrap();
-            inner
-                .jobs
-                .values()
-                .filter_map(|e| e.snapshot.output_path.as_deref())
-                .any(|p| p.eq_ignore_ascii_case(raw_path))
-        };
-        if !allowed {
-            return Err("Only files downloaded in this session can be opened".into());
-        }
-        let path = Path::new(raw_path);
-        if !path.exists() {
-            return Err("Downloaded file no longer exists on disk".into());
-        }
-        open_in_shell(path, reveal)
-    }
-
-    pub fn open_dir(dir: &PathBuf) -> Result<(), String> {
-        let _ = fs::create_dir_all(dir);
-        open_in_shell(dir, false)
     }
 }
 

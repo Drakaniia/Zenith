@@ -22,7 +22,13 @@ pub struct Choice {
     pub id: String,
     pub label: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub height: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fps: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ext: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bandwidth: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -75,6 +81,10 @@ pub struct UrlProbeResult {
     pub ffmpeg: bool,
     pub ytdlp: bool,
     pub hint: String,
+    #[serde(default)]
+    pub is_playlist: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub playlist_title: Option<String>,
 }
 
 #[derive(Clone)]
@@ -143,7 +153,10 @@ fn hls_master_choices(m: &Master) -> (Vec<Choice>, Vec<Choice>, Option<(u32, u32
         .map(|(i, v)| Choice {
             id: format!("v{i}"),
             label: quality_label(v.resolution.map(|r| r.1), v.bandwidth, v.frame_rate, v.audio_only()),
+            width: v.resolution.map(|r| r.0),
             height: v.resolution.map(|r| r.1),
+            fps: v.frame_rate,
+            ext: Some(if v.audio_only() { "m4a" } else { "mp4" }.into()),
             bandwidth: Some(v.bandwidth).filter(|b| *b > 0),
             size_bytes: None,
             audio_only: v.audio_only(),
@@ -163,7 +176,10 @@ fn hls_master_choices(m: &Master) -> (Vec<Choice>, Vec<Choice>, Option<(u32, u32
                 (true, false) => r.language.clone(),
                 _ => format!("Track {}", i + 1),
             },
+            width: None,
             height: None,
+            fps: None,
+            ext: Some("m4a".into()),
             bandwidth: None,
             size_bytes: None,
             audio_only: true,
@@ -192,7 +208,10 @@ fn dash_choices(mpd: &Mpd) -> (Vec<Choice>, Vec<Choice>, Option<(u32, u32)>) {
         .map(|&i| Choice {
             id: format!("r{i}"),
             label: quality_label(reps[i].height, reps[i].bandwidth, reps[i].frame_rate, false),
+            width: reps[i].width,
             height: reps[i].height,
+            fps: reps[i].frame_rate,
+            ext: Some(reps[i].container().into()),
             bandwidth: Some(reps[i].bandwidth).filter(|b| *b > 0),
             size_bytes: None,
             audio_only: false,
@@ -203,7 +222,10 @@ fn dash_choices(mpd: &Mpd) -> (Vec<Choice>, Vec<Choice>, Option<(u32, u32)>) {
         Choice {
             id: format!("r{i}"),
             label: format!("Audio only{lang} · {}", format_bitrate(reps[i].bandwidth)),
+            width: None,
             height: None,
+            fps: None,
+            ext: Some(reps[i].container().into()),
             bandwidth: Some(reps[i].bandwidth).filter(|b| *b > 0),
             size_bytes: None,
             audio_only: true,
@@ -219,7 +241,10 @@ fn dash_choices(mpd: &Mpd) -> (Vec<Choice>, Vec<Choice>, Option<(u32, u32)>) {
                     .find(|s| !s.is_empty())
                     .unwrap_or("Audio")
                     .to_string(),
+                width: None,
                 height: None,
+                fps: None,
+                ext: Some(reps[i].container().into()),
                 bandwidth: Some(reps[i].bandwidth).filter(|b| *b > 0),
                 size_bytes: None,
                 audio_only: true,
@@ -303,6 +328,22 @@ pub fn build_headers(referer: Option<&str>, cookies: Option<&str>) -> Vec<(Strin
     h
 }
 
+fn empty_probe_result(ffmpeg: bool, ytdlp: bool, hint: impl Into<String>) -> UrlProbeResult {
+    UrlProbeResult {
+        probe_id: String::new(), engine: "none", items: Vec::new(),
+        ffmpeg, ytdlp, hint: hint.into(), is_playlist: false, playlist_title: None,
+    }
+}
+
+fn ytdlp_probe_result(items: Vec<MediaItem>, playlist_title: Option<String>, ffmpeg: bool) -> UrlProbeResult {
+    let is_playlist = playlist_title.is_some() || items.len() > 1;
+    let probe_id = if items.len() == 1 { store_cache(CachedSpec::Ytdlp { item: items[0].clone() }) } else { String::new() };
+    UrlProbeResult {
+        probe_id, engine: "ytdlp", items, ffmpeg, ytdlp: true,
+        hint: String::new(), is_playlist, playlist_title,
+    }
+}
+
 /// Probes a stream or page URL using Zenith's native HLS/DASH/Direct parser and optional `yt-dlp`.
 pub fn probe_url(
     raw_url: &str,
@@ -320,25 +361,14 @@ pub fn probe_url(
 
     if prefer_ytdlp {
         let Some(yt) = ytdlp_bin.as_deref() else {
-            return Ok(UrlProbeResult {
-                probe_id: String::new(),
-                engine: "none",
-                items: Vec::new(),
-                ffmpeg: has_ffmpeg,
-                ytdlp: false,
-                hint: "yt-dlp is not installed. Add yt-dlp.exe to PATH or Zenith tools folder.".into(),
-            });
+            return Ok(empty_probe_result(
+                has_ffmpeg,
+                false,
+                "yt-dlp is not installed. Add yt-dlp.exe to PATH or Zenith tools folder.",
+            ));
         };
-        let item = ytdlp::probe(yt, ffmpeg.as_deref(), &url, referer, cookies, user_agent)?;
-        let probe_id = store_cache(CachedSpec::Ytdlp { item: item.clone() });
-        return Ok(UrlProbeResult {
-            probe_id,
-            engine: "ytdlp",
-            items: vec![item],
-            ffmpeg: has_ffmpeg,
-            ytdlp: true,
-            hint: String::new(),
-        });
+        let (items, playlist_title) = ytdlp::probe_items(yt, ffmpeg.as_deref(), &url, referer, cookies, user_agent)?;
+        return Ok(ytdlp_probe_result(items, playlist_title, has_ffmpeg));
     }
 
     // Try native HTTP inspection first (manifests and direct progressive media files).
@@ -390,7 +420,10 @@ pub fn probe_url(
                     variants: vec![Choice {
                         id: "direct".into(),
                         label: format!("Original ({})", ext.to_ascii_uppercase()),
+                        width: None,
                         height: None,
+                        fps: None,
+                        ext: Some(ext.clone()),
                         bandwidth: None,
                         size_bytes: total_size,
                         audio_only,
@@ -419,45 +452,25 @@ pub fn probe_url(
                 ffmpeg: has_ffmpeg,
                 ytdlp: has_ytdlp,
                 hint: String::new(),
+                is_playlist: false,
+                playlist_title: None,
             });
         }
     }
 
     // Fallback to yt-dlp for web page URLs (YouTube, Twitch, Vimeo, etc.) when available.
     if let Some(yt) = ytdlp_bin.as_deref() {
-        match ytdlp::probe(yt, ffmpeg.as_deref(), &url, referer, cookies, user_agent) {
-            Ok(item) => {
-                let probe_id = store_cache(CachedSpec::Ytdlp { item: item.clone() });
-                return Ok(UrlProbeResult {
-                    probe_id,
-                    engine: "ytdlp",
-                    items: vec![item],
-                    ffmpeg: has_ffmpeg,
-                    ytdlp: true,
-                    hint: String::new(),
-                });
-            }
-            Err(e) => {
-                return Ok(UrlProbeResult {
-                    probe_id: String::new(),
-                    engine: "none",
-                    items: Vec::new(),
-                    ffmpeg: has_ffmpeg,
-                    ytdlp: true,
-                    hint: e,
-                });
-            }
-        }
+        return match ytdlp::probe_items(yt, ffmpeg.as_deref(), &url, referer, cookies, user_agent) {
+            Ok((items, playlist_title)) => Ok(ytdlp_probe_result(items, playlist_title, has_ffmpeg)),
+            Err(e) => Ok(empty_probe_result(has_ffmpeg, true, e)),
+        };
     }
 
-    Ok(UrlProbeResult {
-        probe_id: String::new(),
-        engine: "none",
-        items: Vec::new(),
-        ffmpeg: has_ffmpeg,
-        ytdlp: false,
-        hint: "No direct stream found at this URL. Install yt-dlp to download from video sites.".into(),
-    })
+    Ok(empty_probe_result(
+        has_ffmpeg,
+        false,
+        "No direct stream found at this URL. Install yt-dlp to download from video sites.",
+    ))
 }
 
 fn parse_manifest_spec(body: &str, final_url: &str, title_hint: Option<&str>) -> Option<(CachedSpec, MediaItem)> {
@@ -516,7 +529,10 @@ fn parse_manifest_spec(body: &str, final_url: &str, title_hint: Option<&str>) ->
                     variants: vec![Choice {
                         id: "hls:default".into(),
                         label: if live { "Live stream".into() } else { "Stream".into() },
+                        width: None,
                         height: None,
+                        fps: None,
+                        ext: Some(p.container().into()),
                         bandwidth: None,
                         size_bytes: None,
                         audio_only: false,

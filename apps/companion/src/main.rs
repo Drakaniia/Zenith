@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use serde::{Deserialize, Serialize};
 
 use media::engine::DownloadPlan;
-use media::jobs::{JobManager, JobSnapshot};
+use media::jobs::{JobManager, JobMeta, JobSnapshot};
 use media::probe::{self, UrlProbeResult};
 use media::subtitles::SubtitleInput;
 use media::tools;
@@ -79,6 +79,22 @@ enum Request {
         is_live: bool,
         #[serde(default)]
         subtitles: Vec<SubtitleInput>,
+        #[serde(default)]
+        thumbnail: Option<String>,
+        #[serde(default)]
+        duration: Option<f64>,
+        #[serde(default)]
+        ext: Option<String>,
+        #[serde(default)]
+        width: Option<u32>,
+        #[serde(default)]
+        height: Option<u32>,
+    },
+    SetConfig {
+        #[serde(default)]
+        max_concurrent: Option<usize>,
+        #[serde(default)]
+        download_dir: Option<String>,
     },
     ListJobs,
     PauseJob {
@@ -99,6 +115,12 @@ enum Request {
     RemoveJob {
         id: String,
     },
+    DeleteJobFile {
+        id: String,
+    },
+    PauseAll,
+    ResumeAll,
+    ClearCompleted,
     OpenPath {
         #[serde(default)]
         path: Option<String>,
@@ -213,14 +235,15 @@ fn is_valid_torrent_source(src: &str) -> bool {
     src.starts_with("magnet:?") || is_http_url(src)
 }
 
-fn handle(req: Request, jobs: &Arc<JobManager>) -> Response {
+fn handle(req: Request, jobs: &Arc<JobManager>, default_dir: &Arc<Mutex<PathBuf>>) -> Response {
+    let active_dir = || default_dir.lock().map(|g| g.clone()).unwrap_or_else(|_| default_download_dir());
     match req {
         Request::Ping => Response {
             ok: true,
             version: Some(env!("CARGO_PKG_VERSION")),
             yt_dlp: Some(tools::find_ytdlp().is_some()),
             ffmpeg: Some(tools::find_ffmpeg().is_some()),
-            download_dir: Some(default_download_dir().display().to_string()),
+            download_dir: Some(active_dir().display().to_string()),
             jobs: Some(jobs.list()),
             ..Default::default()
         },
@@ -228,10 +251,26 @@ fn handle(req: Request, jobs: &Arc<JobManager>) -> Response {
             ok: true,
             yt_dlp: Some(tools::find_ytdlp().is_some()),
             ffmpeg: Some(tools::find_ffmpeg().is_some()),
-            download_dir: Some(default_download_dir().display().to_string()),
+            download_dir: Some(active_dir().display().to_string()),
             jobs: Some(jobs.list()),
             ..Default::default()
         },
+        Request::SetConfig { max_concurrent, download_dir } => {
+            if let Some(n) = max_concurrent {
+                jobs.set_max_concurrent(n);
+            }
+            if let Some(raw) = download_dir {
+                let next = if raw.trim().is_empty() { default_download_dir() } else { PathBuf::from(raw.trim()) };
+                if let Ok(mut g) = default_dir.lock() {
+                    *g = next;
+                }
+            }
+            Response {
+                ok: true,
+                download_dir: Some(active_dir().display().to_string()),
+                ..Default::default()
+            }
+        }
         Request::ProbeMedia { url, referer } => {
             if !is_http_url(&url) {
                 return err_resp("Only http:// and https:// URLs are allowed");
@@ -272,6 +311,11 @@ fn handle(req: Request, jobs: &Arc<JobManager>) -> Response {
             force_ytdlp,
             is_live,
             subtitles,
+            thumbnail,
+            duration,
+            ext,
+            width,
+            height,
         } => {
             if !is_http_url(&url) {
                 return err_resp("Only http:// and https:// URLs are allowed");
@@ -279,7 +323,7 @@ fn handle(req: Request, jobs: &Arc<JobManager>) -> Response {
             let dir = output_dir
                 .filter(|s| !s.trim().is_empty())
                 .map(PathBuf::from)
-                .unwrap_or_else(default_download_dir);
+                .unwrap_or_else(active_dir);
             let engine_label = if force_ytdlp || variant_id.as_deref().is_some_and(|v| v.starts_with("yt:")) {
                 "ytdlp".to_string()
             } else {
@@ -300,7 +344,17 @@ fn handle(req: Request, jobs: &Arc<JobManager>) -> Response {
                 subtitles,
                 staging_dir: None,
             };
-            let snap = jobs.start(plan, quality_label.unwrap_or_default(), engine_label, is_live);
+            let meta = JobMeta {
+                quality: quality_label.unwrap_or_default(),
+                engine: engine_label,
+                is_live,
+                thumbnail,
+                duration,
+                ext,
+                width,
+                height,
+            };
+            let snap = jobs.start(plan, meta);
             Response { ok: true, job: Some(snap), ..Default::default() }
         }
         Request::ListJobs => Response { ok: true, jobs: Some(jobs.list()), ..Default::default() },
@@ -328,10 +382,26 @@ fn handle(req: Request, jobs: &Arc<JobManager>) -> Response {
             Ok(()) => Response { ok: true, jobs: Some(jobs.list()), ..Default::default() },
             Err(e) => err_resp(e),
         },
+        Request::DeleteJobFile { id } => match jobs.delete_file(&id) {
+            Ok(()) => Response { ok: true, jobs: Some(jobs.list()), ..Default::default() },
+            Err(e) => err_resp(e),
+        },
+        Request::PauseAll => {
+            jobs.pause_all();
+            Response { ok: true, jobs: Some(jobs.list()), ..Default::default() }
+        }
+        Request::ResumeAll => {
+            jobs.resume_all();
+            Response { ok: true, jobs: Some(jobs.list()), ..Default::default() }
+        }
+        Request::ClearCompleted => {
+            jobs.clear_completed();
+            Response { ok: true, jobs: Some(jobs.list()), ..Default::default() }
+        }
         Request::OpenPath { path, reveal } => {
             let res = match path.as_deref().filter(|s| !s.trim().is_empty()) {
                 Some(p) => jobs.open_output(p, reveal),
-                None => JobManager::open_dir(&default_download_dir()),
+                None => JobManager::open_dir(&active_dir()),
             };
             match res {
                 Ok(()) => Response { ok: true, ..Default::default() },
@@ -342,7 +412,7 @@ fn handle(req: Request, jobs: &Arc<JobManager>) -> Response {
             if !is_http_url(&url) {
                 return err_resp("Only http:// and https:// URLs are allowed");
             }
-            let dir = output_dir.map(PathBuf::from).unwrap_or_else(default_download_dir);
+            let dir = output_dir.map(PathBuf::from).unwrap_or_else(active_dir);
             let plan = DownloadPlan {
                 url,
                 probe_id: None,
@@ -358,14 +428,14 @@ fn handle(req: Request, jobs: &Arc<JobManager>) -> Response {
                 subtitles: Vec::new(),
                 staging_dir: None,
             };
-            let snap = jobs.start(plan, "Direct".into(), "native".into(), false);
+            let snap = jobs.start(plan, JobMeta { quality: "Direct".into(), engine: "native".into(), ..Default::default() });
             Response { ok: true, message: Some(format!("Started download {}", snap.id)), job: Some(snap), ..Default::default() }
         }
         Request::DownloadVideo { url, referer, output_dir } => {
             if !is_http_url(&url) {
                 return err_resp("Only http:// and https:// URLs are allowed");
             }
-            let dir = output_dir.map(PathBuf::from).unwrap_or_else(default_download_dir);
+            let dir = output_dir.map(PathBuf::from).unwrap_or_else(active_dir);
             let plan = DownloadPlan {
                 url,
                 probe_id: None,
@@ -381,7 +451,7 @@ fn handle(req: Request, jobs: &Arc<JobManager>) -> Response {
                 subtitles: Vec::new(),
                 staging_dir: None,
             };
-            let snap = jobs.start(plan, "Best".into(), "ytdlp".into(), false);
+            let snap = jobs.start(plan, JobMeta { quality: "Best".into(), engine: "ytdlp".into(), ..Default::default() });
             Response {
                 ok: true,
                 message: Some(format!("Started video download ({})", snap.id)),
@@ -420,6 +490,7 @@ fn main() -> io::Result<()> {
     let stdin = io::stdin();
     let writer = Arc::new(Mutex::new(io::stdout()));
     let jobs = JobManager::load(default_state_dir());
+    let default_dir = Arc::new(Mutex::new(default_download_dir()));
     let mut reader = stdin.lock();
 
     while let Some(frame) = read_frame(&mut reader)? {
@@ -443,14 +514,15 @@ fn main() -> io::Result<()> {
                     let rid = rid.clone();
                     let w = Arc::clone(&writer);
                     let j = Arc::clone(&jobs);
+                    let d = Arc::clone(&default_dir);
                     let req = env.req;
                     std::thread::spawn(move || {
-                        let mut resp = handle(req, &j);
+                        let mut resp = handle(req, &j, &d);
                         resp.req_id = Some(rid);
                         let _ = send_json(&w, &resp);
                     });
                 } else {
-                    let mut resp = handle(env.req, &jobs);
+                    let mut resp = handle(env.req, &jobs, &default_dir);
                     resp.req_id = req_id;
                     send_json(&writer, &resp)?;
                 }
@@ -468,6 +540,10 @@ fn main() -> io::Result<()> {
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    fn test_dir() -> Arc<Mutex<PathBuf>> {
+        Arc::new(Mutex::new(default_download_dir()))
+    }
 
     #[test]
     fn roundtrip_native_messaging_frame() {
@@ -489,6 +565,7 @@ mod tests {
                 output_dir: None,
             },
             &jobs,
+            &test_dir(),
         );
         assert!(!resp.ok);
         assert!(resp.error.unwrap().contains("http://"));
@@ -497,7 +574,7 @@ mod tests {
     #[test]
     fn rejects_invalid_torrent_source() {
         let jobs = JobManager::load(default_state_dir());
-        let resp = handle(Request::AddTorrent { source: "C:\\evil.torrent".into() }, &jobs);
+        let resp = handle(Request::AddTorrent { source: "C:\\evil.torrent".into() }, &jobs, &test_dir());
         assert!(!resp.ok);
         assert!(resp.error.unwrap().contains("magnet:?"));
     }

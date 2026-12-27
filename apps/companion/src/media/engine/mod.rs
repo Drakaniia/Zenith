@@ -340,6 +340,7 @@ pub fn execute_plan(plan: &DownloadPlan, ctl: &JobControl, sink: &ProgressSink) 
             plan.variant_id.as_deref(),
             plan.audio_id.as_deref(),
             audio_fmt,
+            &plan.subtitles,
             &|| ctl.is_halted(),
             &|done, total, _speed, stage| {
                 sink.set_stage(stage);
@@ -376,6 +377,7 @@ pub fn execute_plan(plan: &DownloadPlan, ctl: &JobControl, sink: &ProgressSink) 
                     plan.variant_id.as_deref(),
                     plan.audio_id.as_deref(),
                     audio_fmt,
+                    &plan.subtitles,
                     &|| ctl.is_halted(),
                     &|done, total, _speed, stage| {
                         sink.set_stage(stage);

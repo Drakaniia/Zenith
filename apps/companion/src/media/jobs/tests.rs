@@ -27,6 +27,11 @@ fn persists_and_resets_interrupted_jobs_to_paused() {
         speed_bps: 100,
         percent: 50.0,
         recorded_secs: 0,
+        thumbnail: Some("https://example.com/thumb.jpg".into()),
+        duration: Some(125.0),
+        ext: Some("mp4".into()),
+        width: Some(1280),
+        height: Some(720),
         output_path: None,
         note: None,
         error: None,
@@ -62,5 +67,16 @@ fn persists_and_resets_interrupted_jobs_to_paused() {
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].status, "paused");
     assert_eq!(list[0].speed_bps, 0);
+    assert_eq!(list[0].thumbnail.as_deref(), Some("https://example.com/thumb.jpg"));
+    assert_eq!(list[0].duration, Some(125.0));
+    assert_eq!(list[0].ext.as_deref(), Some("mp4"));
+    assert_eq!(list[0].width, Some(1280));
+    assert_eq!(list[0].height, Some(720));
+
+    // Delete job removes entry safely even when no output file exists yet.
+    assert!(reloaded.delete_file("unknown-id").is_err());
+    reloaded.delete_file("j9").unwrap();
+    assert!(reloaded.list().is_empty());
+
     let _ = fs::remove_dir_all(&dir);
 }

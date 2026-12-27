@@ -10,13 +10,16 @@ use std::time::{Duration, Instant};
 
 use super::naming::sanitize_stem;
 use super::probe::MediaItem;
+use super::subtitles::SubtitleInput;
 use super::tools;
 
 mod parse;
 #[cfg(test)]
 mod tests;
 
-pub use parse::{parse_probe_json, validate_public_url};
+#[cfg(test)]
+pub use parse::parse_probe_json;
+pub use parse::{is_playlist_url, parse_probe_items, validate_public_url};
 
 
 #[cfg(windows)]
@@ -114,10 +117,14 @@ fn helper_command(
     cookie_jar: Option<&Path>,
     referer: Option<&str>,
     user_agent: Option<&str>,
+    allow_playlist: bool,
 ) -> Command {
     let mut cmd = Command::new(ytdlp);
-    cmd.args(["--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-playlist", "--no-warnings"])
-        .arg("--user-agent")
+    cmd.args(["--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-warnings"]);
+    if !allow_playlist {
+        cmd.arg("--no-playlist");
+    }
+    cmd.arg("--user-agent")
         .arg(user_agent.filter(|s| !s.trim().is_empty()).unwrap_or(DEFAULT_UA))
         .arg("--ffmpeg-location")
         .arg(ffmpeg.map(Path::to_owned).unwrap_or_else(|| ytdlp.join("ffmpeg.exe")));
@@ -136,17 +143,29 @@ fn helper_command(
     cmd
 }
 
-pub fn probe(
+pub fn probe_items(
     ytdlp: &Path,
     ffmpeg: Option<&Path>,
     raw_url: &str,
     referer: Option<&str>,
     cookies: Option<&str>,
     user_agent: Option<&str>,
-) -> Result<MediaItem, String> {
+) -> Result<(Vec<MediaItem>, Option<String>), String> {
     let url = validate_public_url(raw_url)?;
+    let playlist = is_playlist_url(&url);
     let jar = TempCookieJar::from_header(&url, cookies);
-    let mut child = helper_command(ytdlp, ffmpeg, jar.as_ref().map(|j| j.path()), referer.or(Some(&url)), user_agent)
+    let mut cmd = helper_command(
+        ytdlp,
+        ffmpeg,
+        jar.as_ref().map(|j| j.path()),
+        referer.or(Some(&url)),
+        user_agent,
+        playlist,
+    );
+    if playlist {
+        cmd.args(["--flat-playlist", "--playlist-end", "50"]);
+    }
+    let mut child = cmd
         .args(["--dump-single-json", "--skip-download", "--socket-timeout", "15", "--", &url])
         .spawn()
         .map_err(|e| format!("Could not start yt-dlp: {e}"))?;
@@ -197,7 +216,20 @@ pub fn probe(
         }
         return Err(msg.to_string());
     }
-    parse_probe_json(&out, &url)
+    parse_probe_items(&out, &url)
+}
+
+pub fn merge_container_for(variant: Option<&str>) -> &'static str {
+    if let Some(v) = variant {
+        if let Some((_, ext)) = v.strip_prefix("yt:h").and_then(|s| s.split_once(':')) {
+            return match ext {
+                "webm" => "webm",
+                "mkv" => "mkv",
+                _ => "mp4",
+            };
+        }
+    }
+    "mp4"
 }
 
 pub fn format_selector(variant: Option<&str>, audio: Option<&str>, has_ffmpeg: bool) -> String {
@@ -215,12 +247,25 @@ pub fn format_selector(variant: Option<&str>, audio: Option<&str>, has_ffmpeg: b
                 None => "bestaudio[ext=m4a]/bestaudio".into(),
             };
         }
-        if let Some(h) = v.strip_prefix("yt:h").and_then(|n| n.parse::<u32>().ok()) {
-            return if has_ffmpeg {
-                format!("bestvideo[height<={h}]+{audio_sel}/best[height<={h}]/best")
-            } else {
-                format!("best[height<={h}]/best")
-            };
+        if let Some(rest) = v.strip_prefix("yt:h") {
+            let (h_str, ext_opt) = rest.split_once(':').map_or((rest, None), |(h, e)| (h, Some(e)));
+            if let Ok(h) = h_str.parse::<u32>() {
+                if !has_ffmpeg {
+                    return match ext_opt {
+                        Some(ext @ ("mp4" | "webm")) => format!("best[height<={h}][ext={ext}]/best[height<={h}]/best"),
+                        _ => format!("best[height<={h}]/best"),
+                    };
+                }
+                return match ext_opt {
+                    Some("mp4") => format!(
+                        "bestvideo[height<={h}][ext=mp4]+{audio_sel}/bestvideo[height<={h}]+{audio_sel}/best[height<={h}]/best"
+                    ),
+                    Some("webm") => format!(
+                        "bestvideo[height<={h}][ext=webm]+{audio_sel}/bestvideo[height<={h}]+{audio_sel}/best[height<={h}]/best"
+                    ),
+                    _ => format!("bestvideo[height<={h}]+{audio_sel}/best[height<={h}]/best"),
+                };
+            }
         }
     }
     if has_ffmpeg {
@@ -259,13 +304,14 @@ pub fn run_download(
     variant: Option<&str>,
     audio: Option<&str>,
     audio_format: Option<AudioFormat>,
+    subtitles: &[SubtitleInput],
     cancelled: &dyn Fn() -> bool,
     on_progress: &dyn Fn(u64, u64, u64, &str),
 ) -> Result<(PathBuf, String), String> {
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let jar = TempCookieJar::from_header(url, cookies);
     let selector = format_selector(variant, audio, ffmpeg.is_some());
-    let mut cmd = helper_command(ytdlp, ffmpeg, jar.as_ref().map(|j| j.path()), referer.or(Some(url)), user_agent);
+    let mut cmd = helper_command(ytdlp, ffmpeg, jar.as_ref().map(|j| j.path()), referer.or(Some(url)), user_agent, false);
     let template = match title_hint.map(str::trim).filter(|s| !s.is_empty()) {
         Some(t) => format!("{}.%(ext)s", sanitize_stem(t)),
         None => "%(title).120B.%(ext)s".to_string(),
@@ -294,7 +340,20 @@ pub fn run_download(
     } else {
         cmd.args(["-f", &selector]);
         if ffmpeg.is_some() {
-            cmd.args(["--merge-output-format", "mp4"]);
+            cmd.args(["--merge-output-format", merge_container_for(variant)]);
+        }
+        let sub_langs: Vec<String> = subtitles
+            .iter()
+            .filter_map(|s| s.lang.as_deref())
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+            .map(String::from)
+            .collect();
+        if !sub_langs.is_empty() {
+            cmd.args(["--write-subs", "--sub-langs", &sub_langs.join(",")]);
+            if ffmpeg.is_some() {
+                cmd.arg("--embed-subs");
+            }
         }
     }
     cmd.args(["--", url]);
