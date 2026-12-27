@@ -1,0 +1,63 @@
+diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/components/tabbrowser/Tabbrowser.sys.mjs
+--- a/browser/components/tabbrowser/Tabbrowser.sys.mjs
++++ b/browser/components/tabbrowser/Tabbrowser.sys.mjs
+@@ -4291,8 +4291,11 @@
+    * @returns {MozTabbrowserTabGroup}
+    */
+   #createTabGroup(id, color, collapsed, label = "", adopting = false) {
+-    let group = this.document.createXULElement("tab-group", {
+-      is: "tab-group",
++    let tag = this.documentGlobal.customElements?.get("zen-folder")
++      ? "zen-folder"
++      : "tab-group";
++    let group = this.document.createXULElement(tag, {
++      is: tag,
+     });
+     group.id = id;
+     group.collapsed = collapsed;
+@@ -8078,7 +8081,9 @@
+    * @returns {element is MozTabbrowserTabGroup}
+    */
+   static isTabGroup(element) {
+-    return !!(element?.tagName == "tab-group");
++    return !!(
++      element?.tagName == "tab-group" || element?.tagName == "zen-folder"
++    );
+   }
+ 
+   /**
+diff --git a/browser/components/tabbrowser/content/tab.mjs b/browser/components/tabbrowser/content/tab.mjs
+--- a/browser/components/tabbrowser/content/tab.mjs
++++ b/browser/components/tabbrowser/content/tab.mjs
+@@ -462,7 +462,7 @@
+   /** @returns {MozTabbrowserTabGroup|null} */
+   get group() {
+     return /** @type {MozTabbrowserTabGroup|null} */ (
+-      this.closest("tab-group")
++      this.closest("tab-group, zen-folder")
+     );
+   }
+ 
+diff --git a/browser/components/tabbrowser/content/tabs.mjs b/browser/components/tabbrowser/content/tabs.mjs
+--- a/browser/components/tabbrowser/content/tabs.mjs
++++ b/browser/components/tabbrowser/content/tabs.mjs
+@@ -998,7 +998,9 @@
+   get allGroups() {
+     let children = Array.from(this.arrowScrollbox.children);
+     return /** @type {MozTabbrowserTabGroup[]} */ (
+-      children.filter(node => node.tagName == "tab-group")
++      children.filter(
++        node => node.tagName == "tab-group" || node.tagName == "zen-folder"
++      )
+     );
+   }
+ 
+@@ -1008,7 +1010,7 @@
+     for (let node of children) {
+       if (node.tagName == "tab-split-view-wrapper") {
+         splitViews.push(node);
+-      } else if (node.tagName == "tab-group") {
++      } else if (node.tagName == "tab-group" || node.tagName == "zen-folder") {
+         splitViews.push(
+           ...Array.from(node.children).filter(
+             child => child.tagName == "tab-split-view-wrapper"

@@ -1,0 +1,142 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * Adapted from Zen Browser's src/zen/tabs/zen-tabs/vertical-tabs.css (MPL-2.0). */
+
+/* ==========================================================================
+ * 1. Zen-Style Essentials Compact Icon Grid
+ *    Global Essentials ([zenith-essential]) sit in a responsive icon grid
+ *    at the top of #pinned-tabs-container, separated from workspace-specific
+ *    pinned tabs and regular tabs.
+ * ========================================================================== */
+#tabbrowser-tabs[orient="vertical"][expanded] #pinned-tabs-container[orient="vertical"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 6px;
+  padding: 6px 2px 8px;
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] #pinned-tabs-container[orient="vertical"]
+  .tabbrowser-tab[zenith-essential] {
+  order: -2;
+  width: 100% !important;
+  min-width: 44px !important;
+  max-width: none !important;
+  min-height: 40px !important;
+  height: 40px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] #pinned-tabs-container[orient="vertical"]
+  .tabbrowser-tab[zenith-essential] .tab-background {
+  border-radius: 11px !important;
+  background-color: light-dark(rgba(0, 0, 0, 0.055), rgba(255, 255, 255, 0.075));
+  box-shadow: inset 0 0 0 1px light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.08));
+  margin: 0 !important;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] #pinned-tabs-container[orient="vertical"]
+  .tabbrowser-tab[zenith-essential]:hover .tab-background {
+  background-color: light-dark(rgba(0, 0, 0, 0.095), rgba(255, 255, 255, 0.13));
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] #pinned-tabs-container[orient="vertical"]
+  .tabbrowser-tab[zenith-essential] .tab-background[selected] {
+  background-color: light-dark(
+    color-mix(in srgb, white 82%, var(--zenith-primary-color) 18%),
+    color-mix(in srgb, var(--zenith-primary-color) 28%, rgba(255, 255, 255, 0.12))
+  );
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--zenith-primary-color) 70%, transparent),
+    0 2px 8px color-mix(in srgb, var(--zenith-primary-color) 22%, rgba(0, 0, 0, 0.25));
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] #pinned-tabs-container[orient="vertical"]
+  .tabbrowser-tab[zenith-essential] .tab-content {
+  justify-content: center !important;
+  align-items: center !important;
+  padding: 0 !important;
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] #pinned-tabs-container[orient="vertical"]
+  .tabbrowser-tab[zenith-essential] .tab-label-container,
+#tabbrowser-tabs[orient="vertical"][expanded] #pinned-tabs-container[orient="vertical"]
+  .tabbrowser-tab[zenith-essential] .tab-close-button {
+  display: none !important;
+}
+
+#tabbrowser-tabs[orient="vertical"][expanded] #pinned-tabs-container[orient="vertical"]
+  .tabbrowser-tab[zenith-essential] .tab-icon-image {
+  width: 18px;
+  height: 18px;
+  margin: 0 !important;
+}
+
+/* Visual divider between Essentials grid and workspace-specific pinned tabs */
+#tabbrowser-tabs[orient="vertical"][expanded] #pinned-tabs-container[orient="vertical"]:has(.tabbrowser-tab[zenith-essential]:not([hidden]))
+  .tabbrowser-tab[zenith-workspace]:not([zenith-essential]):not([hidden]):first-of-type {
+  position: relative;
+}
+
+/* Workspace-specific pinned tabs occupy full width below Essentials */
+#tabbrowser-tabs[orient="vertical"][expanded] #pinned-tabs-container[orient="vertical"]
+  .tabbrowser-tab[zenith-workspace]:not([zenith-essential]) {
+  grid-column: 1 / -1;
+  order: 0;
+  min-height: 34px;
+}
+
+/* Subtle separator below pinned/essentials section */
+#vertical-pinned-tabs-splitter {
+  margin-block: 4px;
+  border-color: var(--zenith-colors-border-contrast) !important;
+}
+
+/* Drag-to-Essentials highlight state */
+#pinned-tabs-container[zenith-essential-drop="true"] {
+  outline: 2px dashed var(--zenith-primary-color);
+  outline-offset: -2px;
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--zenith-primary-color) 10%, transparent);
+}
+
+/* ==========================================================================
+ * 2. Tab Unloading / Sleeping Visual State
+ * ========================================================================== */
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending="true"], [zenith-unloaded="true"]):not([selected]) {
+  opacity: 0.56;
+  transition: opacity 0.16s ease;
+}
+
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending="true"], [zenith-unloaded="true"]):not([selected]):hover {
+  opacity: 0.85;
+}
+
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending="true"], [zenith-unloaded="true"]):not([selected]) .tab-icon-image {
+  filter: grayscale(0.55) opacity(0.8);
+}
+
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending="true"], [zenith-unloaded="true"]):not([selected]) .tab-label {
+  font-style: italic;
+}
+
+/* Small sleeping indicator dot on unloaded tabs */
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending="true"], [zenith-unloaded="true"]):not([selected]) .tab-icon-stack::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--zenith-primary-color) 65%, gray);
+  box-shadow: 0 0 0 1.5px var(--zenith-main-browser-background);
+  pointer-events: none;
+}
+
+/* Split view indicator badge on tabs participating in a Zenith multi-pane split */
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[zenith-split-pane] .tab-background {
+  box-shadow: inset 2px 0 0 var(--zenith-primary-color);
+}

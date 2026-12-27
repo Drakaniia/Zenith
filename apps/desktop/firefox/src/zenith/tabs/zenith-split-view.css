@@ -1,0 +1,203 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * Adapted from Zen Browser's src/zen/split-view/zen-split-view.css (MPL-2.0). */
+
+#tabbrowser-tabbox {
+  --zenith-split-gap: var(--zenith-frame-gap, 7px);
+}
+
+#tabbrowser-tabpanels[zenith-split-view="true"] {
+  position: relative !important;
+  display: block !important;
+  overflow: visible !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+#tabbrowser-tabpanels[zenith-split-view="true"] > .browserSidebarContainer:not([zenith-split="true"]) {
+  visibility: collapse !important;
+  pointer-events: none !important;
+}
+
+#tabbrowser-tabpanels[zenith-split-view="true"] > .browserSidebarContainer[zenith-split="true"] {
+  position: absolute !important;
+  display: flex !important;
+  visibility: visible !important;
+  z-index: 1;
+  border-radius: var(--zenith-content-radius, 10px) !important;
+  overflow: clip !important;
+  box-shadow: var(--zenith-big-shadow) !important;
+  transition: inset 0.14s ease;
+}
+
+#tabbrowser-tabpanels[zenith-split-view="true"][zenith-split-resizing="true"]
+  > .browserSidebarContainer[zenith-split="true"] {
+  transition: none !important;
+}
+
+/* Active pane accent focus ring */
+#tabbrowser-tabpanels[zenith-split-view="true"]
+  > .browserSidebarContainer[zenith-split="true"][zenith-split-active="true"] {
+  z-index: 2;
+  box-shadow: var(--zenith-split-active-shadow) !important;
+}
+
+#tabbrowser-tabpanels[zenith-split-view="true"]
+  > .browserSidebarContainer[zenith-split="true"][zenith-split-active="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid color-mix(in srgb, var(--zenith-primary-color) 78%, transparent);
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Fullscreen override: show only the active pane full-size */
+:root[inDOMFullscreen="true"] #tabbrowser-tabpanels[zenith-split-view="true"] {
+  & > .browserSidebarContainer[zenith-split="true"]:not([zenith-split-active="true"]) {
+    visibility: collapse !important;
+  }
+  & > .browserSidebarContainer[zenith-split="true"][zenith-split-active="true"] {
+    inset: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  & > .browserSidebarContainer[zenith-split="true"][zenith-split-active="true"]::after {
+    display: none !important;
+  }
+}
+
+/* Interactive resize splitters overlay */
+#zenith-split-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+#zenith-split-overlay[hidden] {
+  display: none !important;
+}
+
+.zenith-split-splitter {
+  position: absolute;
+  pointer-events: auto;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zenith-split-splitter[data-orient="vertical"] {
+  width: 12px;
+  margin-left: -6px;
+  cursor: ew-resize;
+}
+
+.zenith-split-splitter[data-orient="horizontal"] {
+  height: 12px;
+  margin-top: -6px;
+  cursor: ns-resize;
+}
+
+.zenith-split-splitter::after {
+  content: "";
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--zenith-primary-color) 35%, rgba(160, 160, 175, 0.55));
+  opacity: 0;
+  transition: opacity 0.14s ease, background-color 0.14s ease;
+}
+
+.zenith-split-splitter[data-orient="vertical"]::after {
+  width: 4px;
+  height: 40px;
+}
+
+.zenith-split-splitter[data-orient="horizontal"]::after {
+  width: 40px;
+  height: 4px;
+}
+
+.zenith-split-splitter:hover::after,
+.zenith-split-splitter[dragging="true"]::after {
+  opacity: 1;
+  background: var(--zenith-primary-color);
+}
+
+/* Floating Split View Action Pill */
+#zenith-split-toolbar {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 5px;
+  border-radius: 999px;
+  background: var(--zenith-compact-acrylic-bg);
+  backdrop-filter: blur(22px);
+  border: 1px solid var(--zenith-compact-outline-color);
+  box-shadow: var(--zenith-big-shadow);
+  opacity: 0.28;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  pointer-events: auto;
+}
+
+#zenith-split-toolbar:hover,
+#zenith-split-toolbar:focus-within {
+  opacity: 1;
+}
+
+#zenith-split-toolbar[hidden] {
+  display: none !important;
+}
+
+.zenith-split-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--toolbar-color, inherit);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 4px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.zenith-split-btn:hover {
+  background: var(--zenith-toolbar-element-bg-hover);
+}
+
+.zenith-split-btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--zenith-primary-color) 28%, transparent);
+  color: inherit;
+}
+
+.zenith-split-btn.zenith-split-danger:hover {
+  background: rgba(220, 53, 69, 0.24);
+  color: #ff6b7a;
+}
+
+/* Drag-to-Split Drop Preview Overlay */
+#zenith-split-drop-preview {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  border-radius: var(--zenith-content-radius, 10px);
+  border: 2px solid var(--zenith-primary-color);
+  background: color-mix(in srgb, var(--zenith-primary-color) 18%, rgba(255, 255, 255, 0.08));
+  backdrop-filter: blur(8px);
+  box-shadow: var(--zenith-big-shadow);
+  transition: inset 0.12s ease, opacity 0.12s ease;
+}
+
+#zenith-split-drop-preview[hidden] {
+  display: none !important;
+}

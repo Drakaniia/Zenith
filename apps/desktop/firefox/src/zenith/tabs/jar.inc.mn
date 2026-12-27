@@ -1,0 +1,15 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+  content/zenith/tabs/ZenithGlanceChild.sys.mjs   (../../../../zenith/tabs/ZenithGlanceChild.sys.mjs)
+  content/zenith/tabs/ZenithGlanceParent.sys.mjs  (../../../../zenith/tabs/ZenithGlanceParent.sys.mjs)
+  content/zenith/tabs/zenith-tabs.css             (../../../../zenith/tabs/zenith-tabs.css)
+  content/zenith/tabs/zenith-tabs.js              (../../../../zenith/tabs/zenith-tabs.js)
+  content/zenith/tabs/zenith-folders.css          (../../../../zenith/tabs/zenith-folders.css)
+  content/zenith/tabs/zenith-folders.js           (../../../../zenith/tabs/zenith-folders.js)
+  content/zenith/tabs/zenith-split-view.css       (../../../../zenith/tabs/zenith-split-view.css)
+  content/zenith/tabs/zenith-split-view.js        (../../../../zenith/tabs/zenith-split-view.js)
+  content/zenith/tabs/zenith-glance.css           (../../../../zenith/tabs/zenith-glance.css)
+  content/zenith/tabs/zenith-glance.js            (../../../../zenith/tabs/zenith-glance.js)
+  content/zenith/tabs/zenith-tab-unloader.js      (../../../../zenith/tabs/zenith-tab-unloader.js)

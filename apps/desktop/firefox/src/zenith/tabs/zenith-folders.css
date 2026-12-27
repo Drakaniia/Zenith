@@ -1,0 +1,164 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * Adapted from Zen Browser's src/zen/folders/zen-folders.css (MPL-2.0). */
+
+:root,
+zen-folder {
+  --zen-folder-accent: var(--tab-group-color, var(--zenith-primary-color));
+  --zen-folder-behind-bgcolor: light-dark(
+    color-mix(in srgb, var(--zen-folder-accent) 62%, #8a8a93),
+    color-mix(in srgb, var(--zen-folder-accent) 55%, #b0b0ba)
+  );
+  --zen-folder-front-bgcolor: light-dark(
+    color-mix(in srgb, var(--zen-folder-accent) 32%, white),
+    color-mix(in srgb, var(--zen-folder-accent) 52%, #1d1d22)
+  );
+  --zen-folder-stroke: light-dark(
+    color-mix(in srgb, var(--zen-folder-accent) 55%, #1c1c20),
+    color-mix(in srgb, var(--zen-folder-accent) 25%, #ececf2)
+  );
+}
+
+#tabbrowser-tabs[orient="vertical"] zen-folder {
+  display: flex;
+  flex-direction: column;
+  margin-block: 2px;
+  border-radius: var(--zenith-border-radius);
+  --tab-group-line-color: transparent;
+}
+
+#tabbrowser-tabs[orient="vertical"] zen-folder .tab-group-line {
+  display: none !important;
+}
+
+#tabbrowser-tabs[orient="vertical"] zen-folder > .tab-group-label-container {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 2px 4px;
+  margin: 0 !important;
+  cursor: pointer;
+}
+
+#tabbrowser-tabs[orient="vertical"] zen-folder > .tab-group-label-container > .tab-group-label-hover-highlight {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 30px;
+  padding: 2px 8px 2px 6px;
+  border-radius: var(--zenith-border-radius);
+  background-color: transparent !important;
+  transition: background-color 0.14s ease;
+}
+
+#tabbrowser-tabs[orient="vertical"] zen-folder > .tab-group-label-container:hover > .tab-group-label-hover-highlight {
+  background-color: var(--zenith-toolbar-element-bg-hover) !important;
+}
+
+#tabbrowser-tabs[orient="vertical"] zen-folder[zenith-has-active="true"][collapsed]
+  > .tab-group-label-container > .tab-group-label-hover-highlight {
+  background-color: color-mix(in srgb, var(--zen-folder-accent) 16%, transparent) !important;
+}
+
+#tabbrowser-tabs[orient="vertical"] zen-folder .tab-group-label {
+  flex: 1;
+  min-width: 0;
+  background-color: transparent !important;
+  color: var(--toolbar-color, inherit) !important;
+  font-weight: 600;
+  font-size: 12.5px;
+  padding: 0 !important;
+  margin: 0 !important;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zen-folder-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.zen-folder-icon svg {
+  width: 24px;
+  height: 24px;
+  overflow: visible;
+}
+
+.zen-folder-icon svg .front {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+zen-folder:not([collapsed]) .zen-folder-icon svg .front {
+  transform: perspective(60px) rotateX(-24deg) scaleY(0.92);
+}
+
+.zen-folder-icon svg .dots {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+zen-folder[collapsed][zenith-has-active="true"] .zen-folder-icon svg .dots {
+  opacity: 1;
+}
+
+.zen-folder-count {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.58;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--zenith-toolbar-element-bg);
+  flex-shrink: 0;
+}
+
+/* Smooth collapse / indentation guide for folder tabs */
+#tabbrowser-tabs[orient="vertical"] zen-folder > .tabbrowser-tab,
+#tabbrowser-tabs[orient="vertical"] zen-folder > tab-split-view-wrapper {
+  margin-inline-start: 14px !important;
+  position: relative;
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease;
+}
+
+#tabbrowser-tabs[orient="vertical"] zen-folder:not([collapsed]) > .tabbrowser-tab::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--zen-folder-accent) 45%, transparent);
+  pointer-events: none;
+}
+
+/* Collapsed sidebar mode: show folder icon cleanly */
+sidebar-main:not([expanded]) zen-folder .tab-group-label,
+sidebar-main:not([expanded]) zen-folder .zen-folder-count {
+  display: none !important;
+}
+
+sidebar-main:not([expanded]) zen-folder > .tab-group-label-container > .tab-group-label-hover-highlight {
+  justify-content: center;
+  padding: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zen-folder-icon svg .front,
+  #tabbrowser-tabs[orient="vertical"] zen-folder > .tabbrowser-tab {
+    transition: none !important;
+  }
+}

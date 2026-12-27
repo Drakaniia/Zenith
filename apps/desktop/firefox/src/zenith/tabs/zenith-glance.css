@@ -1,0 +1,143 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * Adapted from Zen Browser's src/zen/glance/zen-glance.css (MPL-2.0). */
+
+#zenith-glance-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px;
+  background: color-mix(in srgb, black 46%, transparent);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#zenith-glance-backdrop[hidden] {
+  display: none !important;
+}
+
+#zenith-glance-backdrop[open="true"] {
+  opacity: 1;
+}
+
+#zenith-glance-shell {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(86vw, 1180px);
+  height: min(84vh, 840px);
+  transform: scale(0.94) translateY(10px);
+  opacity: 0;
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
+}
+
+#zenith-glance-backdrop[open="true"] #zenith-glance-shell {
+  transform: scale(1) translateY(0);
+  opacity: 1;
+}
+
+#zenith-glance-card {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--zenith-browser-content-background, #1c1b22);
+  color: var(--arrowpanel-color, #fbfbfe);
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.5),
+    0 0 0 1px light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.14));
+}
+
+#zenith-glance-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--zenith-compact-toolbar-bg, #18181c);
+  color: var(--toolbar-color, inherit);
+  border-bottom: 1px solid var(--zenith-colors-border-contrast);
+  font-size: 12px;
+}
+
+#zenith-glance-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+  flex: 1;
+  min-width: 0;
+}
+
+#zenith-glance-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  background: var(--zenith-browser-content-background, #18181c);
+}
+
+.zenith-glance-browser {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* Zen-style floating side action rail */
+#zenith-glance-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 8px;
+  flex-shrink: 0;
+}
+
+.zenith-glance-rail-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.16));
+  background: light-dark(rgba(255, 255, 255, 0.92), rgba(32, 32, 38, 0.92));
+  color: light-dark(#1a1a1f, #f4f4f8);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.14s ease;
+}
+
+.zenith-glance-rail-btn:hover {
+  transform: scale(1.06);
+  background: light-dark(#ffffff, #383842);
+}
+
+.zenith-glance-rail-btn:active {
+  transform: scale(0.96);
+}
+
+.zenith-glance-rail-btn.zenith-glance-close:hover {
+  background: rgb(220, 53, 69);
+  border-color: rgb(220, 53, 69);
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #zenith-glance-backdrop,
+  #zenith-glance-shell,
+  .zenith-glance-rail-btn {
+    transition: none !important;
+  }
+}
