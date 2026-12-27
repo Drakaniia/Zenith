@@ -132,9 +132,9 @@ export function restore(store: BrowserStore, json: string | null, keepTabs: bool
   store.activeSpaceId = spaces.some((s) => s.id === file!.activeSpaceId)
     ? file.activeSpaceId
     : spaces[0].id;
-  store.restored = true;
   const active = store.activeTab;
   if (active) store.activate(active.id);
+  store.restored = true;
 }
 
 /** Gives every tab of a session a new id (the same pages may still be open in the window the

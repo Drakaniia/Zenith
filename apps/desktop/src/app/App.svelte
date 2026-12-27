@@ -153,6 +153,7 @@
 
   // Anything that moves page webviews schedules a layout pass.
   $effect(() => {
+    if (!browser.restored) return;
     void browser.visibleIds.join();
     void browser.glance?.tabId;
     void extensions.activePopup?.tabId;
@@ -262,6 +263,7 @@
 
 <svelte:window onkeydown={onKeydown} ondragover={refuseFileDrop} ondrop={refuseFileDrop} bind:innerWidth={winW} />
 
+{#if browser.restored}
 <div
   class="app"
   data-layout-root
@@ -322,6 +324,7 @@
 
 <Onboarding />
 <ChromeTooltip glanceId={browser.glance?.tabId} popupId={extensions.activePopup?.tabId} />
+{/if}
 
 <style>
   /* Layout (Zen): the sidebar on the left, the page inset by the element separation (8px) on

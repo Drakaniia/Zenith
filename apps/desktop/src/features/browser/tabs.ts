@@ -90,13 +90,13 @@ export async function wake(store: BrowserStore, tab: Tab) {
   const site = siteOf(hostOf(tab.url));
   const zoom =
     settings.value.siteZoom[site] ?? (tab.zoom !== 1 ? tab.zoom : undefined);
-  // The switch shows at once: the backend hides the page that was on screen (and places the
-  // new one) before it builds the webview, which blocks its UI thread while WebView2 starts.
-  // Until then the pane is a blank page with a loading bar.
   tab.creating = true;
   const closing = pendingSleeps.get(tab.id);
   if (closing) await closing;
-  await layoutApplied();
+  // During restore there's no previous page to hide. Start the selected page while
+  // the sidebar mounts. The host keeps its container hidden until its pane is placed.
+  // Normal switches and other visible split panes still wait for their geometry.
+  if (store.restored || tab !== store.activeTab) await layoutApplied();
   try {
     // Closed or put back to sleep meanwhile.
     if (!tab.live || store.tabs[tab.id] !== tab) return;

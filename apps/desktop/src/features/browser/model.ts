@@ -57,14 +57,14 @@ export function tabTitle(
 
 export function makeTab(url: string, spaceId: SpaceId, extra: Partial<Tab> = {}): Tab {
   return {
-    id: uid("t"),
+    id: extra.id ?? uid("t"),
     url,
     title: "",
     favicon: undefined,
     spaceId,
     pinned: false,
     essential: false,
-    lastActive: Date.now(),
+    lastActive: extra.lastActive ?? Date.now(),
     zoom: 1,
     muted: false,
     live: false,
