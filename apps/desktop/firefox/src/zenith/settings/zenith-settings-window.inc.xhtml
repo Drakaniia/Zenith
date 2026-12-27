@@ -1,0 +1,61 @@
+<?xml version="1.0"?>
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+<?csp default-src chrome: resource:; img-src chrome: resource: moz-icon: blob: https: data:; object-src 'none'; ?>
+
+<window xmlns:html="http://www.w3.org/1999/xhtml"
+        xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+        id="zenith-settings-window"
+        windowtype="Zenith:Settings"
+        title="Zenith Settings"
+        customtitlebar="true"
+        windowsmica="true"
+        width="780"
+        height="680"
+        persist="screenX screenY">
+  <script src="chrome://global/content/customElements.js"/>
+  <script src="chrome://browser/content/utilityOverlay.js"/>
+
+  <linkset>
+    <html:link rel="stylesheet" href="chrome://global/skin/global.css"/>
+    <html:link rel="stylesheet" href="chrome://browser/skin/browser.css"/>
+    <html:link rel="stylesheet" href="chrome://zenith/content/settings/zenith-settings-window.css"/>
+  </linkset>
+
+  <html:div id="zenith-settings-root">
+#include sidebar.inc.xhtml
+
+    <html:main id="zenith-settings-main">
+      <html:header id="zenith-settings-header">
+        <html:h1 id="zenith-settings-title">General</html:h1>
+#ifndef XP_MACOSX
+#include ../../browser/base/content/titlebar-items.inc.xhtml
+#endif
+      </html:header>
+
+      <html:div id="zenith-settings-panes">
+#include panes/general.inc.xhtml
+#include panes/appearance.inc.xhtml
+#include panes/workspaces.inc.xhtml
+#include panes/media.inc.xhtml
+#include panes/privacy.inc.xhtml
+#include panes/advanced.inc.xhtml
+        <html:p id="zenith-settings-filter-empty" class="zenith-settings-note" hidden="hidden">No matching settings found.</html:p>
+        <html:button id="zenith-settings-filter-more" class="zenith-settings-button" data-action="open-more-settings" hidden="hidden">Open Full Firefox Settings</html:button>
+      </html:div>
+    </html:main>
+  </html:div>
+
+#ifndef XP_MACOSX
+  <commandset id="zenith-settings-window-commands">
+    <command id="cmd_closeWindow" oncommand="window.close();"/>
+  </commandset>
+  <keyset>
+    <key id="zenith-settings-close-key" key="w" modifiers="accel" command="cmd_closeWindow"/>
+  </keyset>
+#endif
+
+  <html:script type="module" src="chrome://zenith/content/settings/ZenithSettingsWindow.mjs"/>
+</window>

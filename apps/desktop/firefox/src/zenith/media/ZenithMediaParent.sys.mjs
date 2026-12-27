@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { ZenithMediaService } from "resource://zenith/ZenithMediaService.sys.mjs";
+import { ZenithMediaService } from "resource://zenith/media/ZenithMediaService.sys.mjs";
 
 export class ZenithMediaParent extends JSWindowActorParent {
   actorCreated() {

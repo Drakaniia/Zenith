@@ -279,10 +279,10 @@ class ZenithMediaServiceImpl {
     try {
       ChromeUtils.registerWindowActor("ZenithMedia", {
         parent: {
-          esModuleURI: "resource://zenith/ZenithMediaParent.sys.mjs",
+          esModuleURI: "resource://zenith/media/ZenithMediaParent.sys.mjs",
         },
         child: {
-          esModuleURI: "resource://zenith/ZenithMediaChild.sys.mjs",
+          esModuleURI: "resource://zenith/media/ZenithMediaChild.sys.mjs",
           events: {
             play: { capture: true },
             playing: { capture: true },

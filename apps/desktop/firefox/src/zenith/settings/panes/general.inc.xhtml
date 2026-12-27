@@ -1,0 +1,43 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+        <html:section id="zenith-settings-pane-general" class="zenith-settings-pane" data-pane="general">
+          <html:div class="zenith-settings-group">
+            <html:h2>Startup</html:h2>
+            <html:div class="zenith-settings-card">
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Restore previous session</html:span>
+                  <html:span class="zenith-settings-row-desc">Reopen windows, tabs, and workspaces from your last session.</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="browser.startup.page" data-pref-on="3" data-pref-off="1"/>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Check if Zenith is your default browser</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="browser.shell.checkDefaultBrowser"/>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Warn before quitting with keyboard shortcut</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="browser.warnOnQuitShortcut"/>
+              </html:div>
+            </html:div>
+          </html:div>
+
+          <html:div class="zenith-settings-group">
+            <html:h2>Downloads</html:h2>
+            <html:div class="zenith-settings-card">
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Always ask where to save files</html:span>
+                  <html:span id="zenith-settings-download-dir" class="zenith-settings-row-desc"></html:span>
+                </html:div>
+                <html:moz-toggle data-pref="browser.download.useDownloadDir" data-pref-inverted="true"/>
+              </html:div>
+            </html:div>
+          </html:div>
+        </html:section>

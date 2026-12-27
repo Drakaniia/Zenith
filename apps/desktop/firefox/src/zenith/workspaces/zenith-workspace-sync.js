@@ -6,7 +6,7 @@
 // the same session ID. Transfer the docshell on selection instead of loading
 // the URL twice (which could replay forms or start a second media player).
 (() => {
-  const { windows } = ChromeUtils.importESModule("resource://zenith/ZenithWorkspaceService.sys.mjs");
+  const { windows } = ChromeUtils.importESModule("resource://zenith/workspaces/ZenithWorkspaceService.sys.mjs");
   const ws = window.ZenithWorkspaces;
   const ID = "zenith-mirror-id";
   const STUB = "zenith-standin";

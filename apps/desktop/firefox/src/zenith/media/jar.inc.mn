@@ -1,0 +1,9 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+  content/zenith/media/ZenithMediaChild.sys.mjs   (../../../../zenith/media/ZenithMediaChild.sys.mjs)
+  content/zenith/media/ZenithMediaParent.sys.mjs  (../../../../zenith/media/ZenithMediaParent.sys.mjs)
+  content/zenith/media/ZenithMediaService.sys.mjs (../../../../zenith/media/ZenithMediaService.sys.mjs)
+  content/zenith/media/zenith-media-header.js     (../../../../zenith/media/zenith-media-header.js)
+  content/zenith/media/zenith-media.css           (../../../../zenith/media/zenith-media.css)

@@ -1,0 +1,41 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+        <html:section id="zenith-settings-pane-privacy" class="zenith-settings-pane" data-pane="privacy" hidden="hidden">
+          <html:div class="zenith-settings-group">
+            <html:h2>Telemetry &amp; Clean Defaults</html:h2>
+            <html:div class="zenith-settings-card">
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Send technical and interaction telemetry</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="datareporting.healthreport.uploadEnabled"/>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Show sponsored content on new tab page</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="browser.newtabpage.activity-stream.showSponsored"/>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Enable Firefox on-device AI/ML features</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="browser.ml.enable"/>
+              </html:div>
+            </html:div>
+          </html:div>
+
+          <html:div class="zenith-settings-group">
+            <html:h2>Full Controls</html:h2>
+            <html:div class="zenith-settings-card">
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Tracking protection, cookies, and passwords</html:span>
+                </html:div>
+                <html:button class="zenith-settings-button" data-action="open-privacy-settings">Open Privacy Settings</html:button>
+              </html:div>
+            </html:div>
+          </html:div>
+        </html:section>

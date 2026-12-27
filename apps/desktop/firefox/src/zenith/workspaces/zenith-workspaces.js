@@ -12,7 +12,7 @@
   const LAST = "zenith-last-selected";
   const SOURCE = "zenith-spaces";
   const store = SessionStore;
-  const { locks } = ChromeUtils.importESModule("resource://zenith/ZenithWorkspaceService.sys.mjs");
+  const { locks } = ChromeUtils.importESModule("resource://zenith/workspaces/ZenithWorkspaceService.sys.mjs");
   const locked = id => locks.locked(find(id));
   let guard;
   const bounded = (n, min, max, fallback) =>

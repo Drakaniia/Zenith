@@ -27,7 +27,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: url("chrome://branding/content/zenith-workspace-grain.png");
+  background-image: url("chrome://zenith/content/workspaces/zenith-workspace-grain.png");
   opacity: var(--zw-grain);
 }
 #sidebar-container:has(.zw-header) { position: relative; }

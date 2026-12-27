@@ -16,6 +16,7 @@
     "firefox:package": "powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1",
     "firefox:smoke": "node apps/desktop/firefox/smoke-playback.mjs",
     "firefox:smoke:workspaces": "node apps/desktop/firefox/smoke-workspaces.mjs",
+    "firefox:smoke:settings": "node apps/desktop/firefox/smoke-settings.mjs",
     "companion:test": "cargo test --manifest-path apps/companion/Cargo.toml",
     "companion:build": "cargo build --release --manifest-path apps/companion/Cargo.toml",
     "release": "node scripts/release.mjs"

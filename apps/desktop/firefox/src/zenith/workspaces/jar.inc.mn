@@ -1,0 +1,14 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+  content/zenith/workspaces/ZenithWorkspaceService.sys.mjs (../../../../zenith/workspaces/ZenithWorkspaceService.sys.mjs)
+  content/zenith/workspaces/zenith-workspaces.js           (../../../../zenith/workspaces/zenith-workspaces.js)
+  content/zenith/workspaces/zenith-workspaces.css          (../../../../zenith/workspaces/zenith-workspaces.css)
+  content/zenith/workspaces/zenith-workspace-assets.js     (../../../../zenith/workspaces/zenith-workspace-assets.js)
+  content/zenith/workspaces/zenith-workspace-design.js     (../../../../zenith/workspaces/zenith-workspace-design.js)
+  content/zenith/workspaces/zenith-workspace-design.css    (../../../../zenith/workspaces/zenith-workspace-design.css)
+  content/zenith/workspaces/zenith-workspace-grain.png     (../../../../zenith/workspaces/zenith-workspace-grain.png)
+  content/zenith/workspaces/zenith-workspace-motion.js     (../../../../zenith/workspaces/zenith-workspace-motion.js)
+  content/zenith/workspaces/zenith-workspace-sync.js       (../../../../zenith/workspaces/zenith-workspace-sync.js)
+  content/zenith/workspaces/zenith-workspace-ui.js         (../../../../zenith/workspaces/zenith-workspace-ui.js)

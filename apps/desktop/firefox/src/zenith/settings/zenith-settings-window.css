@@ -1,0 +1,274 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * Adapted from Zen Browser's src/zen/settings/zen-settings-window.css (MPL-2.0). */
+
+:root {
+  --zenith-settings-sidebar-width: 212px;
+  --zenith-settings-background: light-dark(#f6f6f8, #1d1d20);
+  --zenith-settings-sidebar-bg: light-dark(#ececef, #252529);
+  --zenith-settings-card-bg: light-dark(rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.05));
+  --zenith-settings-border: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.09));
+  --zenith-settings-hover: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.08));
+  --zenith-settings-active: color-mix(in srgb, AccentColor 16%, transparent);
+  --zenith-settings-text: light-dark(#1b1b1f, #f2f2f5);
+  --zenith-settings-muted: light-dark(rgba(27, 27, 31, 0.62), rgba(242, 242, 245, 0.6));
+
+  color-scheme: light dark;
+  background: var(--zenith-settings-background);
+  color: var(--zenith-settings-text);
+  font: message-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#zenith-settings-root {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  font-size: 13px;
+}
+
+#zenith-settings-sidebar {
+  width: var(--zenith-settings-sidebar-width);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 10px;
+  background: var(--zenith-settings-sidebar-bg);
+  border-inline-end: 1px solid var(--zenith-settings-border);
+  -moz-window-dragging: drag;
+}
+
+#zenith-settings-sidebar button,
+#zenith-settings-sidebar input,
+#zenith-settings-sidebar label {
+  -moz-window-dragging: no-drag;
+}
+
+#zenith-settings-filter-box {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--zenith-settings-card-bg);
+  border: 1px solid var(--zenith-settings-border);
+}
+
+#zenith-settings-filter-box img {
+  width: 14px;
+  height: 14px;
+  -moz-context-properties: fill;
+  fill: currentColor;
+  opacity: 0.65;
+}
+
+#zenith-settings-filter {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  outline: none;
+  font-size: 12.5px;
+}
+
+#zenith-settings-categories,
+#zenith-settings-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#zenith-settings-links {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--zenith-settings-border);
+}
+
+.zenith-settings-category {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.zenith-settings-category:hover {
+  background: var(--zenith-settings-hover);
+}
+
+.zenith-settings-category.is-active {
+  background: var(--zenith-settings-active);
+  font-weight: 600;
+}
+
+.zenith-settings-category img {
+  width: 16px;
+  height: 16px;
+  -moz-context-properties: fill;
+  fill: currentColor;
+  opacity: 0.85;
+}
+
+#zenith-settings-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#zenith-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px 10px;
+  border-bottom: 1px solid var(--zenith-settings-border);
+  -moz-window-dragging: drag;
+}
+
+#zenith-settings-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+#zenith-settings-panes {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.zenith-settings-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.zenith-settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zenith-settings-group h2 {
+  margin: 0 2px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--zenith-settings-muted);
+}
+
+.zenith-settings-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  background: var(--zenith-settings-card-bg);
+  border: 1px solid var(--zenith-settings-border);
+  overflow: hidden;
+}
+
+.zenith-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 14px;
+}
+
+.zenith-settings-row + .zenith-settings-row {
+  border-top: 1px solid var(--zenith-settings-border);
+}
+
+.zenith-settings-row.is-disabled {
+  opacity: 0.5;
+}
+
+.zenith-settings-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.zenith-settings-toggle-row > .zenith-settings-row-text {
+  cursor: pointer;
+}
+
+.zenith-settings-row-title {
+  font-weight: 500;
+}
+
+.zenith-settings-row-desc {
+  font-size: 11.5px;
+  color: var(--zenith-settings-muted);
+}
+
+.zenith-settings-select,
+.zenith-settings-number {
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--zenith-settings-border);
+  background: var(--zenith-settings-background);
+  color: inherit;
+  font-size: 12.5px;
+}
+
+.zenith-settings-number {
+  width: 76px;
+}
+
+.zenith-settings-button {
+  appearance: none;
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--zenith-settings-border);
+  background: var(--zenith-settings-hover);
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.zenith-settings-button:hover {
+  background: var(--zenith-settings-active);
+}
+
+.zenith-settings-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--zenith-settings-muted);
+}
+
+.zenith-settings-pill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.zenith-settings-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  background: var(--zenith-settings-hover);
+}

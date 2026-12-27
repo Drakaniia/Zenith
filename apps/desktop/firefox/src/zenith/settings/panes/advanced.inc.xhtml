@@ -1,0 +1,31 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+        <html:section id="zenith-settings-pane-advanced" class="zenith-settings-pane" data-pane="advanced" hidden="hidden">
+          <html:div class="zenith-settings-group">
+            <html:h2>Performance &amp; Developer</html:h2>
+            <html:div class="zenith-settings-card">
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Use hardware acceleration when available</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="layers.acceleration.disabled" data-pref-inverted="true"/>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Configuration Editor (about:config)</html:span>
+                  <html:span class="zenith-settings-row-desc">Inspect and edit all Gecko and Zenith preferences directly.</html:span>
+                </html:div>
+                <html:button class="zenith-settings-button" data-action="open-about-config">Open about:config</html:button>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Build information</html:span>
+                  <html:span id="zenith-settings-build-info" class="zenith-settings-row-desc"></html:span>
+                </html:div>
+                <html:button class="zenith-settings-button" data-action="open-more-settings">All Firefox Settings</html:button>
+              </html:div>
+            </html:div>
+          </html:div>
+        </html:section>

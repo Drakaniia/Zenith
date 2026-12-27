@@ -1,0 +1,62 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+        <html:section id="zenith-settings-pane-appearance" class="zenith-settings-pane" data-pane="appearance" hidden="hidden">
+          <html:div class="zenith-settings-group">
+            <html:h2>Sidebar &amp; Tabs</html:h2>
+            <html:div class="zenith-settings-card">
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Vertical tabs</html:span>
+                  <html:span class="zenith-settings-row-desc">Show tabs in the vertical sidebar with workspace switching.</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="sidebar.verticalTabs"/>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Sidebar visibility</html:span>
+                </html:div>
+                <html:select class="zenith-settings-select" data-pref="sidebar.visibility">
+                  <html:option value="always-show">Always show</html:option>
+                  <html:option value="hide-sidebar">Hide when collapsed</html:option>
+                </html:select>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Split view</html:span>
+                  <html:span class="zenith-settings-row-desc">View tabs side by side with Ctrl+Alt+S.</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="browser.tabs.splitView.enabled"/>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Tab groups</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="browser.tabs.groups.enabled"/>
+              </html:div>
+            </html:div>
+          </html:div>
+
+          <html:div class="zenith-settings-group">
+            <html:h2>Theme &amp; Custom CSS</html:h2>
+            <html:div class="zenith-settings-card">
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Website appearance</html:span>
+                </html:div>
+                <html:select id="zenith-settings-color-scheme" class="zenith-settings-select">
+                  <html:option value="2">Follow system</html:option>
+                  <html:option value="0">Dark</html:option>
+                  <html:option value="1">Light</html:option>
+                </html:select>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Enable userChrome.css stylesheets</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="toolkit.legacyUserProfileCustomizations.stylesheets"/>
+              </html:div>
+            </html:div>
+          </html:div>
+        </html:section>

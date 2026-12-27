@@ -742,7 +742,7 @@
 
   function initHeader() {
     try {
-      const mod = ChromeUtils.importESModule("resource://zenith/ZenithMediaService.sys.mjs");
+      const mod = ChromeUtils.importESModule("resource://zenith/media/ZenithMediaService.sys.mjs");
       service = mod.ZenithMediaService;
       service.init();
     } catch (err) {

@@ -1,0 +1,15 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+* content/zenith/settings/zenith-settings-window.xhtml             (../../../../zenith/settings/zenith-settings-window.inc.xhtml)
+  content/zenith/settings/ZenithSettings.sys.mjs                   (../../../../zenith/settings/ZenithSettings.sys.mjs)
+  content/zenith/settings/ZenithSettingsWindow.mjs                 (../../../../zenith/settings/ZenithSettingsWindow.mjs)
+  content/zenith/settings/sections/ZenithSettingsAdvanced.mjs      (../../../../zenith/settings/sections/ZenithSettingsAdvanced.mjs)
+  content/zenith/settings/sections/ZenithSettingsAppearance.mjs    (../../../../zenith/settings/sections/ZenithSettingsAppearance.mjs)
+  content/zenith/settings/sections/ZenithSettingsFilter.mjs        (../../../../zenith/settings/sections/ZenithSettingsFilter.mjs)
+  content/zenith/settings/sections/ZenithSettingsGeneral.mjs       (../../../../zenith/settings/sections/ZenithSettingsGeneral.mjs)
+  content/zenith/settings/sections/ZenithSettingsMedia.mjs         (../../../../zenith/settings/sections/ZenithSettingsMedia.mjs)
+  content/zenith/settings/sections/ZenithSettingsWorkspaces.mjs    (../../../../zenith/settings/sections/ZenithSettingsWorkspaces.mjs)
+  content/zenith/settings/zenith-settings-window.css               (../../../../zenith/settings/zenith-settings-window.css)
+  content/zenith/settings/zenith-settings-subdialog.css            (../../../../zenith/settings/zenith-settings-subdialog.css)

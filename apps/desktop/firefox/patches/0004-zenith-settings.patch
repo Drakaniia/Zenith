@@ -1,0 +1,16 @@
+diff --git a/browser/base/content/utilityOverlay.js b/browser/base/content/utilityOverlay.js
+--- a/browser/base/content/utilityOverlay.js
++++ b/browser/base/content/utilityOverlay.js
+@@ -432,6 +432,12 @@
+ }
+ 
+ async function openPreferences(paneID, extraArgs) {
++  const { ZenithSettings } = ChromeUtils.importESModule(
++    "resource://zenith/settings/ZenithSettings.sys.mjs"
++  );
++  if (ZenithSettings.handleOpenPreferences(paneID, extraArgs)) {
++    return;
++  }
+   // This function is duplicated from preferences.js.
+   function internalPrefCategoryNameToFriendlyName(aName) {
+     return (aName || "").replace(/^pane./, function (toReplace) {

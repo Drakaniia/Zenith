@@ -1,0 +1,52 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+    <html:nav id="zenith-settings-sidebar" aria-label="Settings categories">
+      <html:label id="zenith-settings-filter-box">
+        <html:img src="chrome://global/skin/icons/search-glass.svg" alt=""/>
+        <html:input id="zenith-settings-filter" type="search" placeholder="Search settings" aria-label="Search settings"/>
+      </html:label>
+
+      <html:div id="zenith-settings-categories" role="tablist" aria-orientation="vertical">
+        <html:button class="zenith-settings-category" role="tab" data-pane="general" data-title="General" aria-controls="zenith-settings-pane-general">
+          <html:img src="chrome://global/skin/icons/settings.svg" alt=""/>
+          <html:span>General</html:span>
+        </html:button>
+        <html:button class="zenith-settings-category" role="tab" data-pane="appearance" data-title="Appearance" aria-controls="zenith-settings-pane-appearance">
+          <html:img src="chrome://browser/skin/preferences/category-general.svg" alt=""/>
+          <html:span>Appearance</html:span>
+        </html:button>
+        <html:button class="zenith-settings-category" role="tab" data-pane="workspaces" data-title="Workspaces" aria-controls="zenith-settings-pane-workspaces">
+          <html:img src="chrome://browser/skin/sidebars.svg" alt=""/>
+          <html:span>Workspaces</html:span>
+        </html:button>
+        <html:button class="zenith-settings-category" role="tab" data-pane="media" data-title="Media Downloader" aria-controls="zenith-settings-pane-media">
+          <html:img src="chrome://browser/skin/downloads/downloads.svg" alt=""/>
+          <html:span>Media</html:span>
+        </html:button>
+        <html:button class="zenith-settings-category" role="tab" data-pane="privacy" data-title="Privacy &amp; Security" aria-controls="zenith-settings-pane-privacy">
+          <html:img src="chrome://browser/skin/preferences/category-privacy-security.svg" alt=""/>
+          <html:span>Privacy</html:span>
+        </html:button>
+        <html:button class="zenith-settings-category" role="tab" data-pane="advanced" data-title="Advanced" aria-controls="zenith-settings-pane-advanced">
+          <html:img src="chrome://global/skin/icons/developer.svg" alt=""/>
+          <html:span>Advanced</html:span>
+        </html:button>
+      </html:div>
+
+      <html:div id="zenith-settings-links">
+        <html:button class="zenith-settings-category" data-action="open-search-settings">
+          <html:img src="chrome://browser/skin/preferences/category-search.svg" alt=""/>
+          <html:span>Search Engines</html:span>
+        </html:button>
+        <html:button class="zenith-settings-category" data-action="open-privacy-settings">
+          <html:img src="chrome://browser/skin/preferences/category-privacy-security.svg" alt=""/>
+          <html:span>Privacy &amp; Passwords</html:span>
+        </html:button>
+        <html:button class="zenith-settings-category" data-action="open-more-settings">
+          <html:img src="chrome://global/skin/icons/open-in-new.svg" alt=""/>
+          <html:span>All Firefox Settings</html:span>
+        </html:button>
+      </html:div>
+    </html:nav>

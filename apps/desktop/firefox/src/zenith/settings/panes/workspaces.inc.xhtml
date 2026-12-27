@@ -1,0 +1,38 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+        <html:section id="zenith-settings-pane-workspaces" class="zenith-settings-pane" data-pane="workspaces" hidden="hidden">
+          <html:div class="zenith-settings-group">
+            <html:h2>Spaces &amp; Containers</html:h2>
+            <html:div class="zenith-settings-card">
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Enable container tabs</html:span>
+                  <html:span class="zenith-settings-row-desc">Isolate cookies and sessions per workspace container.</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="privacy.userContext.enabled"/>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row" data-depends-on="privacy.userContext.enabled">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Route container tabs to matching workspace</html:span>
+                  <html:span class="zenith-settings-row-desc">Automatically move new container tabs into the workspace assigned to that container.</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="zenith.workspaces.routeContainers"/>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Auto-lock idle timeout (minutes)</html:span>
+                  <html:span class="zenith-settings-row-desc">Re-lock protected workspaces after inactivity (0 disables auto-lock).</html:span>
+                </html:div>
+                <html:input id="zenith-settings-lock-idle" class="zenith-settings-number" type="number" min="0" max="1440"/>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Unload background tabs on low memory</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="browser.tabs.unloadOnLowMemory"/>
+              </html:div>
+            </html:div>
+          </html:div>
+        </html:section>

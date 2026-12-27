@@ -1,0 +1,424 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* Zenith Video Downloader header button (#nav-bar) and panel. */
+#zenith-media-button {
+  position: relative;
+}
+
+.zenith-media-btn-inner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.zenith-media-btn-svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.zenith-media-ring-track {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 2;
+}
+
+#zenith-media-button.is-downloading .zenith-media-ring-track {
+  stroke: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.zenith-media-ring-progress {
+  fill: none;
+  stroke: var(--color-accent-primary, #4f7cff);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 12px 12px;
+  transition: stroke-dashoffset 180ms ease;
+}
+
+.zenith-media-btn-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.zenith-media-badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--color-accent-primary, #4f7cff);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  box-shadow: 0 1px 4px color-mix(in srgb, black 45%, transparent);
+}
+
+.zenith-media-badge[hidden] {
+  display: none;
+}
+
+.zenith-media-badge.is-active {
+  background: #22c55e;
+  color: #052e16;
+}
+
+#zenith-media-panel {
+  position: fixed;
+  z-index: 9998;
+  width: 388px;
+  max-height: min(76vh, 620px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--arrowpanel-background, #1c1b22);
+  color: var(--arrowpanel-color, #fbfbfe);
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  box-shadow: 0 20px 52px color-mix(in srgb, black 48%, transparent);
+  font-size: 12px;
+}
+
+#zenith-media-panel[hidden] {
+  display: none;
+}
+
+.zm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 11%, transparent);
+}
+
+.zm-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.zm-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.zm-chips {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.zm-chip {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  opacity: 0.7;
+}
+
+.zm-chip.ok {
+  background: color-mix(in srgb, #22c55e 22%, transparent);
+  color: #86efac;
+  opacity: 1;
+}
+
+.zm-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.zm-body {
+  padding: 12px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zm-url-row {
+  display: flex;
+  gap: 6px;
+}
+
+.zm-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: inherit;
+  font-size: 12px;
+}
+
+.zm-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.zm-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.zm-sec-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.65;
+}
+
+.zm-stream-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.zm-stream-pill {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: inherit;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.zm-stream-pill.active {
+  background: var(--color-accent-primary, #4f7cff);
+  border-color: transparent;
+  color: #fff;
+}
+
+.zm-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.zm-picker-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zm-seg {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: 7px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.zm-seg button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.78;
+  padding: 5px 4px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.zm-seg button.active {
+  background: var(--color-accent-primary, #4f7cff);
+  color: #fff;
+  opacity: 1;
+}
+
+.zm-picker-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.zm-select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  background: var(--arrowpanel-background, #1c1b22);
+  color: inherit;
+  font-size: 12px;
+}
+
+.zm-btn {
+  appearance: none;
+  border: 0;
+  border-radius: 7px;
+  padding: 6px 11px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.zm-btn.primary {
+  background: var(--color-accent-primary, #4f7cff);
+  color: #fff;
+}
+
+.zm-btn.sec {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
+}
+
+.zm-btn.danger {
+  background: color-mix(in srgb, #ef4444 22%, transparent);
+  color: #fca5a5;
+}
+
+.zm-link {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-primary, #7aa2ff);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.zm-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.zm-banner.warn {
+  background: color-mix(in srgb, #f59e0b 18%, transparent);
+  color: #fcd34d;
+}
+
+.zm-empty {
+  font-size: 11px;
+  opacity: 0.65;
+  padding: 4px 2px;
+}
+
+.zm-jobs {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.zm-job {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.zm-job-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.zm-job-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zm-job-tag {
+  font-size: 10px;
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+.zm-job-meta {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.zm-bar-track {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  overflow: hidden;
+}
+
+.zm-bar-fill {
+  height: 100%;
+  background: var(--color-accent-primary, #4f7cff);
+  transition: width 180ms ease;
+}
+
+.zm-bar-fill.is-live {
+  background: #ef4444;
+}
+
+.zm-bar-fill.is-paused {
+  opacity: 0.55;
+}
+
+.zm-subs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 2px;
+}
+
+.zm-sub-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.zm-job-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}

@@ -1,0 +1,39 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+        <html:section id="zenith-settings-pane-media" class="zenith-settings-pane" data-pane="media" hidden="hidden">
+          <html:div class="zenith-settings-group">
+            <html:h2>Video Downloader</html:h2>
+            <html:div class="zenith-settings-card">
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Show download button above videos</html:span>
+                  <html:span class="zenith-settings-row-desc">Display a docked pill over playing videos when streams are detected.</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="zenith.media.aboveVideoEnabled"/>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Enable DRM-controlled playback (Widevine)</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="media.eme.enabled"/>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Companion helper status</html:span>
+                  <html:span id="zenith-settings-media-helper" class="zenith-settings-row-desc">Checking...</html:span>
+                </html:div>
+              </html:div>
+            </html:div>
+          </html:div>
+
+          <html:div class="zenith-settings-group">
+            <html:h2>Hidden Sites</html:h2>
+            <html:div class="zenith-settings-card">
+              <html:div class="zenith-settings-row">
+                <html:div id="zenith-settings-media-hidden-hosts" class="zenith-settings-pill-list"></html:div>
+              </html:div>
+            </html:div>
+          </html:div>
+        </html:section>

@@ -4,7 +4,8 @@
 
 browser.jar:
 % content branding %content/branding/ contentaccessible=yes
-% resource zenith %content/branding/ contentaccessible=yes
+% content zenith %content/zenith/ contentaccessible=yes
+% resource zenith %content/zenith/ contentaccessible=yes
   content/branding/about.png
   content/branding/about-logo.png
   content/branding/about-logo.svg
@@ -21,19 +22,8 @@ browser.jar:
   content/branding/icon64.png                    (../default64.png)
   content/branding/icon128.png                   (../default128.png)
   content/branding/aboutDialog.css
-  content/branding/zenith.css
-  content/branding/zenith-browser.js
-  content/branding/zenith-workspaces.js
-  content/branding/zenith-workspace-ui.js
-  content/branding/zenith-workspaces.css
-  content/branding/zenith-workspace-assets.js
-  content/branding/zenith-workspace-design.js
-  content/branding/zenith-workspace-motion.js
-  content/branding/ZenithWorkspaceService.sys.mjs
-  content/branding/zenith-workspace-sync.js
-  content/branding/zenith-workspace-design.css
-  content/branding/zenith-workspace-grain.png
-  content/branding/zenith-media-header.js
-  content/branding/ZenithMediaService.sys.mjs
-  content/branding/ZenithMediaParent.sys.mjs
-  content/branding/ZenithMediaChild.sys.mjs
+
+#include ../../../../zenith/common/jar.inc.mn
+#include ../../../../zenith/workspaces/jar.inc.mn
+#include ../../../../zenith/media/jar.inc.mn
+#include ../../../../zenith/settings/jar.inc.mn

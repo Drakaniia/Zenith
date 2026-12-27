@@ -159,6 +159,12 @@
     if (e.ctrlKey && e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") {
       e.preventDefault();
       toggleSplitView();
+      return;
+    }
+
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === ",") {
+      e.preventDefault();
+      openSettings();
     }
   }
 
@@ -197,23 +203,34 @@
     Services.prefs.setIntPref(SEARCH_DEFAULTS_PREF, SEARCH_DEFAULTS_VERSION);
   }
 
+  function openSettings(pane) {
+    try {
+      const { ZenithSettings } = ChromeUtils.importESModule(
+        "resource://zenith/settings/ZenithSettings.sys.mjs"
+      );
+      ZenithSettings.open(pane);
+    } catch (err) {
+      console.error("[zenith] settings open failed:", err);
+    }
+  }
+
   function init() {
     if (!window.gBrowser) return;
     window.addEventListener("keydown", onKeyDown, true);
-    window.ZenithChrome = { toggleSplitView, openGlance, closeGlance };
+    window.ZenithChrome = { toggleSplitView, openGlance, closeGlance, openSettings };
 
     try {
       if (window.toolbar.visible && !PrivateBrowsingUtils.isWindowPrivate(window)) {
         for (const file of ["zenith-workspaces", "zenith-workspace-assets", "zenith-workspace-design",
           "zenith-workspace-ui", "zenith-workspace-motion", "zenith-workspace-sync"]) {
-          Services.scriptloader.loadSubScript("chrome://branding/content/" + file + ".js", window);
+          Services.scriptloader.loadSubScript("chrome://zenith/content/workspaces/" + file + ".js", window);
         }
       }
     } catch (err) {
       console.error("[zenith] workspace init failed:", err);
     }
     try {
-      Services.scriptloader.loadSubScript("chrome://branding/content/zenith-media-header.js", window);
+      Services.scriptloader.loadSubScript("chrome://zenith/content/media/zenith-media-header.js", window);
       window.ZenithInitMediaHeader?.();
     } catch (err) {
       console.error("[zenith] media header init failed:", err);
