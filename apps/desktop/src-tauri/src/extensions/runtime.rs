@@ -24,6 +24,8 @@ thread_local! {
     static SW_SESSIONS: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
     /// Reverse index (`session_id -> ext_id`) for fast cleanup on detach.
     static SESSION_EXT: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
+    /// Guards global CDP auto-attach so profiles without enabled extensions pay zero SW overhead.
+    static INITIALIZED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -215,7 +217,11 @@ pub fn scan_targets() {
 }
 
 /// Starts auto-attaching to extension MV3 service workers over the in-process browser CDP pipe.
+/// Safe to call repeatedly on the UI thread; subsequent calls are no-ops.
 pub fn init() {
+    if INITIALIZED.replace(true) {
+        return;
+    }
     set_browser_cdp_event_handler(on_browser_cdp_event);
     let params = serde_json::json!({
         "autoAttach": true,
@@ -450,6 +456,7 @@ pub fn trigger_action(
     active_tab_id: Option<String>,
     done: impl FnOnce(Result<ActionOutcome, String>) + 'static,
 ) {
+    init();
     let browser = active_tab_id.and_then(|tid| {
         with_host(|h| {
             h.tabs

@@ -99,8 +99,15 @@ pub fn prewarm_ui_assets(ui_dir: PathBuf) {
         .ok();
 }
 
+fn should_cache_ui_asset(path: &std::path::Path) -> bool {
+    !path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.starts_with("pdf"))
+}
+
 fn read_ui_asset(path: &PathBuf) -> Option<Vec<u8>> {
-    if !cfg!(debug_assertions) {
+    if !cfg!(debug_assertions) && should_cache_ui_asset(path) {
         if let Some(hit) = UI_ASSET_CACHE.read().ok().and_then(|c| c.get(path).cloned()) {
             return Some(hit);
         }
@@ -139,5 +146,19 @@ wrap_scheme_handler_factory! {
             let stream = stream_reader_create_for_handler(Some(&mut reader))?;
             Some(StreamResourceHandler::new_with_stream(mime, stream))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::should_cache_ui_asset;
+    use std::path::Path;
+
+    #[test]
+    fn skips_caching_pdf_assets_in_ui_cache() {
+        assert!(should_cache_ui_asset(Path::new("ui/index.html")));
+        assert!(should_cache_ui_asset(Path::new("ui/assets/app.js")));
+        assert!(!should_cache_ui_asset(Path::new("ui/pdf.html")));
+        assert!(!should_cache_ui_asset(Path::new("ui/assets/pdf-worker.js")));
     }
 }

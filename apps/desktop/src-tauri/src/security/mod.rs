@@ -96,6 +96,7 @@ impl SafeBrowsing {
         merged.sort_unstable();
         merged.dedup();
         merged.truncate(MAX_PREFIXES);
+        merged.shrink_to_fit();
         self.prefixes = merged;
         self.updated = fs::metadata(path)
             .and_then(|m| m.modified())
@@ -117,6 +118,7 @@ impl SafeBrowsing {
         merged.sort_unstable();
         merged.dedup();
         merged.truncate(MAX_PREFIXES);
+        merged.shrink_to_fit();
         self.prefixes = merged;
         self.updated = Some(now_ms());
         if let Some(path) = cache_path {

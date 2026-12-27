@@ -106,6 +106,7 @@ pub fn list_state(stage: Stage) -> &'static str {
 }
 
 /// The progress line's detail text for stages the numbers don't explain.
+#[cfg(feature = "torrents")]
 pub fn detail(stage: Stage) -> &'static str {
     match stage {
         Stage::Metadata => "Getting torrent info from peers…",

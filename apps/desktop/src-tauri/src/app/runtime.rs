@@ -27,6 +27,7 @@ pub const APP_IDENTIFIER: &str = "dev.zenith.browser";
 
 static TOKIO: LazyLock<tokio::runtime::Runtime> = LazyLock::new(|| {
     tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
         .enable_all()
         .thread_name("zenith-async")
         .build()

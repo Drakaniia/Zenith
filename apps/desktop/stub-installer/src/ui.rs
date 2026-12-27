@@ -1,310 +1,567 @@
-//! The install flow: shared worker/dialog state, the worker thread and the TaskDialog callback.
+//! Borderless Win32 card window, DWM rounded corners, theme tracking, input and animation loop.
 
-use std::fs::{self, File};
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::thread;
+use std::ffi::c_void;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::time::Instant;
 
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::UI::Controls::{
-    TASKDIALOG_NOTIFICATIONS, TDE_CONTENT, TDE_MAIN_INSTRUCTION, TDM_CLICK_BUTTON,
-    TDM_ENABLE_BUTTON, TDM_SET_ELEMENT_TEXT, TDM_SET_MARQUEE_PROGRESS_BAR,
-    TDM_SET_PROGRESS_BAR_MARQUEE, TDM_SET_PROGRESS_BAR_POS, TDM_SET_PROGRESS_BAR_RANGE,
-    TDN_BUTTON_CLICKED, TDN_CREATED, TDN_TIMER,
+use windows::core::{w, PCWSTR};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Dwm::{
+    DwmExtendFrameIntoClientArea, DwmSetWindowAttribute, DWMWA_BORDER_COLOR,
+    DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
 };
-use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, IDCANCEL, IDOK};
+use windows::Win32::Graphics::Gdi::{
+    BeginPaint, EndPaint, GetMonitorInfoW, InvalidateRect, MonitorFromPoint, ScreenToClient,
+    MONITORINFO, MONITOR_DEFAULTTOPRIMARY, PAINTSTRUCT,
+};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+use windows::Win32::UI::Controls::{MARGINS, WM_MOUSELEAVE};
+use windows::Win32::UI::HiDpi::{GetDpiForSystem, GetDpiForWindow};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT, VK_ESCAPE, VK_RETURN, VK_SPACE, VK_TAB,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetMessageW,
+    GetWindowLongPtrW, KillTimer, LoadCursorW, LoadIconW, PostQuitMessage, RegisterClassW,
+    SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, CS_HREDRAW,
+    CS_VREDRAW, GWLP_USERDATA, HTCAPTION, HTCLIENT, IDC_ARROW, MSG, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOZORDER, SW_SHOW, WM_APP, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCHITTEST, WM_PAINT, WM_SETTINGCHANGE, WM_SIZE,
+    WM_TIMER, WNDCLASSW, WS_CLIPCHILDREN, WS_EX_APPWINDOW, WS_POPUP, WS_SYSMENU,
+};
 
-use crate::feed::{feed_endpoint, parse_feed_json, verify_signature};
-use crate::net::http_download;
+use crate::render::Renderer;
+use crate::theme::{
+    FrameView, HitControl, Palette, CARD_HEIGHT_ERROR, CARD_HEIGHT_PROGRESS, CARD_WIDTH,
+    CLOSE_RECT, ERROR_CLOSE_RECT, ERROR_RETRY_RECT,
+};
+use crate::worker::{spawn_worker, wait_for_cleanup, SharedState, UiSnapshot};
 
-const MAX_FEED_BYTES: u64 = 512 * 1024;
-const MAX_PACKAGE_BYTES: u64 = 512 * 1024 * 1024;
+const WM_APP_STATE: u32 = WM_APP + 1;
+const TIMER_ANIM: usize = 1;
+const TIMER_MS: u32 = 16;
 
-#[derive(Clone)]
-pub(crate) struct UiSnapshot {
-    generation: u64,
-    main_text: String,
-    content_text: String,
-    progress_permille: Option<u16>,
-    cancellable: bool,
-    done: bool,
-    pub(crate) error: Option<String>,
+#[cfg(feature = "preview")]
+const WINDOW_TITLE: &str = "Zenith Preview Setup";
+#[cfg(not(feature = "preview"))]
+const WINDOW_TITLE: &str = "Zenith Setup";
+
+struct AppWindow {
+    hwnd: HWND,
+    renderer: Renderer,
+    state: Arc<SharedState>,
+    snap: UiSnapshot,
+    dpi: f32,
+    dark: bool,
+    rounded_by_dwm: bool,
+    started_at: Instant,
+    display_progress: f32,
+    hovered: HitControl,
+    pressed: HitControl,
+    focused: HitControl,
+    tracking_mouse: bool,
+    timer_running: bool,
+    is_error_height: bool,
 }
 
-pub(crate) struct SharedState {
-    pub(crate) ui: Mutex<UiSnapshot>,
-    pub(crate) cancelled: AtomicBool,
-    cancellable: AtomicBool,
-    pub(crate) has_temp_file: AtomicBool,
-    pub(crate) cleanup_done: AtomicBool,
-    last_seen_gen: Mutex<u64>,
-    is_marquee: Mutex<bool>,
-    cancel_disabled: Mutex<bool>,
+fn system_prefers_dark() -> bool {
+    let mut value: u32 = 1;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
+            w!("AppsUseLightTheme"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some(&mut value as *mut u32 as *mut c_void),
+            Some(&mut size),
+        )
+    };
+    status.is_ok() && value == 0
 }
 
-impl SharedState {
-    pub(crate) fn new() -> Arc<Self> {
-        Arc::new(Self {
-            ui: Mutex::new(UiSnapshot {
-                generation: 1,
-                main_text: "Installing Zenith".into(),
-                content_text: "Checking for the latest version...".into(),
-                progress_permille: None,
-                cancellable: true,
-                done: false,
-                error: None,
-            }),
-            cancelled: AtomicBool::new(false),
-            cancellable: AtomicBool::new(true),
-            has_temp_file: AtomicBool::new(false),
-            cleanup_done: AtomicBool::new(false),
-            last_seen_gen: Mutex::new(0),
-            is_marquee: Mutex::new(true),
-            cancel_disabled: Mutex::new(false),
-        })
+fn apply_dwm_style(hwnd: HWND, dark: bool) -> bool {
+    let dark_val: i32 = if dark { 1 } else { 0 };
+    let _ = unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            &dark_val as *const i32 as *const c_void,
+            std::mem::size_of::<i32>() as u32,
+        )
+    };
+
+    // Extends a 1px glass margin so DWM paints the native drop shadow on WS_POPUP.
+    let margins = MARGINS {
+        cxLeftWidth: 0,
+        cxRightWidth: 0,
+        cyTopHeight: 1,
+        cyBottomHeight: 0,
+    };
+    let _ = unsafe { DwmExtendFrameIntoClientArea(hwnd, &margins) };
+
+    let pref = DWMWCP_ROUND.0;
+    let rounded = unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            &pref as *const i32 as *const c_void,
+            std::mem::size_of::<i32>() as u32,
+        )
+        .is_ok()
+    };
+    if rounded {
+        let border = Palette::for_theme(dark).border_colorref;
+        let _ = unsafe {
+            DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_BORDER_COLOR,
+                &border as *const u32 as *const c_void,
+                std::mem::size_of::<u32>() as u32,
+            )
+        };
+    }
+    rounded
+}
+
+impl AppWindow {
+    fn scale(&self, dip: f32) -> i32 {
+        (dip * self.dpi / 96.0).round() as i32
     }
 
-    fn update(&self, main: impl Into<String>, content: impl Into<String>, progress: Option<u16>) {
-        if let Ok(mut ui) = self.ui.lock() {
-            ui.generation += 1;
-            ui.main_text = main.into();
-            ui.content_text = content.into();
-            ui.progress_permille = progress;
+    fn card_height(&self) -> f32 {
+        if self.snap.error.is_some() {
+            CARD_HEIGHT_ERROR
+        } else {
+            CARD_HEIGHT_PROGRESS
         }
     }
 
-    fn disable_cancel(&self) {
-        self.cancellable.store(false, Ordering::Relaxed);
-        if let Ok(mut ui) = self.ui.lock() {
-            ui.generation += 1;
-            ui.cancellable = false;
+    fn sync_height(&mut self) {
+        let want_error = self.snap.error.is_some();
+        if want_error == self.is_error_height {
+            return;
+        }
+        self.is_error_height = want_error;
+        let w = self.scale(CARD_WIDTH);
+        let h = self.scale(self.card_height());
+        unsafe {
+            let _ = SetWindowPos(self.hwnd, None, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
     }
 
-    fn finish(&self) {
-        if let Ok(mut ui) = self.ui.lock() {
-            ui.generation += 1;
-            ui.done = true;
+    fn set_timer_active(&mut self, active: bool) {
+        if active == self.timer_running {
+            return;
+        }
+        self.timer_running = active;
+        unsafe {
+            if active {
+                let _ = SetTimer(Some(self.hwnd), TIMER_ANIM, TIMER_MS, None);
+            } else {
+                let _ = KillTimer(Some(self.hwnd), TIMER_ANIM);
+            }
         }
     }
 
-    fn fail(&self, err: String) {
-        if let Ok(mut ui) = self.ui.lock() {
-            ui.generation += 1;
-            ui.error = Some(err);
+    fn hit_test(&self, px: i32, py: i32) -> HitControl {
+        let x = px as f32 * 96.0 / self.dpi;
+        let y = py as f32 * 96.0 / self.dpi;
+        if CLOSE_RECT.contains(x, y) {
+            return HitControl::Close;
+        }
+        if self.snap.error.is_some() {
+            if ERROR_RETRY_RECT.contains(x, y) {
+                return HitControl::Retry;
+            }
+            if ERROR_CLOSE_RECT.contains(x, y) {
+                return HitControl::ErrorClose;
+            }
+        }
+        HitControl::None
+    }
+
+    fn invalidate(&self) {
+        unsafe {
+            let _ = InvalidateRect(Some(self.hwnd), None, false);
+        }
+    }
+
+    fn request_close(&self) {
+        if self.snap.error.is_none() && !self.snap.cancellable {
+            return;
+        }
+        self.state.cancelled.store(true, Ordering::Relaxed);
+        unsafe {
+            let _ = DestroyWindow(self.hwnd);
+        }
+    }
+
+    fn retry(&mut self) {
+        self.state.cancelled.store(true, Ordering::Relaxed);
+        let new_state = SharedState::new(self.hwnd, WM_APP_STATE);
+        self.state = Arc::clone(&new_state);
+        self.snap = UiSnapshot::default();
+        self.display_progress = 0.0;
+        self.hovered = HitControl::None;
+        self.pressed = HitControl::None;
+        self.focused = HitControl::None;
+        self.started_at = Instant::now();
+        self.sync_height();
+        self.set_timer_active(true);
+        self.invalidate();
+        spawn_worker(new_state);
+    }
+
+    fn on_state_changed(&mut self) {
+        self.snap = self.state.snapshot();
+        if self.snap.done {
+            self.set_timer_active(false);
+            unsafe {
+                let _ = DestroyWindow(self.hwnd);
+            }
+            return;
+        }
+        if self.snap.error.is_some() {
+            self.set_timer_active(false);
+            self.focused = HitControl::Retry;
+            self.pressed = HitControl::None;
+        } else {
+            self.set_timer_active(true);
+        }
+        self.sync_height();
+        self.invalidate();
+    }
+
+    fn on_tick(&mut self) {
+        if self.snap.error.is_some() {
+            self.set_timer_active(false);
+            return;
+        }
+        if let Some(permille) = self.snap.progress_permille {
+            let target = permille as f32 / 1000.0;
+            let diff = target - self.display_progress;
+            if diff.abs() < 0.002 {
+                self.display_progress = target;
+            } else {
+                self.display_progress += diff * 0.22;
+            }
+        }
+        self.invalidate();
+    }
+
+    fn activate(&mut self, ctrl: HitControl) {
+        match ctrl {
+            HitControl::Close | HitControl::ErrorClose => self.request_close(),
+            HitControl::Retry => self.retry(),
+            HitControl::None => {}
+        }
+    }
+
+    fn paint(&mut self) {
+        let mut ps = PAINTSTRUCT::default();
+        unsafe {
+            let _ = BeginPaint(self.hwnd, &mut ps);
+            let mut rc = RECT::default();
+            let _ = GetClientRect(self.hwnd, &mut rc);
+            let view = FrameView {
+                dark: self.dark,
+                rounded_by_dwm: self.rounded_by_dwm,
+                dpi: self.dpi,
+                elapsed_s: self.started_at.elapsed().as_secs_f32(),
+                status: &self.snap.status_text,
+                detail: &self.snap.detail_text,
+                progress: self.snap.progress_permille.map(|_| self.display_progress),
+                cancellable: self.snap.cancellable,
+                error: self.snap.error.as_deref(),
+                hovered: self.hovered,
+                pressed: self.pressed,
+                focused: self.focused,
+            };
+            self.renderer.render(self.hwnd, rc, &view);
+            let _ = EndPaint(self.hwnd, &ps);
         }
     }
 }
 
-pub(crate) fn to_wide(s: &str) -> Vec<u16> {
+unsafe extern "system" fn wnd_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut AppWindow;
+    if ptr.is_null() {
+        return DefWindowProcW(hwnd, msg, wparam, lparam);
+    }
+    let app = &mut *ptr;
+
+    match msg {
+        WM_ERASEBKGND => LRESULT(1),
+        WM_PAINT => {
+            app.paint();
+            LRESULT(0)
+        }
+        WM_SIZE => {
+            let w = (lparam.0 & 0xFFFF) as u32;
+            let h = ((lparam.0 >> 16) & 0xFFFF) as u32;
+            app.renderer.resize(w, h, app.dpi);
+            LRESULT(0)
+        }
+        WM_TIMER => {
+            if wparam.0 == TIMER_ANIM {
+                app.on_tick();
+            }
+            LRESULT(0)
+        }
+        WM_APP_STATE => {
+            app.on_state_changed();
+            LRESULT(0)
+        }
+        WM_NCHITTEST => {
+            let mut pt = POINT {
+                x: (lparam.0 & 0xFFFF) as i16 as i32,
+                y: ((lparam.0 >> 16) & 0xFFFF) as i16 as i32,
+            };
+            let _ = ScreenToClient(hwnd, &mut pt);
+            let hit = app.hit_test(pt.x, pt.y);
+            if hit != HitControl::None {
+                LRESULT(HTCLIENT as isize)
+            } else {
+                LRESULT(HTCAPTION as isize)
+            }
+        }
+        WM_MOUSEMOVE => {
+            if !app.tracking_mouse {
+                let mut tme = TRACKMOUSEEVENT {
+                    cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
+                    dwFlags: TME_LEAVE,
+                    hwndTrack: hwnd,
+                    dwHoverTime: 0,
+                };
+                if TrackMouseEvent(&mut tme).is_ok() {
+                    app.tracking_mouse = true;
+                }
+            }
+            let x = (lparam.0 & 0xFFFF) as i16 as i32;
+            let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
+            let hit = app.hit_test(x, y);
+            if hit != app.hovered {
+                app.hovered = hit;
+                app.invalidate();
+            }
+            LRESULT(0)
+        }
+        WM_MOUSELEAVE => {
+            app.tracking_mouse = false;
+            if app.hovered != HitControl::None || app.pressed != HitControl::None {
+                app.hovered = HitControl::None;
+                app.pressed = HitControl::None;
+                app.invalidate();
+            }
+            LRESULT(0)
+        }
+        WM_LBUTTONDOWN => {
+            let x = (lparam.0 & 0xFFFF) as i16 as i32;
+            let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
+            let hit = app.hit_test(x, y);
+            if hit != HitControl::None {
+                app.pressed = hit;
+                app.invalidate();
+            }
+            LRESULT(0)
+        }
+        WM_LBUTTONUP => {
+            let x = (lparam.0 & 0xFFFF) as i16 as i32;
+            let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
+            let hit = app.hit_test(x, y);
+            let prev = app.pressed;
+            app.pressed = HitControl::None;
+            app.invalidate();
+            if prev != HitControl::None && prev == hit {
+                app.activate(hit);
+            }
+            LRESULT(0)
+        }
+        WM_KEYDOWN => {
+            let vk = wparam.0 as u16;
+            if vk == VK_ESCAPE.0 {
+                app.request_close();
+            } else if app.snap.error.is_some() {
+                if vk == VK_TAB.0 {
+                    app.focused = if app.focused == HitControl::Retry {
+                        HitControl::ErrorClose
+                    } else {
+                        HitControl::Retry
+                    };
+                    app.invalidate();
+                } else if vk == VK_RETURN.0 || vk == VK_SPACE.0 {
+                    app.activate(app.focused);
+                }
+            }
+            LRESULT(0)
+        }
+        WM_SETTINGCHANGE => {
+            let dark = system_prefers_dark();
+            if dark != app.dark {
+                app.dark = dark;
+                app.rounded_by_dwm = apply_dwm_style(hwnd, dark);
+                app.invalidate();
+            }
+            LRESULT(0)
+        }
+        WM_DPICHANGED => {
+            let dpi = (wparam.0 & 0xFFFF) as f32;
+            if dpi > 0.0 {
+                app.dpi = dpi;
+                let suggested = &*(lparam.0 as *const RECT);
+                let w = app.scale(CARD_WIDTH);
+                let h = app.scale(app.card_height());
+                let _ = SetWindowPos(
+                    hwnd,
+                    None,
+                    suggested.left,
+                    suggested.top,
+                    w,
+                    h,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+                app.renderer.resize(w as u32, h as u32, dpi);
+                app.invalidate();
+            }
+            LRESULT(0)
+        }
+        WM_CLOSE => {
+            app.request_close();
+            LRESULT(0)
+        }
+        WM_DESTROY => {
+            app.set_timer_active(false);
+            let cleanup_state = Arc::clone(&app.state);
+            wait_for_cleanup(&cleanup_state);
+            PostQuitMessage(0);
+            LRESULT(0)
+        }
+        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+    }
+}
+
+fn center_on_primary(width: i32, height: i32) -> (i32, i32) {
+    let mut mi = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    unsafe {
+        let mon = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
+        if GetMonitorInfoW(mon, &mut mi).as_bool() {
+            let wa = mi.rcWork;
+            let x = wa.left + ((wa.right - wa.left) - width) / 2;
+            let y = wa.top + ((wa.bottom - wa.top) - height) / 2;
+            return (x, y);
+        }
+    }
+    (100, 100)
+}
+
+fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-fn run_install_worker(state: Arc<SharedState>) {
-    let result = (|| -> Result<(), String> {
-        state.update("Installing Zenith", "Checking for the latest version...", None);
-        let mut feed_bytes = Vec::new();
-        http_download(
-            feed_endpoint(),
-            MAX_FEED_BYTES,
-            &state.cancelled,
-            &mut feed_bytes,
-            |_, _| {},
-        )?;
-        let (version, plat) = parse_feed_json(&feed_bytes)?;
+pub(crate) fn run() {
+    let Ok(renderer) = Renderer::new() else {
+        return;
+    };
 
-        let tmp_path: PathBuf = std::env::temp_dir().join(format!(
-            "zenith-setup-{}-{}.exe",
-            std::process::id(),
-            version.replace(|c: char| !c.is_ascii_alphanumeric() && c != '.', "_")
-        ));
+    unsafe {
+        let hinst = GetModuleHandleW(None).unwrap_or_default();
+        let class_name = w!("ZenithStubInstallerWindow");
+        let title_w = to_wide(WINDOW_TITLE);
+        let icon = LoadIconW(Some(hinst.into()), PCWSTR(1usize as *const u16)).unwrap_or_default();
+        let cursor = LoadCursorW(None, IDC_ARROW).unwrap_or_default();
 
-        let dl_result = (|| -> Result<(), String> {
-            let file = File::create(&tmp_path)
-                .map_err(|e| format!("Could not create temporary file: {e}"))?;
-            state.has_temp_file.store(true, Ordering::Relaxed);
-            let main_msg = format!("Downloading Zenith {version}...");
-            state.update(&main_msg, "Connecting to download server...", Some(0));
+        let wc = WNDCLASSW {
+            style: CS_HREDRAW | CS_VREDRAW,
+            lpfnWndProc: Some(wnd_proc),
+            hInstance: hinst.into(),
+            hIcon: icon,
+            hCursor: cursor,
+            lpszClassName: class_name,
+            ..Default::default()
+        };
+        RegisterClassW(&wc);
 
-            let mut last_key = (u16::MAX, u64::MAX);
-            http_download(
-                &plat.url,
-                MAX_PACKAGE_BYTES,
-                &state.cancelled,
-                file,
-                |done, total| {
-                    let done_mb = done as f64 / (1024.0 * 1024.0);
-                    let (permille, content) = match total {
-                        Some(t) if t > 0 => {
-                            let p = ((done.saturating_mul(1000)) / t).min(1000) as u16;
-                            let total_mb = t as f64 / (1024.0 * 1024.0);
-                            (Some(p), format!("{done_mb:.1} MB of {total_mb:.1} MB"))
-                        }
-                        _ => (None, format!("{done_mb:.1} MB downloaded")),
-                    };
-                    let key = (permille.unwrap_or(0) / 5, done / (256 * 1024));
-                    if key != last_key {
-                        last_key = key;
-                        state.update(&main_msg, content, permille);
-                    }
-                },
-            )?;
+        let sys_dpi = GetDpiForSystem().max(96) as f32;
+        let width = (CARD_WIDTH * sys_dpi / 96.0).round() as i32;
+        let height = (CARD_HEIGHT_PROGRESS * sys_dpi / 96.0).round() as i32;
+        let (x, y) = center_on_primary(width, height);
 
-            state.update(
-                format!("Verifying Zenith {version}..."),
-                "Checking cryptographic signature...",
-                None,
-            );
-            verify_signature(&tmp_path, &plat.signature)?;
+        let hwnd = match CreateWindowExW(
+            WS_EX_APPWINDOW,
+            class_name,
+            PCWSTR(title_w.as_ptr()),
+            WS_POPUP | WS_CLIPCHILDREN | WS_SYSMENU,
+            x,
+            y,
+            width,
+            height,
+            None,
+            None,
+            Some(hinst.into()),
+            None,
+        ) {
+            Ok(h) => h,
+            Err(_) => return,
+        };
 
-            if state.cancelled.load(Ordering::Relaxed) {
-                return Err("Cancelled by user.".into());
-            }
-            state.disable_cancel();
-            state.update(
-                format!("Installing Zenith {version}..."),
-                "Setting up Zenith on your computer...",
-                None,
-            );
-            let status = std::process::Command::new(&tmp_path)
-                .arg("/S")
-                .status()
-                .map_err(|e| format!("Failed to launch installer: {e}"))?;
-            if !status.success() {
-                return Err(format!("Installer exited with status {status}."));
-            }
-            Ok(())
-        })();
+        let dpi = GetDpiForWindow(hwnd).max(96) as f32;
+        let dark = system_prefers_dark();
+        let rounded_by_dwm = apply_dwm_style(hwnd, dark);
 
-        let _ = fs::remove_file(&tmp_path);
-        state.cleanup_done.store(true, Ordering::Relaxed);
-        dl_result
-    })();
-
-    match result {
-        Ok(()) => state.finish(),
-        Err(e) => {
-            if !state.cancelled.load(Ordering::Relaxed) {
-                state.fail(e);
-            }
-        }
-    }
-}
-
-pub(crate) unsafe extern "system" fn td_callback(
-    hwnd: HWND,
-    msg: TASKDIALOG_NOTIFICATIONS,
-    wparam: WPARAM,
-    _lparam: LPARAM,
-    lp_ref_data: isize,
-) -> windows::core::HRESULT {
-    let state = &*(lp_ref_data as *const SharedState);
-    if msg == TDN_CREATED {
-        let _ = SendMessageW(
+        let state = SharedState::new(hwnd, WM_APP_STATE);
+        let mut app = Box::new(AppWindow {
             hwnd,
-            TDM_SET_PROGRESS_BAR_MARQUEE.0 as u32,
-            Some(WPARAM(1)),
-            Some(LPARAM(30)),
-        );
-        let ptr = lp_ref_data as *const SharedState;
-        Arc::increment_strong_count(ptr);
-        let worker_state = Arc::from_raw(ptr);
-        thread::spawn(move || run_install_worker(worker_state));
-    } else if msg == TDN_BUTTON_CLICKED {
-        if wparam.0 as i32 == IDCANCEL.0 {
-            if !state.cancellable.load(Ordering::Relaxed) {
-                return windows::core::HRESULT(1); // S_FALSE: keep dialog open while NSIS installs
-            }
-            state.cancelled.store(true, Ordering::Relaxed);
+            renderer,
+            state: Arc::clone(&state),
+            snap: UiSnapshot::default(),
+            dpi,
+            dark,
+            rounded_by_dwm,
+            started_at: Instant::now(),
+            display_progress: 0.0,
+            hovered: HitControl::None,
+            pressed: HitControl::None,
+            focused: HitControl::None,
+            tracking_mouse: false,
+            timer_running: false,
+            is_error_height: false,
+        });
+        app.set_timer_active(true);
+
+        // If window DPI differs from system DPI, resize once before showing.
+        if (dpi - sys_dpi).abs() > 0.5 {
+            let w = app.scale(CARD_WIDTH);
+            let h = app.scale(CARD_HEIGHT_PROGRESS);
+            let (nx, ny) = center_on_primary(w, h);
+            let _ = SetWindowPos(hwnd, None, nx, ny, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+            app.renderer.resize(w as u32, h as u32, dpi);
         }
-    } else if msg == TDN_TIMER {
-        let snapshot = state.ui.lock().ok().map(|u| u.clone());
-        if let Some(ui) = snapshot {
-            let mut last = state.last_seen_gen.lock().unwrap();
-            if ui.generation != *last {
-                *last = ui.generation;
-                if ui.done || ui.error.is_some() {
-                    let _ = SendMessageW(
-                        hwnd,
-                        TDM_CLICK_BUTTON.0 as u32,
-                        Some(WPARAM(IDOK.0 as usize)),
-                        Some(LPARAM(0)),
-                    );
-                    return windows::core::HRESULT(0);
-                }
-                if !ui.cancellable {
-                    let mut disabled = state.cancel_disabled.lock().unwrap();
-                    if !*disabled {
-                        *disabled = true;
-                        let _ = SendMessageW(
-                            hwnd,
-                            TDM_ENABLE_BUTTON.0 as u32,
-                            Some(WPARAM(IDCANCEL.0 as usize)),
-                            Some(LPARAM(0)),
-                        );
-                    }
-                }
-                let main_w = to_wide(&ui.main_text);
-                let content_w = to_wide(&ui.content_text);
-                let _ = SendMessageW(
-                    hwnd,
-                    TDM_SET_ELEMENT_TEXT.0 as u32,
-                    Some(WPARAM(TDE_MAIN_INSTRUCTION.0 as usize)),
-                    Some(LPARAM(main_w.as_ptr() as isize)),
-                );
-                let _ = SendMessageW(
-                    hwnd,
-                    TDM_SET_ELEMENT_TEXT.0 as u32,
-                    Some(WPARAM(TDE_CONTENT.0 as usize)),
-                    Some(LPARAM(content_w.as_ptr() as isize)),
-                );
-                let mut marquee = state.is_marquee.lock().unwrap();
-                match ui.progress_permille {
-                    Some(pos) => {
-                        if *marquee {
-                            *marquee = false;
-                            let _ = SendMessageW(
-                                hwnd,
-                                TDM_SET_MARQUEE_PROGRESS_BAR.0 as u32,
-                                Some(WPARAM(0)),
-                                Some(LPARAM(0)),
-                            );
-                            let range = ((1000u32) << 16) as isize;
-                            let _ = SendMessageW(
-                                hwnd,
-                                TDM_SET_PROGRESS_BAR_RANGE.0 as u32,
-                                Some(WPARAM(0)),
-                                Some(LPARAM(range)),
-                            );
-                        }
-                        let _ = SendMessageW(
-                            hwnd,
-                            TDM_SET_PROGRESS_BAR_POS.0 as u32,
-                            Some(WPARAM(pos as usize)),
-                            Some(LPARAM(0)),
-                        );
-                    }
-                    None => {
-                        if !*marquee {
-                            *marquee = true;
-                            let _ = SendMessageW(
-                                hwnd,
-                                TDM_SET_MARQUEE_PROGRESS_BAR.0 as u32,
-                                Some(WPARAM(1)),
-                                Some(LPARAM(0)),
-                            );
-                            let _ = SendMessageW(
-                                hwnd,
-                                TDM_SET_PROGRESS_BAR_MARQUEE.0 as u32,
-                                Some(WPARAM(1)),
-                                Some(LPARAM(30)),
-                            );
-                        }
-                    }
-                }
-            }
+
+        let app_ptr = Box::into_raw(app);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, app_ptr as isize);
+
+        let _ = ShowWindow(hwnd, SW_SHOW);
+        spawn_worker(state);
+
+        let mut msg = MSG::default();
+        while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
         }
+
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+        drop(Box::from_raw(app_ptr));
     }
-    windows::core::HRESULT(0)
 }
