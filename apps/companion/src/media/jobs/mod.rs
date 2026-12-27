@@ -4,7 +4,6 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -13,7 +12,13 @@ use serde::{Deserialize, Serialize};
 
 use super::engine::{self, DownloadPlan, JobControl, ProgressSink, CTL_CANCEL, CTL_PAUSE, CTL_STOP};
 
-const INDEX_FILE: &str = "downloads.json";
+
+mod store;
+#[cfg(test)]
+mod tests;
+
+use store::{load_persisted, open_in_shell, persist_index, sync_metrics, INDEX_FILE};
+
 const MAX_ACTIVE: usize = 2;
 const MAX_HISTORY: usize = 60;
 
@@ -41,18 +46,6 @@ pub struct JobSnapshot {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     pub created_at: u64,
-}
-
-#[derive(Serialize, Deserialize)]
-struct PersistedJob {
-    snapshot: JobSnapshot,
-    plan: DownloadPlan,
-}
-
-#[derive(Default, Serialize, Deserialize)]
-struct PersistedIndex {
-    seq: u64,
-    jobs: Vec<PersistedJob>,
 }
 
 struct JobEntry {
@@ -114,40 +107,7 @@ impl JobManager {
     }
 
     pub fn load(state_dir: Option<PathBuf>) -> Arc<Self> {
-        let mut inner = Inner {
-            jobs: HashMap::new(),
-            order: Vec::new(),
-            queue: VecDeque::new(),
-            active: HashSet::new(),
-        };
-        let mut next_seq = 1u64;
-
-        if let Some(dir) = &state_dir {
-            let _ = fs::create_dir_all(dir);
-            let index_path = dir.join(INDEX_FILE);
-            if let Ok(bytes) = fs::read(&index_path) {
-                match serde_json::from_slice::<PersistedIndex>(&bytes) {
-                    Ok(persisted) => {
-                        next_seq = persisted.seq.max(1);
-                        for mut item in persisted.jobs {
-                            if matches!(item.snapshot.status.as_str(), "queued" | "downloading") {
-                                item.snapshot.status = "paused".into();
-                                item.snapshot.stage = "Paused".into();
-                                item.snapshot.speed_bps = 0;
-                            }
-                            let id = item.snapshot.id.clone();
-                            inner.order.push(id.clone());
-                            inner.jobs.insert(id, make_entry(item.snapshot, item.plan));
-                        }
-                    }
-                    Err(_) => {
-                        // Keep corrupted index for recovery instead of silently overwriting.
-                        let _ = fs::copy(&index_path, index_path.with_extension("json.bak"));
-                    }
-                }
-            }
-        }
-
+        let (next_seq, inner) = load_persisted(state_dir.as_deref());
         Arc::new(Self {
             seq: AtomicU64::new(next_seq),
             state_dir,
@@ -174,23 +134,8 @@ impl JobManager {
     }
 
     fn persist_locked(&self, inner: &Inner) {
-        let Some(dir) = &self.state_dir else { return };
-        let jobs: Vec<PersistedJob> = inner
-            .order
-            .iter()
-            .filter_map(|id| {
-                let entry = inner.jobs.get(id)?;
-                Some(PersistedJob { snapshot: entry.snapshot.clone(), plan: entry.plan.clone() })
-            })
-            .collect();
-        let data = PersistedIndex { seq: self.seq.load(Ordering::Relaxed), jobs };
-        if let Ok(json) = serde_json::to_vec_pretty(&data) {
-            let _ = fs::create_dir_all(dir);
-            let path = dir.join(INDEX_FILE);
-            let tmp = path.with_extension("json.tmp");
-            if fs::write(&tmp, json).is_ok() {
-                let _ = fs::rename(&tmp, &path);
-            }
+        if let Some(dir) = &self.state_dir {
+            persist_index(dir, self.seq.load(Ordering::Relaxed), inner);
         }
     }
 
@@ -600,111 +545,3 @@ impl JobManager {
     }
 }
 
-fn sync_metrics(entry: &mut JobEntry) {
-    let dl = entry.downloaded.load(Ordering::Relaxed);
-    let tot = entry.total.load(Ordering::Relaxed);
-    let rec = entry.recorded_ms.load(Ordering::Relaxed) / 1000;
-    let elapsed = entry.last_sample.elapsed().as_secs_f64();
-    if elapsed >= 0.4 {
-        let delta = dl.saturating_sub(entry.last_bytes);
-        entry.snapshot.speed_bps = (delta as f64 / elapsed) as u64;
-        entry.last_bytes = dl;
-        entry.last_sample = Instant::now();
-    }
-    entry.snapshot.downloaded_bytes = dl;
-    entry.snapshot.total_bytes = tot;
-    entry.snapshot.recorded_secs = rec;
-    entry.snapshot.percent = if tot > 0 {
-        ((dl as f64 / tot as f64) * 100.0).clamp(0.0, 99.9) as f32
-    } else {
-        0.0
-    };
-    if let Ok(st) = entry.stage.lock() {
-        entry.snapshot.stage = st.clone();
-    }
-}
-
-fn open_in_shell(path: &Path, reveal: bool) -> Result<(), String> {
-    if reveal {
-        Command::new("explorer.exe")
-            .arg(format!("/select,{}", path.display()))
-            .spawn()
-            .map_err(|e| format!("Failed to open Explorer: {e}"))?;
-    } else {
-        Command::new("explorer.exe")
-            .arg(path)
-            .spawn()
-            .map_err(|e| format!("Failed to open path: {e}"))?;
-    }
-    Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn open_output_rejects_untracked_paths() {
-        let mgr = JobManager::new();
-        assert!(mgr.open_output("C:\\Windows\\System32\\calc.exe", false).is_err());
-    }
-
-    #[test]
-    fn persists_and_resets_interrupted_jobs_to_paused() {
-        let mut rnd = [0u8; 8];
-        let _ = getrandom::getrandom(&mut rnd);
-        let dir = std::env::temp_dir().join(format!("zenith-jobs-test-{:x}", u64::from_ne_bytes(rnd)));
-        fs::create_dir_all(&dir).unwrap();
-        let snap = JobSnapshot {
-            id: "j9".into(),
-            title: "Demo".into(),
-            url: "https://example.com/v.mp4".into(),
-            quality: "720p".into(),
-            output_format: "video".into(),
-            engine: "native".into(),
-            is_live: false,
-            status: "downloading".into(),
-            stage: "Downloading".into(),
-            downloaded_bytes: 512,
-            total_bytes: 1024,
-            speed_bps: 100,
-            percent: 50.0,
-            recorded_secs: 0,
-            output_path: None,
-            note: None,
-            error: None,
-            created_at: 1,
-        };
-        let plan = DownloadPlan {
-            url: "https://example.com/v.mp4".into(),
-            probe_id: None,
-            variant_id: None,
-            audio_id: None,
-            output_format: None,
-            title: "Demo".into(),
-            referer: None,
-            cookies: Some("secret=1".into()),
-            user_agent: None,
-            output_dir: dir.clone(),
-            force_ytdlp: false,
-            subtitles: Vec::new(),
-            staging_dir: Some(dir.join("partial").join("j9")),
-        };
-        let mgr = JobManager::load(Some(dir.clone()));
-        {
-            let mut inner = mgr.inner.lock().unwrap();
-            inner.order.push("j9".into());
-            inner.jobs.insert("j9".into(), make_entry(snap, plan));
-            mgr.persist_locked(&inner);
-        }
-        let raw = fs::read_to_string(dir.join(INDEX_FILE)).unwrap();
-        assert!(!raw.contains("secret=1"), "cookies must not be persisted to disk");
-
-        let reloaded = JobManager::load(Some(dir.clone()));
-        let list = reloaded.list();
-        assert_eq!(list.len(), 1);
-        assert_eq!(list[0].status, "paused");
-        assert_eq!(list[0].speed_bps, 0);
-        let _ = fs::remove_dir_all(&dir);
-    }
-}
