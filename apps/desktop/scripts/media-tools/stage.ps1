@@ -24,8 +24,20 @@ function Get-Artifact($Artifact) {
   if ($Offline) { throw "Missing or corrupt cached artifact for $($Artifact.url) at $path. Populate the cache without -Offline first." }
   Write-Host "Fetching $($Artifact.url)"
   $partial = "$path.$([guid]::NewGuid()).part"
+  $maxAttempts = 4
   try {
-    Invoke-WebRequest -UseBasicParsing -Uri $Artifact.url -OutFile $partial
+    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+      try {
+        Invoke-WebRequest -UseBasicParsing -Uri $Artifact.url -OutFile $partial
+        break
+      } catch {
+        if ([IO.File]::Exists($partial)) { [IO.File]::Delete($partial) }
+        if ($attempt -eq $maxAttempts) { throw }
+        $delaySec = [math]::Pow(2, $attempt)
+        Write-Warning "Download attempt $attempt/$maxAttempts failed for $($Artifact.url); retrying in ${delaySec}s..."
+        Start-Sleep -Seconds $delaySec
+      }
+    }
     if (-not (Test-Digest $partial $Artifact.sha256)) { throw "SHA256 mismatch for $($Artifact.url); refusing to stage it." }
     # A concurrent debug/release stage can have populated the same cache entry meanwhile.
     try { Move-Item -LiteralPath $partial -Destination $path -Force }
