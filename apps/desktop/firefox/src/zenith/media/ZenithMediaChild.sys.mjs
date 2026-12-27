@@ -2,12 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// Renders a compact IDM-style docked pill strictly ABOVE the playing <video> frame
-// (never as an overlay blocking video controls) with a click-to-open quality/format picker.
+// Renders a compact docked Download pill strictly ABOVE the playing <video> frame
+// (never blocking player controls) and opens the unified chrome Video Downloader panel
+// anchored near the pill when clicked.
 
 const MIN_VIDEO_W = 200;
 const MIN_VIDEO_H = 120;
-const PILL_GAP_PX = 4;
+const PILL_GAP_PX = 5;
 
 const SHADOW_CSS = `
 :host {
@@ -24,278 +25,93 @@ const SHADOW_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 10px 0 9px;
-  border-radius: 8px 8px 4px 4px;
+  height: 30px;
+  padding: 0 11px 0 9px;
+  border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(20, 21, 26, 0.92);
+  background: rgba(24, 24, 29, 0.92);
   color: #f4f5f8;
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
   user-select: none;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
-  backdrop-filter: blur(10px);
-  transition: background 120ms ease, border-color 120ms ease, opacity 140ms ease;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(12px);
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
 }
 .z-dock:hover {
-  background: rgba(30, 33, 44, 0.96);
-  border-color: rgba(112, 152, 255, 0.55);
+  background: rgba(34, 36, 44, 0.98);
+  border-color: rgba(56, 189, 248, 0.65);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  transform: translateY(-1px);
+}
+.z-dock:active {
+  transform: translateY(0);
 }
 .z-dock[hidden] {
   display: none;
 }
+.z-dock.is-light {
+  background: rgba(255, 255, 255, 0.94);
+  color: #18181b;
+  border-color: rgba(24, 24, 27, 0.14);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+}
+.z-dock.is-light:hover {
+  background: #ffffff;
+  border-color: rgba(14, 165, 233, 0.55);
+}
 .z-dock-ico {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #7aa2ff;
+  color: #0ea5e9;
   flex-shrink: 0;
+}
+.z-dock-ico svg {
+  width: 15px;
+  height: 15px;
+  display: block;
 }
 .z-dock-badge {
   font-size: 10px;
   font-weight: 700;
-  padding: 2px 5px;
+  padding: 2px 6px;
   border-radius: 999px;
-  background: rgba(79, 124, 255, 0.24);
-  color: #a7c2ff;
+  background: rgba(14, 165, 233, 0.22);
+  color: #7dd3fc;
 }
-.z-pop {
-  position: fixed;
-  pointer-events: auto;
-  width: 320px;
-  max-height: 430px;
-  display: flex;
-  flex-direction: column;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(20, 21, 26, 0.97);
-  color: #f4f5f8;
-  font-size: 12px;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52);
-  backdrop-filter: blur(14px);
-  overflow: hidden;
+.z-dock.is-light .z-dock-badge {
+  background: rgba(14, 165, 233, 0.14);
+  color: #0369a1;
 }
-.z-pop[hidden] {
-  display: none;
+.z-dock-badge.is-active {
+  background: rgba(34, 197, 94, 0.22);
+  color: #4ade80;
 }
-.z-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-.z-title {
-  font-size: 12px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.z-icon-btn {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: #a1a6b4;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-}
-.z-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-}
-.z-body {
-  padding: 10px 12px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-.z-seg {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  padding: 3px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-}
-.z-seg button {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: #b5bac7;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 5px 4px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.z-seg button.active {
-  background: #4f7cff;
-  color: #fff;
-}
-.z-label {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #8f96a6;
-  margin-bottom: 4px;
-}
-.z-select {
-  width: 100%;
-  padding: 6px 8px;
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: #14161c;
-  color: #f4f5f8;
-  font-size: 12px;
-}
-.z-list {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.z-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
-}
-.z-row-info {
-  min-width: 0;
-  flex: 1;
-}
-.z-row-main {
-  font-size: 12px;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.z-row-sub {
-  font-size: 10px;
-  color: #9ba1b0;
-}
-.z-btn {
-  appearance: none;
-  border: 0;
-  border-radius: 7px;
-  padding: 5px 10px;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  background: #4f7cff;
-  color: #fff;
-  flex-shrink: 0;
-}
-.z-btn:hover { filter: brightness(1.08); }
-.z-btn:disabled { opacity: 0.5; cursor: default; }
-.z-btn.sec {
-  background: rgba(255, 255, 255, 0.1);
-  color: #e4e7ee;
-}
-.z-btn.danger {
-  background: rgba(239, 68, 68, 0.2);
-  color: #fca5a5;
-}
-.z-note {
-  font-size: 11px;
-  line-height: 1.4;
-  color: #b4bac8;
-  padding: 6px 8px;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.05);
-}
-.z-note.warn {
-  color: #fcd34d;
-  background: rgba(245, 158, 11, 0.14);
-}
-.z-bar-track {
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  overflow: hidden;
-  margin-top: 4px;
-}
-.z-bar-fill {
-  height: 100%;
-  background: #4f7cff;
-  transition: width 180ms ease;
-}
-.z-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(0, 0, 0, 0.16);
-}
-.z-link {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: #9ba2b2;
-  font-size: 11px;
-  cursor: pointer;
-  padding: 2px 4px;
-  border-radius: 4px;
-}
-.z-link:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+.z-dock.is-light .z-dock-badge.is-active {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
 }
 `;
-
-function fmtBytes(b) {
-  if (!b || b <= 0) return "";
-  const units = ["B", "KB", "MB", "GB"];
-  let v = b;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v >= 10 || i === 0 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`;
-}
 
 export class ZenithMediaChild extends JSWindowActorChild {
   constructor() {
     super();
-    this.settings = { aboveVideoEnabled: true, hiddenHosts: [] };
+    this.settings = { aboveVideoEnabled: true, hiddenHosts: [], panelTheme: "auto" };
     this.streams = [];
-    this.subtitles = [];
-    this.playbackSeen = false;
     this.jobs = [];
-    this.helper = { connected: false, yt_dlp: false, ffmpeg: false };
     this.activeVideo = null;
-    this.popoverOpen = false;
-    this.selectedFormat = "video";
-    this.selectedAudio = "";
-    this.selectedSubUrls = new Set();
-    this.probeState = null; // { loading, error, probeId, engine, items, hint }
     this.hostEl = null;
     this.shadow = null;
     this.dockEl = null;
-    this.popEl = null;
     this.rafId = 0;
-    this.boundDocClick = null;
     this.boundReposition = null;
+    this.lastThumbVideo = null;
+    this.lastThumbUrl = "";
   }
 
   _host() {
@@ -315,16 +131,24 @@ export class ZenithMediaChild extends JSWindowActorChild {
     return true;
   }
 
+  _useLightTheme() {
+    const pref = this.settings?.panelTheme || "auto";
+    if (pref === "light") return true;
+    if (pref === "dark") return false;
+    try {
+      return Boolean(this.contentWindow?.matchMedia?.("(prefers-color-scheme: light)")?.matches);
+    } catch {
+      return false;
+    }
+  }
+
   async _syncState() {
     try {
       const state = await this.sendQuery("ZenithMedia:GetState", {});
       if (state) {
         this.settings = state.settings || this.settings;
         this.streams = state.streams || [];
-        this.subtitles = state.subtitles || [];
-        this.playbackSeen = Boolean(state.playbackSeen);
         this.jobs = state.jobs || [];
-        this.helper = state.helper || this.helper;
         this._refreshUi();
       }
     } catch {}
@@ -334,10 +158,7 @@ export class ZenithMediaChild extends JSWindowActorChild {
     if (msg.name === "ZenithMedia:StateUpdate" && msg.data) {
       this.settings = msg.data.settings || this.settings;
       this.streams = msg.data.streams || this.streams;
-      this.subtitles = msg.data.subtitles || this.subtitles;
-      this.playbackSeen = Boolean(msg.data.playbackSeen);
       this.jobs = msg.data.jobs || this.jobs;
-      this.helper = msg.data.helper || this.helper;
       this._refreshUi();
     }
   }
@@ -371,7 +192,7 @@ export class ZenithMediaChild extends JSWindowActorChild {
         break;
       }
       case "ended":
-        if (event.target === this.activeVideo && !this.popoverOpen) {
+        if (event.target === this.activeVideo) {
           this.activeVideo = this._findPlayingVideo();
           this._refreshUi();
         }
@@ -399,13 +220,93 @@ export class ZenithMediaChild extends JSWindowActorChild {
     return null;
   }
 
+  _captureThumbnail(video) {
+    if (!video) return "";
+    if (video.poster && /^https?:\/\//i.test(video.poster)) {
+      return video.poster;
+    }
+    if (this.lastThumbVideo === video && this.lastThumbUrl) {
+      return this.lastThumbUrl;
+    }
+    try {
+      const ogImg = this.document?.querySelector?.('meta[property="og:image"], meta[name="twitter:image"]')?.content;
+      if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+        const canvas = this.document.createElement("canvas");
+        const w = 240;
+        const h = Math.max(90, Math.min(180, Math.round((video.videoHeight / video.videoWidth) * w)));
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(video, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+          if (dataUrl && dataUrl.length < 90000) {
+            this.lastThumbVideo = video;
+            this.lastThumbUrl = dataUrl;
+            return dataUrl;
+          }
+        }
+      }
+      if (ogImg && /^https?:\/\//i.test(ogImg)) {
+        return ogImg;
+      }
+    } catch {
+      // Cross-origin canvas taint falls back cleanly to og:image or styled placeholder.
+      try {
+        const ogImg = this.document?.querySelector?.('meta[property="og:image"], meta[name="twitter:image"]')?.content;
+        if (ogImg && /^https?:\/\//i.test(ogImg)) return ogImg;
+      } catch {}
+    }
+    return "";
+  }
+
+  _extractVideoMeta(video) {
+    const src = video?.currentSrc || video?.src || "";
+    const dur = Number(video?.duration);
+    return {
+      src: /^https?:\/\//i.test(src) ? src : "",
+      pageUrl: this.contentWindow?.location?.href || "",
+      title: this.document?.title || "",
+      thumbnail: this._captureThumbnail(video),
+      duration: Number.isFinite(dur) && dur > 0 ? dur : 0,
+      width: Number(video?.videoWidth) || 0,
+      height: Number(video?.videoHeight) || 0,
+    };
+  }
+
   _notifyVideoDetected(video) {
     try {
-      const src = video.currentSrc || video.src || "";
-      this.sendAsyncMessage("ZenithMedia:VideoDetected", {
-        src: /^https?:\/\//i.test(src) ? src : "",
-        pageUrl: this.contentWindow?.location?.href || "",
-        title: this.document?.title || "",
+      this.sendAsyncMessage("ZenithMedia:VideoDetected", this._extractVideoMeta(video));
+    } catch {}
+  }
+
+  _openChromePanel() {
+    const rect = this.dockEl?.getBoundingClientRect();
+    // Compute coordinates relative to the top-level content viewport (handles iframes cleanly).
+    let offsetX = 0;
+    let offsetY = 0;
+    try {
+      let win = this.contentWindow;
+      while (win && win !== win.top) {
+        const frameRect = win.frameElement?.getBoundingClientRect();
+        if (!frameRect) break;
+        offsetX += frameRect.left;
+        offsetY += frameRect.top;
+        win = win.parent;
+      }
+    } catch {}
+    const anchor = rect
+      ? {
+          left: rect.left + offsetX,
+          top: rect.top + offsetY,
+          right: rect.right + offsetX,
+          bottom: rect.bottom + offsetY,
+        }
+      : null;
+    try {
+      this.sendAsyncMessage("ZenithMedia:OpenPanel", {
+        anchor,
+        videoMeta: this._extractVideoMeta(this.activeVideo),
       });
     } catch {}
   }
@@ -426,36 +327,22 @@ export class ZenithMediaChild extends JSWindowActorChild {
     dock.type = "button";
     dock.className = "z-dock";
     dock.hidden = true;
-    dock.title = "Download playing video with Zenith";
+    dock.title = "Open Zenith Video Downloader";
     dock.addEventListener("click", e => {
       e.preventDefault();
       e.stopPropagation();
-      this._togglePopover();
+      this._openChromePanel();
     });
 
-    const pop = doc.createElement("div");
-    pop.className = "z-pop";
-    pop.hidden = true;
-    pop.addEventListener("click", e => e.stopPropagation());
-
-    shadow.append(style, dock, pop);
+    shadow.append(style, dock);
     doc.documentElement.appendChild(host);
 
     this.hostEl = host;
     this.shadow = shadow;
     this.dockEl = dock;
-    this.popEl = pop;
 
-    if (!this.boundDocClick) {
-      this.boundDocClick = e => {
-        if (!this.popoverOpen) return;
-        const path = e.composedPath?.() || [];
-        if (path.includes(this.hostEl)) return;
-        this.popoverOpen = false;
-        this._refreshUi();
-      };
+    if (!this.boundReposition) {
       this.boundReposition = () => this._position();
-      doc.addEventListener("click", this.boundDocClick, true);
       this.contentWindow?.addEventListener("scroll", this.boundReposition, true);
       this.contentWindow?.addEventListener("resize", this.boundReposition, true);
     }
@@ -470,11 +357,10 @@ export class ZenithMediaChild extends JSWindowActorChild {
       }
       if (!this.activeVideo || !this._isAllowed()) {
         if (this.dockEl) this.dockEl.hidden = true;
-        if (this.popEl && !this.popoverOpen) this.popEl.hidden = true;
         return;
       }
       this._position();
-      if (!this.activeVideo.paused || this.popoverOpen) {
+      if (!this.activeVideo.paused) {
         this.rafId = this.contentWindow.requestAnimationFrame(tick);
       }
     };
@@ -496,134 +382,16 @@ export class ZenithMediaChild extends JSWindowActorChild {
 
     if (!visible) {
       this.dockEl.hidden = true;
-      if (this.popEl) this.popEl.hidden = true;
       return;
     }
 
     this.dockEl.hidden = false;
-    const pillW = this.dockEl.offsetWidth || 108;
-    const pillH = this.dockEl.offsetHeight || 28;
-    // Anchor strictly ABOVE the video frame (never over player controls).
-    // Only clamp to top viewport edge when the video itself touches y=0.
+    const pillW = this.dockEl.offsetWidth || 110;
+    const pillH = this.dockEl.offsetHeight || 30;
     const top = Math.max(4, Math.round(rect.top - pillH - PILL_GAP_PX));
     const left = Math.max(6, Math.min(vw - pillW - 6, Math.round(rect.right - pillW)));
     this.dockEl.style.top = `${top}px`;
     this.dockEl.style.left = `${left}px`;
-
-    if (this.popEl && this.popoverOpen) {
-      this.popEl.hidden = false;
-      const popW = 320;
-      const popH = Math.min(430, this.popEl.scrollHeight || 300);
-      const popLeft = Math.max(8, Math.min(vw - popW - 8, Math.round(rect.right - popW)));
-      const belowTop = top + pillH + 6;
-      const aboveTop = top - popH - 6;
-      const popTop =
-        belowTop + popH <= vh - 8
-          ? belowTop
-          : aboveTop >= 8
-          ? aboveTop
-          : Math.max(8, vh - popH - 8);
-      this.popEl.style.top = `${popTop}px`;
-      this.popEl.style.left = `${popLeft}px`;
-    } else if (this.popEl) {
-      this.popEl.hidden = true;
-    }
-  }
-
-  _togglePopover() {
-    this.popoverOpen = !this.popoverOpen;
-    if (this.popoverOpen) {
-      this._probeCurrent(false);
-    }
-    this._refreshUi();
-    this._startTracking();
-  }
-
-  _bestCandidateUrl() {
-    if (this.streams.length) return this.streams[0].url;
-    const src = this.activeVideo?.currentSrc || this.activeVideo?.src || "";
-    if (/^https?:\/\//i.test(src)) return src;
-    return this.contentWindow?.location?.href || "";
-  }
-
-  async _probeCurrent(preferYtdlp) {
-    const targetUrl = preferYtdlp
-      ? this.contentWindow?.location?.href || this._bestCandidateUrl()
-      : this._bestCandidateUrl();
-    if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
-      this.probeState = { loading: false, error: "No downloadable URL detected on this video.", items: [] };
-      this._renderPopover();
-      return;
-    }
-    this.probeState = { loading: true, error: "", items: [], hint: "" };
-    this._renderPopover();
-    const res = await this.sendQuery("ZenithMedia:Probe", {
-      url: targetUrl,
-      title: this.document?.title || "",
-      referer: this.contentWindow?.location?.href || "",
-      preferYtdlp,
-    });
-    if (!res?.ok) {
-      this.probeState = { loading: false, error: res?.error || "Could not inspect video", items: [] };
-    } else {
-      const pr = res.probe_result || {};
-      this.probeState = {
-        loading: false,
-        error: "",
-        probeId: pr.probe_id || "",
-        engine: pr.engine || "none",
-        items: pr.items || [],
-        hint: pr.hint || "",
-      };
-      this.selectedSubUrls = new Set();
-      const probedSubs = this.probeState.items[0]?.subtitles || [];
-      const defSub = probedSubs.find(s => s.default) || probedSubs[0];
-      if (defSub?.url) this.selectedSubUrls.add(defSub.url);
-    }
-    this._renderPopover();
-    this._position();
-  }
-
-  _mergedSubtitles(item) {
-    const out = [];
-    const seen = new Set();
-    for (const s of [...(item?.subtitles || []), ...(this.subtitles || [])]) {
-      if (!s?.url || seen.has(s.url)) continue;
-      seen.add(s.url);
-      out.push({
-        url: s.url,
-        lang: s.lang || "",
-        label: s.label || s.lang || `Subtitle ${out.length + 1}`,
-        default: Boolean(s.default),
-      });
-    }
-    return out.slice(0, 8);
-  }
-
-  async _startDownload(item, variant) {
-    const chosenSubs =
-      this.selectedFormat === "video"
-        ? this._mergedSubtitles(item)
-            .filter(s => this.selectedSubUrls.has(s.url))
-            .map(s => ({ url: s.url, lang: s.lang || null, label: s.label || null, default: s.default }))
-        : [];
-    const res = await this.sendQuery("ZenithMedia:StartDownload", {
-      url: item.url,
-      probeId: this.probeState?.probeId || null,
-      variantId: variant?.id || null,
-      audioId: this.selectedAudio || null,
-      outputFormat: this.selectedFormat,
-      title: item.title || this.document?.title || "Video",
-      qualityLabel: variant?.label || "Best",
-      referer: this.contentWindow?.location?.href || "",
-      forceYtdlp: item.kind === "ytdlp",
-      isLive: Boolean(item.is_live),
-      subtitles: chosenSubs,
-    });
-    if (!res?.ok && this.probeState) {
-      this.probeState.error = res?.error || "Failed to start download";
-    }
-    this._refreshUi();
   }
 
   _refreshUi() {
@@ -631,23 +399,37 @@ export class ZenithMediaChild extends JSWindowActorChild {
     if (!this.dockEl) return;
     if (!this._isAllowed() || !this.activeVideo || !this.activeVideo.isConnected) {
       this.dockEl.hidden = true;
-      if (this.popEl) this.popEl.hidden = true;
       return;
     }
     this._renderDock();
-    if (this.popoverOpen) {
-      this._renderPopover();
-    }
     this._position();
   }
 
   _renderDock() {
     const doc = this.document;
+    this.dockEl.classList.toggle("is-light", this._useLightTheme());
     this.dockEl.textContent = "";
 
+    const SVG_NS = "http://www.w3.org/2000/svg";
     const ico = doc.createElement("span");
     ico.className = "z-dock-ico";
-    ico.textContent = "↓";
+    const svg = doc.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 20 20");
+    svg.setAttribute("fill", "none");
+    const circle = doc.createElementNS(SVG_NS, "circle");
+    circle.setAttribute("cx", "10");
+    circle.setAttribute("cy", "10");
+    circle.setAttribute("r", "8.5");
+    circle.setAttribute("stroke", "currentColor");
+    circle.setAttribute("stroke-width", "1.6");
+    const path = doc.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", "M10 6.2v6.6m0 0-2.6-2.6M10 12.8l2.6-2.6");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.7");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.append(circle, path);
+    ico.appendChild(svg);
 
     const activeJob = this.jobs.find(j => j.status === "downloading");
     const label = doc.createElement("span");
@@ -656,283 +438,17 @@ export class ZenithMediaChild extends JSWindowActorChild {
 
     if (activeJob) {
       const badge = doc.createElement("span");
-      badge.className = "z-dock-badge";
+      badge.className = "z-dock-badge is-active";
       badge.textContent = activeJob.is_live
         ? `REC ${activeJob.recorded_secs || 0}s`
         : `${Math.round(activeJob.percent || 0)}%`;
       this.dockEl.appendChild(badge);
-    } else if (this.streams.length > 1) {
+    } else if (this.streams.length > 0) {
       const badge = doc.createElement("span");
       badge.className = "z-dock-badge";
       badge.textContent = String(this.streams.length);
       this.dockEl.appendChild(badge);
     }
-  }
-
-  _renderPopover() {
-    if (!this.popEl) return;
-    const doc = this.document;
-    this.popEl.textContent = "";
-
-    const head = doc.createElement("div");
-    head.className = "z-head";
-    const title = doc.createElement("div");
-    title.className = "z-title";
-    title.textContent = this.probeState?.items?.[0]?.title || this.document?.title || "Download Video";
-    const closeBtn = doc.createElement("button");
-    closeBtn.type = "button";
-    closeBtn.className = "z-icon-btn";
-    closeBtn.textContent = "×";
-    closeBtn.addEventListener("click", () => {
-      this.popoverOpen = false;
-      this._refreshUi();
-    });
-    head.append(title, closeBtn);
-
-    const body = doc.createElement("div");
-    body.className = "z-body";
-
-    // Output format segmented buttons.
-    const seg = doc.createElement("div");
-    seg.className = "z-seg";
-    for (const [val, lbl] of [
-      ["video", "Video"],
-      ["m4a", "M4A"],
-      ["mp3", "MP3"],
-      ["opus", "Opus"],
-    ]) {
-      const b = doc.createElement("button");
-      b.type = "button";
-      b.textContent = lbl;
-      if (this.selectedFormat === val) b.className = "active";
-      b.addEventListener("click", () => {
-        this.selectedFormat = val;
-        this._renderPopover();
-      });
-      seg.appendChild(b);
-    }
-    body.appendChild(seg);
-
-    // Probed item & qualities.
-    if (this.probeState?.loading) {
-      const note = doc.createElement("div");
-      note.className = "z-note";
-      note.textContent = "Inspecting available qualities and audio tracks...";
-      body.appendChild(note);
-    } else if (this.probeState?.error) {
-      const note = doc.createElement("div");
-      note.className = "z-note warn";
-      note.textContent = this.probeState.error;
-      body.appendChild(note);
-    } else if (this.probeState?.items?.length) {
-      const item = this.probeState.items[0];
-      if (item.protected) {
-        const note = doc.createElement("div");
-        note.className = "z-note warn";
-        note.textContent = item.note || "DRM-protected video cannot be downloaded.";
-        body.appendChild(note);
-      } else {
-        if (item.audio_tracks?.length) {
-          const wrap = doc.createElement("div");
-          const lbl = doc.createElement("div");
-          lbl.className = "z-label";
-          lbl.textContent = "Audio Track";
-          const sel = doc.createElement("select");
-          sel.className = "z-select";
-          const defOpt = doc.createElement("option");
-          defOpt.value = "";
-          defOpt.textContent = "Default audio";
-          sel.appendChild(defOpt);
-          for (const a of item.audio_tracks) {
-            const opt = doc.createElement("option");
-            opt.value = a.id;
-            opt.textContent = a.label;
-            if (this.selectedAudio === a.id) opt.selected = true;
-            sel.appendChild(opt);
-          }
-          sel.addEventListener("change", () => {
-            this.selectedAudio = sel.value;
-          });
-          wrap.append(lbl, sel);
-          body.appendChild(wrap);
-        }
-
-        const subs = this.selectedFormat === "video" ? this._mergedSubtitles(item) : [];
-        if (subs.length) {
-          const sWrap = doc.createElement("div");
-          const sLbl = doc.createElement("div");
-          sLbl.className = "z-label";
-          sLbl.textContent = "Subtitles";
-          sWrap.appendChild(sLbl);
-          const sList = doc.createElement("div");
-          sList.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;";
-          for (const s of subs) {
-            const lbl = doc.createElement("label");
-            lbl.style.cssText = "display:flex;align-items:center;gap:4px;font-size:11px;color:#d6dae5;cursor:pointer;";
-            const cb = doc.createElement("input");
-            cb.type = "checkbox";
-            cb.checked = this.selectedSubUrls.has(s.url);
-            cb.addEventListener("change", () => {
-              if (cb.checked) this.selectedSubUrls.add(s.url);
-              else this.selectedSubUrls.delete(s.url);
-            });
-            lbl.append(cb, doc.createTextNode(s.label || s.lang || "Subtitle"));
-            sList.appendChild(lbl);
-          }
-          sWrap.appendChild(sList);
-          body.appendChild(sWrap);
-        }
-
-        const list = doc.createElement("div");
-        list.className = "z-list";
-        const choices = item.variants?.length
-          ? item.variants
-          : [{ id: "", label: item.is_live ? "Record Live Stream" : "Best Quality", size_bytes: item.size_bytes }];
-        for (const v of choices.slice(0, 8)) {
-          const row = doc.createElement("div");
-          row.className = "z-row";
-          const info = doc.createElement("div");
-          info.className = "z-row-info";
-          const main = doc.createElement("div");
-          main.className = "z-row-main";
-          main.textContent = v.label;
-          const sub = doc.createElement("div");
-          sub.className = "z-row-sub";
-          sub.textContent = [
-            item.kind.toUpperCase(),
-            this.selectedFormat === "video" ? item.ext?.toUpperCase() : this.selectedFormat.toUpperCase(),
-            fmtBytes(v.size_bytes),
-          ]
-            .filter(Boolean)
-            .join(" · ");
-          info.append(main, sub);
-
-          const dl = doc.createElement("button");
-          dl.type = "button";
-          dl.className = "z-btn";
-          dl.textContent = item.is_live ? "Record" : "Download";
-          dl.addEventListener("click", () => this._startDownload(item, v));
-          row.append(info, dl);
-          list.appendChild(row);
-        }
-        body.appendChild(list);
-      }
-    } else if (this.probeState?.hint) {
-      const note = doc.createElement("div");
-      note.className = "z-note";
-      note.textContent = this.probeState.hint;
-      body.appendChild(note);
-    } else if (this.playbackSeen && !this.streams.length) {
-      const note = doc.createElement("div");
-      note.className = "z-note";
-      note.textContent = "Playback detected, but no direct stream URL was captured. Try More formats (yt-dlp).";
-      body.appendChild(note);
-    }
-
-    // Active / latest job summary inside popover.
-    const latestJob = this.jobs[0];
-    if (latestJob && ["queued", "downloading", "paused", "completed", "failed"].includes(latestJob.status)) {
-      const jWrap = doc.createElement("div");
-      const jLbl = doc.createElement("div");
-      jLbl.className = "z-label";
-      jLbl.textContent = "Latest Download";
-      const jRow = doc.createElement("div");
-      jRow.className = "z-row";
-      const jInfo = doc.createElement("div");
-      jInfo.className = "z-row-info";
-      const jMain = doc.createElement("div");
-      jMain.className = "z-row-main";
-      jMain.textContent = latestJob.title;
-      const jSub = doc.createElement("div");
-      jSub.className = "z-row-sub";
-      jSub.textContent =
-        latestJob.status === "downloading"
-          ? `${latestJob.stage} · ${latestJob.is_live ? `${latestJob.recorded_secs}s` : `${Math.round(latestJob.percent)}%`}`
-          : latestJob.status === "queued"
-          ? "Queued"
-          : latestJob.status === "paused"
-          ? `Paused · ${Math.round(latestJob.percent || 0)}%`
-          : latestJob.status === "completed"
-          ? latestJob.note || "Saved to Downloads"
-          : latestJob.error || "Failed";
-      jInfo.append(jMain, jSub);
-      if (latestJob.status === "downloading" || (latestJob.status === "paused" && latestJob.percent > 0)) {
-        const track = doc.createElement("div");
-        track.className = "z-bar-track";
-        const fill = doc.createElement("div");
-        fill.className = "z-bar-fill";
-        fill.style.width = `${Math.max(4, Math.min(100, latestJob.percent || 12))}%`;
-        if (latestJob.status === "paused") fill.style.opacity = "0.55";
-        track.appendChild(fill);
-        jInfo.appendChild(track);
-      }
-      jRow.appendChild(jInfo);
-
-      if (latestJob.status === "downloading" && latestJob.is_live) {
-        const stopBtn = doc.createElement("button");
-        stopBtn.type = "button";
-        stopBtn.className = "z-btn sec";
-        stopBtn.textContent = "Stop";
-        stopBtn.addEventListener("click", () =>
-          this.sendQuery("ZenithMedia:JobAction", { cmd: "stop_recording", params: { id: latestJob.id } })
-        );
-        jRow.appendChild(stopBtn);
-      } else if (latestJob.status === "downloading") {
-        const pauseBtn = doc.createElement("button");
-        pauseBtn.type = "button";
-        pauseBtn.className = "z-btn sec";
-        pauseBtn.textContent = "Pause";
-        pauseBtn.addEventListener("click", () =>
-          this.sendQuery("ZenithMedia:JobAction", { cmd: "pause_job", params: { id: latestJob.id } })
-        );
-        jRow.appendChild(pauseBtn);
-      } else if (latestJob.status === "paused" || latestJob.status === "failed") {
-        const resumeBtn = doc.createElement("button");
-        resumeBtn.type = "button";
-        resumeBtn.className = "z-btn";
-        resumeBtn.textContent = "Resume";
-        resumeBtn.addEventListener("click", () =>
-          this.sendQuery("ZenithMedia:JobAction", { cmd: "resume_job", params: { id: latestJob.id } })
-        );
-        jRow.appendChild(resumeBtn);
-      } else if (latestJob.status === "completed" && latestJob.output_path) {
-        const openBtn = doc.createElement("button");
-        openBtn.type = "button";
-        openBtn.className = "z-btn sec";
-        openBtn.textContent = "Folder";
-        openBtn.addEventListener("click", () =>
-          this.sendQuery("ZenithMedia:JobAction", {
-            cmd: "open_path",
-            params: { path: latestJob.output_path, reveal: true },
-          })
-        );
-        jRow.appendChild(openBtn);
-      }
-      jWrap.append(jLbl, jRow);
-      body.appendChild(jWrap);
-    }
-
-    const foot = doc.createElement("div");
-    foot.className = "z-foot";
-
-    const host = this._host();
-    const hideBtn = doc.createElement("button");
-    hideBtn.type = "button";
-    hideBtn.className = "z-link";
-    hideBtn.textContent = host ? `Hide on ${host}` : "Hide on this site";
-    hideBtn.addEventListener("click", () => {
-      this.popoverOpen = false;
-      this.sendAsyncMessage("ZenithMedia:HideHost", { host });
-    });
-
-    const moreBtn = doc.createElement("button");
-    moreBtn.type = "button";
-    moreBtn.className = "z-link";
-    moreBtn.textContent = this.probeState?.engine === "ytdlp" ? "Re-scan" : "More formats (yt-dlp)";
-    moreBtn.addEventListener("click", () => this._probeCurrent(true));
-
-    foot.append(hideBtn, moreBtn);
-    this.popEl.append(head, body, foot);
   }
 
   didDestroy() {
@@ -941,9 +457,8 @@ export class ZenithMediaChild extends JSWindowActorChild {
         this.contentWindow.cancelAnimationFrame(this.rafId);
       } catch {}
     }
-    if (this.boundDocClick) {
+    if (this.boundReposition) {
       try {
-        this.document?.removeEventListener("click", this.boundDocClick, true);
         this.contentWindow?.removeEventListener("scroll", this.boundReposition, true);
         this.contentWindow?.removeEventListener("resize", this.boundReposition, true);
       } catch {}

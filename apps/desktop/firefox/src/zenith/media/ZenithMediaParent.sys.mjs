@@ -18,11 +18,12 @@ export class ZenithMediaParent extends JSWindowActorParent {
     const browserId = topBc?.browserId || 0;
     const userContextId = this.browsingContext?.originAttributes?.userContextId || 0;
     const pageUrl = topBc?.currentWindowGlobal?.documentURI?.spec || "";
-    return { browserId, userContextId, pageUrl };
+    const browser = topBc?.embedderElement || null;
+    return { browserId, userContextId, pageUrl, browser };
   }
 
   async receiveMessage(msg) {
-    const { browserId, userContextId, pageUrl } = this._tabMeta();
+    const { browserId, pageUrl, browser } = this._tabMeta();
     const data = msg.data || {};
 
     switch (msg.name) {
@@ -39,15 +40,26 @@ export class ZenithMediaParent extends JSWindowActorParent {
       case "ZenithMedia:VideoDetected":
         if (browserId) {
           ZenithMediaService.markPlaybackSeen(browserId);
+          ZenithMediaService.recordVideoMeta(browserId, {
+            src: /^https?:\/\//i.test(data.src || "") ? data.src : "",
+            title: data.title || "",
+            thumbnail: data.thumbnail || "",
+            duration: data.duration || 0,
+            width: data.width || 0,
+            height: data.height || 0,
+          });
         }
         if (browserId && data.src && /^https?:\/\//i.test(data.src)) {
           ZenithMediaService.recordStream(browserId, {
             url: data.src,
             title: data.title || "",
+            thumbnail: data.thumbnail || "",
+            duration: data.duration || 0,
+            width: data.width || 0,
+            height: data.height || 0,
             source: "video-element",
           });
         } else if (browserId && data.pageUrl && /^https?:\/\//i.test(data.pageUrl)) {
-          // Notify chrome windows that an active playing <video> exists on this tab (e.g. blob/MSE).
           ZenithMediaService._notifyWindows();
         }
         return {
@@ -56,49 +68,31 @@ export class ZenithMediaParent extends JSWindowActorParent {
           playbackSeen: ZenithMediaService.hasPlaybackSeen(browserId),
         };
 
+      case "ZenithMedia:OpenPanel": {
+        if (browserId && data.videoMeta) {
+          ZenithMediaService.recordVideoMeta(browserId, data.videoMeta);
+        }
+        const win = browser?.ownerGlobal;
+        if (win?.ZenithMediaHeader?.openPanelFromVideo) {
+          let chromeAnchor = null;
+          if (data.anchor && browser?.getBoundingClientRect) {
+            const bRect = browser.getBoundingClientRect();
+            const zoom = Number(browser.fullZoom) || 1;
+            chromeAnchor = {
+              left: Math.round(bRect.left + data.anchor.left * zoom),
+              top: Math.round(bRect.top + data.anchor.top * zoom),
+              right: Math.round(bRect.left + data.anchor.right * zoom),
+              bottom: Math.round(bRect.top + data.anchor.bottom * zoom),
+            };
+          }
+          win.ZenithMediaHeader.openPanelFromVideo(chromeAnchor, data.videoMeta || null);
+        }
+        return { ok: true };
+      }
+
       case "ZenithMedia:HideHost":
         ZenithMediaService.hideHost(data.host);
         return { ok: true };
-
-      case "ZenithMedia:Probe":
-        try {
-          return await ZenithMediaService.probeUrl({
-            url: data.url || pageUrl,
-            title: data.title,
-            referer: data.referer || pageUrl,
-            userContextId,
-            preferYtdlp: Boolean(data.preferYtdlp),
-          });
-        } catch (err) {
-          return { ok: false, error: err?.message || String(err) };
-        }
-
-      case "ZenithMedia:StartDownload":
-        try {
-          return await ZenithMediaService.startDownload({
-            url: data.url,
-            probeId: data.probeId,
-            variantId: data.variantId,
-            audioId: data.audioId,
-            outputFormat: data.outputFormat,
-            title: data.title,
-            qualityLabel: data.qualityLabel,
-            referer: data.referer || pageUrl,
-            userContextId,
-            forceYtdlp: Boolean(data.forceYtdlp),
-            isLive: Boolean(data.isLive),
-            subtitles: Array.isArray(data.subtitles) ? data.subtitles : [],
-          });
-        } catch (err) {
-          return { ok: false, error: err?.message || String(err) };
-        }
-
-      case "ZenithMedia:JobAction":
-        try {
-          return await ZenithMediaService.jobAction(data.cmd, data.params || {});
-        } catch (err) {
-          return { ok: false, error: err?.message || String(err) };
-        }
 
       default:
         return null;

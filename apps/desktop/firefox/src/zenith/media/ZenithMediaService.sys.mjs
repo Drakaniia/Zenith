@@ -4,8 +4,15 @@
 
 import { Subprocess } from "resource://gre/modules/Subprocess.sys.mjs";
 
+const PREF_BRANCH = "zenith.media.";
 const PREF_ABOVE_VIDEO = "zenith.media.aboveVideoEnabled";
 const PREF_HIDDEN_HOSTS = "zenith.media.hiddenHosts";
+const PREF_DOWNLOAD_DIR = "zenith.media.downloadDir";
+const PREF_MAX_CONCURRENT = "zenith.media.maxConcurrent";
+const PREF_PREFERRED_QUALITY = "zenith.media.preferredQuality";
+const PREF_PREFERRED_CONTAINER = "zenith.media.preferredContainer";
+const PREF_AUTO_SUBTITLES = "zenith.media.autoSubtitles";
+const PREF_PANEL_THEME = "zenith.media.panelTheme";
 
 const STREAM_URL_RE = /\.(m3u8|m3u|mpd|mp4|webm|m4v|mov|m4a|mp3|opus|vtt|srt)(\?|$)/i;
 const STREAM_MIME_RE =
@@ -19,8 +26,9 @@ const MAX_STREAMS_PER_TAB = 24;
 const MAX_SUBS_PER_TAB = 8;
 
 class HelperClient {
-  constructor(onEvent) {
+  constructor(onEvent, getConfig) {
     this.onEvent = onEvent;
+    this.getConfig = getConfig;
     this.proc = null;
     this.startPromise = null;
     this.pending = new Map();
@@ -38,7 +46,6 @@ class HelperClient {
     const candidates = [];
     try {
       const exeDir = PathUtils.parent(Services.dirsvc.get("XREExeF", Ci.nsIFile).path);
-      // Walk up through bin/dist/objdir/engine/desktop/apps to repo root during local dev.
       let cur = exeDir;
       for (let i = 0; i < 10; i++) {
         candidates.push(PathUtils.join(cur, "zenith-helper.exe"));
@@ -101,7 +108,6 @@ class HelperClient {
         this.status.connected = true;
         this._readLoop(proc);
         this._drainStderr(proc);
-        // Subscribe for real-time job_update push frames.
         const sub = await this._sendRaw({ cmd: "subscribe" });
         if (sub?.ok) {
           this.status.yt_dlp = Boolean(sub.yt_dlp);
@@ -110,6 +116,15 @@ class HelperClient {
           if (Array.isArray(sub.jobs)) {
             this.onEvent({ event: "jobs_snapshot", jobs: sub.jobs, status: { ...this.status } });
           }
+        }
+        const cfg = this.getConfig?.();
+        if (cfg) {
+          const res = await this._sendRaw({
+            cmd: "set_config",
+            max_concurrent: cfg.maxConcurrent,
+            download_dir: cfg.downloadDir,
+          });
+          if (res?.download_dir) this.status.download_dir = res.download_dir;
         }
         return proc;
       } catch (err) {
@@ -236,7 +251,12 @@ function classifyStream(url, mime) {
     return "hls";
   }
   if (cleanUrl.endsWith(".mpd") || lowMime.includes("dash+xml")) return "dash";
-  if (cleanUrl.endsWith(".vtt") || cleanUrl.endsWith(".srt") || lowMime === "text/vtt" || lowMime === "application/x-subrip") {
+  if (
+    cleanUrl.endsWith(".vtt") ||
+    cleanUrl.endsWith(".srt") ||
+    lowMime === "text/vtt" ||
+    lowMime === "application/x-subrip"
+  ) {
     return "subtitle";
   }
   if (lowMime.startsWith("audio/") || /\.(m4a|mp3|opus|ogg)$/.test(cleanUrl)) return "audio";
@@ -261,14 +281,19 @@ function streamPriority(kind) {
 class ZenithMediaServiceImpl {
   constructor() {
     this.initialized = false;
-    this.tabStreams = new Map(); // browserId -> Array<{ url, kind, mime, size, title, source, ts }>
+    this.tabStreams = new Map(); // browserId -> Array<{ url, kind, mime, size, title, thumbnail, duration, width, height, source, ts }>
     this.tabSubtitles = new Map(); // browserId -> Array<{ url, lang, label, default, ts }>
+    this.tabVideoMeta = new Map(); // browserId -> { src, title, thumbnail, duration, width, height, ts }
     this.tabPlaybackSeen = new Set(); // Set<browserId>
     this.jobs = [];
     this.windows = new Set();
     this.actors = new Set();
-    this.helper = new HelperClient(ev => this._onHelperEvent(ev));
+    this.helper = new HelperClient(
+      ev => this._onHelperEvent(ev),
+      () => this.getSettings()
+    );
     this._httpObserver = null;
+    this._prefObserver = null;
     this._quitObserver = null;
   }
 
@@ -311,17 +336,27 @@ class ZenithMediaServiceImpl {
     };
     Services.obs.addObserver(this._httpObserver, "http-on-examine-response");
 
+    this._prefObserver = {
+      observe: (_subject, _topic, data) => {
+        if (data === PREF_MAX_CONCURRENT || data === PREF_DOWNLOAD_DIR) {
+          this.syncHelperConfig();
+        }
+        this._broadcastAll();
+      },
+    };
+    Services.prefs.addObserver(PREF_BRANCH, this._prefObserver);
+
     this._quitObserver = {
       observe: () => {
         this.helper.shutdown();
         try {
           Services.obs.removeObserver(this._httpObserver, "http-on-examine-response");
+          Services.prefs.removeObserver(PREF_BRANCH, this._prefObserver);
         } catch {}
       },
     };
     Services.obs.addObserver(this._quitObserver, "quit-application-granted");
 
-    // Warm helper asynchronously so header shows helper status immediately.
     this.helper.ensureStarted().then(() => this._broadcastAll()).catch(() => {});
   }
 
@@ -348,12 +383,69 @@ class ZenithMediaServiceImpl {
       const parsed = JSON.parse(Services.prefs.getStringPref(PREF_HIDDEN_HOSTS, "[]"));
       if (Array.isArray(parsed)) hiddenHosts = parsed.map(h => normalizeHost(h)).filter(Boolean);
     } catch {}
-    return { aboveVideoEnabled, hiddenHosts };
+    let downloadDir = "";
+    try {
+      downloadDir = Services.prefs.getStringPref(PREF_DOWNLOAD_DIR, "").trim();
+    } catch {}
+    let maxConcurrent = 2;
+    try {
+      maxConcurrent = Math.max(1, Math.min(5, Services.prefs.getIntPref(PREF_MAX_CONCURRENT, 2)));
+    } catch {}
+    let preferredQuality = "best";
+    try {
+      preferredQuality = Services.prefs.getStringPref(PREF_PREFERRED_QUALITY, "best") || "best";
+    } catch {}
+    let preferredContainer = "auto";
+    try {
+      preferredContainer = Services.prefs.getStringPref(PREF_PREFERRED_CONTAINER, "auto") || "auto";
+    } catch {}
+    let autoSubtitles = false;
+    try {
+      autoSubtitles = Services.prefs.getBoolPref(PREF_AUTO_SUBTITLES, false);
+    } catch {}
+    let panelTheme = "auto";
+    try {
+      panelTheme = Services.prefs.getStringPref(PREF_PANEL_THEME, "auto") || "auto";
+    } catch {}
+    return {
+      aboveVideoEnabled,
+      hiddenHosts,
+      downloadDir,
+      maxConcurrent,
+      preferredQuality,
+      preferredContainer,
+      autoSubtitles,
+      panelTheme,
+    };
   }
 
   setAboveVideoEnabled(enabled) {
     Services.prefs.setBoolPref(PREF_ABOVE_VIDEO, Boolean(enabled));
-    this._broadcastAll();
+  }
+
+  setPanelTheme(theme) {
+    const valid = ["auto", "light", "dark"].includes(theme) ? theme : "auto";
+    Services.prefs.setStringPref(PREF_PANEL_THEME, valid);
+  }
+
+  setDownloadDir(dir) {
+    Services.prefs.setStringPref(PREF_DOWNLOAD_DIR, String(dir || "").trim());
+  }
+
+  async syncHelperConfig() {
+    if (!this.helper.proc) return;
+    const s = this.getSettings();
+    try {
+      const res = await this.helper.call({
+        cmd: "set_config",
+        max_concurrent: s.maxConcurrent,
+        download_dir: s.downloadDir,
+      });
+      if (res?.download_dir) {
+        this.helper.status.download_dir = res.download_dir;
+        this._notifyWindows();
+      }
+    } catch {}
   }
 
   hideHost(host) {
@@ -364,20 +456,48 @@ class ZenithMediaServiceImpl {
       settings.hiddenHosts.push(h);
       Services.prefs.setStringPref(PREF_HIDDEN_HOSTS, JSON.stringify(settings.hiddenHosts));
     }
-    this._broadcastAll();
   }
 
   unhideHost(host) {
     const h = normalizeHost(host);
+    if (!h) return;
     const settings = this.getSettings();
     const next = settings.hiddenHosts.filter(x => x !== h);
     Services.prefs.setStringPref(PREF_HIDDEN_HOSTS, JSON.stringify(next));
-    this._broadcastAll();
   }
 
   getStreams(browserId) {
     if (!browserId) return [];
-    return (this.tabStreams.get(browserId) || []).slice();
+    const meta = this.tabVideoMeta.get(browserId) || null;
+    return (this.tabStreams.get(browserId) || []).map(item => ({
+      ...item,
+      thumbnail: item.thumbnail || meta?.thumbnail || "",
+      duration: item.duration || meta?.duration || 0,
+      width: item.width || meta?.width || 0,
+      height: item.height || meta?.height || 0,
+      title: item.title || meta?.title || "",
+    }));
+  }
+
+  getVideoMeta(browserId) {
+    if (!browserId) return null;
+    return this.tabVideoMeta.get(browserId) || null;
+  }
+
+  recordVideoMeta(browserId, meta) {
+    if (!browserId || !meta) return;
+    const prev = this.tabVideoMeta.get(browserId) || {};
+    const next = {
+      src: meta.src || prev.src || "",
+      title: meta.title || prev.title || "",
+      thumbnail: meta.thumbnail || prev.thumbnail || "",
+      duration: Number(meta.duration) > 0 ? Number(meta.duration) : prev.duration || 0,
+      width: Number(meta.width) > 0 ? Number(meta.width) : prev.width || 0,
+      height: Number(meta.height) > 0 ? Number(meta.height) : prev.height || 0,
+      ts: Date.now(),
+    };
+    this.tabVideoMeta.set(browserId, next);
+    this._notifyWindows();
   }
 
   getSubtitles(browserId) {
@@ -400,6 +520,7 @@ class ZenithMediaServiceImpl {
     const changed =
       this.tabStreams.delete(browserId) |
       this.tabSubtitles.delete(browserId) |
+      this.tabVideoMeta.delete(browserId) |
       this.tabPlaybackSeen.delete(browserId);
     if (changed) {
       this._notifyWindows();
@@ -432,6 +553,10 @@ class ZenithMediaServiceImpl {
         ...prev,
         ...entry,
         title: entry.title || prev.title || "",
+        thumbnail: entry.thumbnail || prev.thumbnail || "",
+        duration: entry.duration || prev.duration || 0,
+        width: entry.width || prev.width || 0,
+        height: entry.height || prev.height || 0,
         size: entry.size || prev.size || 0,
         ts: Date.now(),
       };
@@ -442,6 +567,10 @@ class ZenithMediaServiceImpl {
         mime: entry.mime || "",
         size: entry.size || 0,
         title: entry.title || "",
+        thumbnail: entry.thumbnail || "",
+        duration: entry.duration || 0,
+        width: entry.width || 0,
+        height: entry.height || 0,
         source: entry.source || "network",
         ts: Date.now(),
       });
@@ -468,7 +597,6 @@ class ZenithMediaServiceImpl {
       } catch {}
       const cleanMime = ct.split(";")[0].trim().toLowerCase();
 
-      // Track playback traffic (segments, custom manifests, media streams) even if not directly downloadable.
       if (PLAYBACK_TRAFFIC_RE.test(url) || cleanMime.startsWith("video/") || cleanMime.startsWith("audio/")) {
         this.markPlaybackSeen(browserId);
       }
@@ -488,7 +616,6 @@ class ZenithMediaServiceImpl {
       try {
         if (channel.contentLength > 0) size = channel.contentLength;
       } catch {}
-      // Ignore tiny tracking/icon video files under 16 KB unless it is a manifest.
       if (kind !== "hls" && kind !== "dash" && size > 0 && size < 16384) return;
 
       this.recordStream(browserId, {
@@ -541,7 +668,9 @@ class ZenithMediaServiceImpl {
   }
 
   async probeUrl({ url, title, referer, userContextId = 0, preferYtdlp = false }) {
-    const cookies = this.getCookiesForUrl(url, userContextId) || (referer ? this.getCookiesForUrl(referer, userContextId) : null);
+    const cookies =
+      this.getCookiesForUrl(url, userContextId) ||
+      (referer ? this.getCookiesForUrl(referer, userContextId) : null);
     const res = await this.helper.call({
       cmd: "probe_url",
       url,
@@ -565,6 +694,7 @@ class ZenithMediaServiceImpl {
     variantId,
     audioId,
     outputFormat,
+    outputDir,
     title,
     qualityLabel,
     referer,
@@ -572,8 +702,17 @@ class ZenithMediaServiceImpl {
     forceYtdlp = false,
     isLive = false,
     subtitles = [],
+    thumbnail = null,
+    duration = null,
+    ext = null,
+    width = null,
+    height = null,
   }) {
-    const cookies = this.getCookiesForUrl(url, userContextId) || (referer ? this.getCookiesForUrl(referer, userContextId) : null);
+    const cookies =
+      this.getCookiesForUrl(url, userContextId) ||
+      (referer ? this.getCookiesForUrl(referer, userContextId) : null);
+    const configuredDir = this.getSettings().downloadDir;
+    const effectiveDir = (outputDir && outputDir.trim()) || configuredDir || null;
     const res = await this.helper.call({
       cmd: "start_download",
       url,
@@ -581,6 +720,7 @@ class ZenithMediaServiceImpl {
       variant_id: variantId || null,
       audio_id: audioId || null,
       output_format: outputFormat && outputFormat !== "video" ? outputFormat : null,
+      output_dir: effectiveDir,
       title: title || "Video",
       quality_label: qualityLabel || "Best",
       referer: referer || null,
@@ -589,6 +729,11 @@ class ZenithMediaServiceImpl {
       force_ytdlp: Boolean(forceYtdlp),
       is_live: Boolean(isLive),
       subtitles: Array.isArray(subtitles) ? subtitles : [],
+      thumbnail: thumbnail || null,
+      duration: Number(duration) > 0 ? Number(duration) : null,
+      ext: ext || null,
+      width: Number(width) > 0 ? Number(width) : null,
+      height: Number(height) > 0 ? Number(height) : null,
     });
     if (res?.job) {
       this._upsertJob(res.job);

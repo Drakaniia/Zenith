@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 const HIDDEN_HOSTS_PREF = "zenith.media.hiddenHosts";
+const DOWNLOAD_DIR_PREF = "zenith.media.downloadDir";
 
 export class ZenithSettingsMedia {
   #win;
@@ -13,24 +14,71 @@ export class ZenithSettingsMedia {
 
   init() {
     this.#renderHelperStatus();
+    this.#initDownloadDirControls();
+    this.#win.watchPrefs([DOWNLOAD_DIR_PREF], () => this.#renderDownloadDir());
     this.#win.watchPrefs([HIDDEN_HOSTS_PREF], () => this.#renderHiddenHosts());
+  }
+
+  #getService() {
+    try {
+      const { ZenithMediaService } = ChromeUtils.importESModule(
+        "resource://zenith/media/ZenithMediaService.sys.mjs"
+      );
+      return ZenithMediaService;
+    } catch {
+      return null;
+    }
   }
 
   #renderHelperStatus() {
     const el = document.getElementById("zenith-settings-media-helper");
     if (!el) return;
-    try {
-      const { ZenithMediaService } = ChromeUtils.importESModule(
-        "resource://zenith/media/ZenithMediaService.sys.mjs"
-      );
-      const status = ZenithMediaService.getHelperStatus();
-      if (status.connected) {
-        el.textContent = `Connected (yt-dlp: ${status.yt_dlp ? "yes" : "no"}, ffmpeg: ${status.ffmpeg ? "yes" : "no"})`;
-      } else {
-        el.textContent = status.error || "Not connected (runs on demand)";
-      }
-    } catch {
+    const svc = this.#getService();
+    if (!svc) {
       el.textContent = "Unavailable";
+      return;
+    }
+    const status = svc.getHelperStatus();
+    if (status.connected) {
+      el.textContent = `Connected (yt-dlp: ${status.yt_dlp ? "yes" : "no"}, ffmpeg: ${status.ffmpeg ? "yes" : "no"})`;
+    } else {
+      el.textContent = status.error || "Not connected (runs on demand)";
+    }
+  }
+
+  #initDownloadDirControls() {
+    const chooseBtn = document.getElementById("zenith-settings-media-choose-dir");
+    const resetBtn = document.getElementById("zenith-settings-media-reset-dir");
+    chooseBtn?.addEventListener("click", async () => {
+      try {
+        const fp = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+        fp.init(window.browsingContext, "Choose Video Download Folder", Ci.nsIFilePicker.modeGetFolder);
+        const rv = await new Promise(resolve => fp.open(resolve));
+        if (rv === Ci.nsIFilePicker.returnOK && fp.file?.path) {
+          Services.prefs.setStringPref(DOWNLOAD_DIR_PREF, fp.file.path);
+        }
+      } catch {}
+    });
+    resetBtn?.addEventListener("click", () => {
+      Services.prefs.setStringPref(DOWNLOAD_DIR_PREF, "");
+    });
+  }
+
+  #renderDownloadDir() {
+    const label = document.getElementById("zenith-settings-media-download-dir");
+    const resetBtn = document.getElementById("zenith-settings-media-reset-dir");
+    if (!label) return;
+    let configured = "";
+    try {
+      configured = Services.prefs.getStringPref(DOWNLOAD_DIR_PREF, "").trim();
+    } catch {}
+    if (configured) {
+      label.textContent = configured;
+      if (resetBtn) resetBtn.hidden = false;
+    } else {
+      const fallback = this.#getService()?.getHelperStatus()?.download_dir || "System Downloads folder";
+      label.textContent = `${fallback} (Default)`;
+      if (resetBtn) resetBtn.hidden = true;
     }
   }
 

@@ -9,9 +9,75 @@
               <html:div class="zenith-settings-row zenith-settings-toggle-row">
                 <html:div class="zenith-settings-row-text">
                   <html:span class="zenith-settings-row-title">Show download button above videos</html:span>
-                  <html:span class="zenith-settings-row-desc">Display a docked pill over playing videos when streams are detected.</html:span>
+                  <html:span class="zenith-settings-row-desc">Display a docked pill above playing videos that opens the unified downloader panel.</html:span>
                 </html:div>
                 <html:moz-toggle data-pref="zenith.media.aboveVideoEnabled"/>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Default download folder</html:span>
+                  <html:span id="zenith-settings-media-download-dir" class="zenith-settings-row-desc">Default Downloads folder</html:span>
+                </html:div>
+                <html:div style="display:flex;gap:6px;flex-shrink:0;">
+                  <html:button id="zenith-settings-media-choose-dir" type="button" class="zenith-settings-button">Choose…</html:button>
+                  <html:button id="zenith-settings-media-reset-dir" type="button" class="zenith-settings-button" hidden="hidden">Reset</html:button>
+                </html:div>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Max simultaneous downloads</html:span>
+                  <html:span class="zenith-settings-row-desc">Number of videos downloaded at the same time before queuing.</html:span>
+                </html:div>
+                <html:select class="zenith-settings-select" data-pref="zenith.media.maxConcurrent">
+                  <html:option value="1">1</html:option>
+                  <html:option value="2">2 (Default)</html:option>
+                  <html:option value="3">3</html:option>
+                  <html:option value="4">4</html:option>
+                  <html:option value="5">5</html:option>
+                </html:select>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Preferred video quality</html:span>
+                  <html:span class="zenith-settings-row-desc">Default format pre-selected on detected video cards.</html:span>
+                </html:div>
+                <html:select class="zenith-settings-select" data-pref="zenith.media.preferredQuality">
+                  <html:option value="best">Best available</html:option>
+                  <html:option value="2160">Up to 2160p (4K)</html:option>
+                  <html:option value="1440">Up to 1440p</html:option>
+                  <html:option value="1080">Up to 1080p</html:option>
+                  <html:option value="720">Up to 720p</html:option>
+                  <html:option value="480">Up to 480p</html:option>
+                  <html:option value="audio">Audio only (M4A)</html:option>
+                </html:select>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Preferred container format</html:span>
+                  <html:span class="zenith-settings-row-desc">Favor MP4 or WEBM when multiple containers exist at the same resolution.</html:span>
+                </html:div>
+                <html:select class="zenith-settings-select" data-pref="zenith.media.preferredContainer">
+                  <html:option value="auto">Auto</html:option>
+                  <html:option value="mp4">MP4</html:option>
+                  <html:option value="webm">WEBM</html:option>
+                </html:select>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Auto-select subtitles when available</html:span>
+                  <html:span class="zenith-settings-row-desc">Automatically include the default subtitle track for video downloads.</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="zenith.media.autoSubtitles"/>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Downloader panel theme</html:span>
+                </html:div>
+                <html:select class="zenith-settings-select" data-pref="zenith.media.panelTheme">
+                  <html:option value="auto">Match browser (Auto)</html:option>
+                  <html:option value="light">Light</html:option>
+                  <html:option value="dark">Dark</html:option>
+                </html:select>
               </html:div>
               <html:div class="zenith-settings-row zenith-settings-toggle-row">
                 <html:div class="zenith-settings-row-text">
