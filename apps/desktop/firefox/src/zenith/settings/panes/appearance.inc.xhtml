@@ -22,10 +22,34 @@
                   <html:option value="hide-sidebar">Hide when collapsed</html:option>
                 </html:select>
               </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Sidebar position</html:span>
+                  <html:span class="zenith-settings-row-desc">Place the vertical tab sidebar on the left or right edge.</html:span>
+                </html:div>
+                <html:select id="zenith-settings-sidebar-side" class="zenith-settings-select">
+                  <html:option value="left">Left</html:option>
+                  <html:option value="right">Right</html:option>
+                </html:select>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Hover to expand collapsed sidebar</html:span>
+                  <html:span class="zenith-settings-row-desc">Automatically expand the icon sidebar on pointer hover.</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="zenith.sidebar.hoverExpand"/>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Single toolbar layout</html:span>
+                  <html:span class="zenith-settings-row-desc">Collapse the top bar until hovered or focused for a minimal frame.</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="zenith.layout.singleToolbar"/>
+              </html:div>
               <html:div class="zenith-settings-row zenith-settings-toggle-row">
                 <html:div class="zenith-settings-row-text">
                   <html:span class="zenith-settings-row-title">Split view</html:span>
-                  <html:span class="zenith-settings-row-desc">View tabs side by side with Ctrl+Alt+S.</html:span>
+                  <html:span class="zenith-settings-row-desc">View up to 4 tabs side by side with Ctrl+Alt+S.</html:span>
                 </html:div>
                 <html:moz-toggle data-pref="browser.tabs.splitView.enabled"/>
               </html:div>
@@ -39,8 +63,58 @@
           </html:div>
 
           <html:div class="zenith-settings-group">
+            <html:h2>Compact Mode &amp; Floating URL Bar</html:h2>
+            <html:div class="zenith-settings-card">
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Enable Compact Mode</html:span>
+                  <html:span class="zenith-settings-row-desc">Auto-hide browser chrome and reveal smoothly on edge hover (Ctrl+Alt+C).</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="zenith.compact.enabled"/>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row" data-depends-on="zenith.compact.enabled">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Hide sidebar in Compact Mode</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="zenith.compact.hideSidebar"/>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row" data-depends-on="zenith.compact.enabled">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Hide top toolbar in Compact Mode</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="zenith.compact.hideToolbar"/>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Floating URL bar</html:span>
+                  <html:span class="zenith-settings-row-desc">Center the open address bar as a floating overlay with backdrop blur.</html:span>
+                </html:div>
+                <html:select class="zenith-settings-select" data-pref="zenith.urlbar.floating">
+                  <html:option value="always">Always float when open</html:option>
+                  <html:option value="on-type">Float when typing</html:option>
+                  <html:option value="off">Disabled</html:option>
+                </html:select>
+              </html:div>
+            </html:div>
+          </html:div>
+
+          <html:div class="zenith-settings-group">
             <html:h2>Theme &amp; Custom CSS</html:h2>
             <html:div class="zenith-settings-card">
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Rounded recessed webview frame</html:span>
+                  <html:span class="zenith-settings-row-desc">Add subtle padding and rounded corners around web pages.</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="zenith.theme.roundedWebview"/>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Windows 11 Mica translucency</html:span>
+                  <html:span class="zenith-settings-row-desc">Use native Mica backdrop transparency on browser chrome.</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="zenith.theme.mica"/>
+              </html:div>
               <html:div class="zenith-settings-row">
                 <html:div class="zenith-settings-row-text">
                   <html:span class="zenith-settings-row-title">Website appearance</html:span>

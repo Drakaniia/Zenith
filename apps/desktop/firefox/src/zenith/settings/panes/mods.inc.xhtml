@@ -1,0 +1,48 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+        <html:section id="zenith-settings-pane-mods" class="zenith-settings-pane" data-pane="mods" hidden="hidden">
+          <html:div class="zenith-settings-group">
+            <html:h2>Zen Mods Loader</html:h2>
+            <html:div class="zenith-settings-card">
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Disable all Zen Mods</html:span>
+                  <html:span class="zenith-settings-row-desc">Temporarily unload all mod stylesheets without removing installed mods.</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="zenith.mods.disableAll"/>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Install from Zen Store or HTTPS URL</html:span>
+                  <html:span class="zenith-settings-row-desc">Enter a Zen Mod ID or HTTPS theme.json URL, or install directly from zen-browser.app/mods.</html:span>
+                </html:div>
+                <html:div class="zenith-settings-inline-actions">
+                  <html:input id="zenith-mods-install-input" class="zenith-settings-text-input" type="text" placeholder="Mod ID or https://.../theme.json" aria-label="Mod ID or theme.json URL"/>
+                  <html:button id="zenith-mods-install-btn" class="zenith-settings-button" type="button" data-action="install-mod-store">Install</html:button>
+                </html:div>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Local Mods &amp; Marketplace</html:span>
+                  <html:span id="zenith-mods-status" class="zenith-settings-row-desc">Supports Zen theme.json + chrome.css + preferences.json with --zen-* token aliases.</html:span>
+                </html:div>
+                <html:div class="zenith-settings-inline-actions">
+                  <html:button class="zenith-settings-button" type="button" data-action="import-local-mod">Import Folder…</html:button>
+                  <html:button class="zenith-settings-button" type="button" data-action="check-mod-updates">Check Updates</html:button>
+                  <html:button class="zenith-settings-button" type="button" data-action="open-zen-store">Browse Store</html:button>
+                </html:div>
+              </html:div>
+            </html:div>
+          </html:div>
+
+          <html:div class="zenith-settings-group">
+            <html:h2>Installed Mods</html:h2>
+            <html:div id="zenith-mods-list" class="zenith-settings-card">
+              <html:div class="zenith-settings-row">
+                <html:p class="zenith-settings-note">No Zen Mods installed yet.</html:p>
+              </html:div>
+            </html:div>
+          </html:div>
+        </html:section>

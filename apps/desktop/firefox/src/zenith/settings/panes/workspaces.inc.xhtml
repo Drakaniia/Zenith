@@ -33,6 +33,25 @@
                 </html:div>
                 <html:moz-toggle data-pref="browser.tabs.unloadOnLowMemory"/>
               </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Auto-unload inactive tabs (minutes)</html:span>
+                  <html:span class="zenith-settings-row-desc">Sleep unused background tabs automatically to save memory (0 disables auto-unload).</html:span>
+                </html:div>
+                <html:input id="zenith-settings-auto-unload" class="zenith-settings-number" type="number" min="0" max="1440"/>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Glance link preview shortcut</html:span>
+                  <html:span class="zenith-settings-row-desc">Hold this modifier while clicking a link to open it in Glance.</html:span>
+                </html:div>
+                <html:select class="zenith-settings-select" data-pref="zenith.glance.activationModifier">
+                  <html:option value="alt">Alt + Click</html:option>
+                  <html:option value="shift">Shift + Click</html:option>
+                  <html:option value="ctrl">Ctrl + Click</html:option>
+                  <html:option value="none">Disabled (Alt+G / Menu only)</html:option>
+                </html:select>
+              </html:div>
             </html:div>
           </html:div>
         </html:section>

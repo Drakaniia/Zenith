@@ -9,6 +9,7 @@ import { ZenithSettingsAppearance } from "./sections/ZenithSettingsAppearance.mj
 import { ZenithSettingsFilter } from "./sections/ZenithSettingsFilter.mjs";
 import { ZenithSettingsGeneral } from "./sections/ZenithSettingsGeneral.mjs";
 import { ZenithSettingsMedia } from "./sections/ZenithSettingsMedia.mjs";
+import { ZenithSettingsMods } from "./sections/ZenithSettingsMods.mjs";
 import { ZenithSettingsWorkspaces } from "./sections/ZenithSettingsWorkspaces.mjs";
 
 const kDefaultPane = "general";
@@ -112,6 +113,7 @@ class ZenithSettingsWindow {
       general: new ZenithSettingsGeneral(this),
       appearance: new ZenithSettingsAppearance(this),
       workspaces: new ZenithSettingsWorkspaces(this),
+      mods: new ZenithSettingsMods(this),
       media: new ZenithSettingsMedia(this),
       advanced: new ZenithSettingsAdvanced(this),
     };
