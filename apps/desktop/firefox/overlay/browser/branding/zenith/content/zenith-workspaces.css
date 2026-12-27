@@ -1,0 +1,267 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+:root[style*="--zw-accent"] {
+  --zw-wash: color-mix(in srgb, var(--zw-accent) 18%, transparent);
+  --zw-hover: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+:root:not([inFullscreen]) #sidebar-container:has(.zw-header) {
+  background-image: linear-gradient(155deg, var(--zw-wash), transparent 70%, var(--zw-wash));
+}
+
+:root:not([inFullscreen]) #navigator-toolbox:has(~ #browser .zw-header) {
+  background-image: linear-gradient(105deg, var(--zw-wash), transparent 72%);
+}
+
+#tabbrowser-tabs[orient="vertical"] .tab-background[selected] {
+  box-shadow: inset 0 0 0 1px var(--zw-accent);
+}
+
+#pinned-tabs-container[orient="vertical"] .tabbrowser-tab[zenith-essential] {
+  order: -1;
+}
+
+#tabbrowser-tabs[expanded] #pinned-tabs-container[orient="vertical"]
+  .tabbrowser-tab[zenith-workspace]:not([zenith-essential]) {
+  grid-column: 1 / -1;
+  .tab-content {
+    justify-content: start;
+    padding-inline: 12px;
+  }
+  .tab-label-container {
+    display: flex;
+    margin-inline-start: 8px;
+  }
+}
+
+#pinned-tabs-container:not(:has(.tabbrowser-tab:not([hidden]))),
+#pinned-tabs-container:not(:has(.tabbrowser-tab:not([hidden]))) + #vertical-pinned-tabs-splitter,
+tab-group:has(.tabbrowser-tab[zenith-workspace]):not(:has(.tabbrowser-tab:not([hidden]))) {
+  display: none;
+}
+
+.zw-header, .zw-footer, .zw-row, .zw-rail, .zw-check, .zw-colors {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.zw-header, .zw-footer {
+  flex: none;
+  padding: 5px;
+  color: var(--toolbar-color);
+}
+
+.zw-footer {
+  border-top: 1px solid var(--zw-hover);
+}
+
+.zw-rail {
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: none;
+  justify-content: safe center;
+  padding: 3px;
+}
+
+:is(.zw-header, .zw-footer, .zw-body) button {
+  appearance: none;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  padding: 6px;
+  min-height: 30px;
+  font: inherit;
+  cursor: pointer;
+  &:hover:not(:disabled) { background-color: var(--zw-hover); }
+  &:disabled { opacity: .45; cursor: default; }
+  &:focus-visible { outline: 2px solid var(--zw-accent); outline-offset: -2px; }
+}
+
+:is(.zw-header, .zw-footer) button {
+  font-size: 16px;
+  flex: none;
+  width: 30px;
+  padding: 2px;
+}
+
+.zw-header .zw-indicator {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding-inline: 6px;
+}
+
+.zw-indicator .zw-name, .zw-label, .zw-choice {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.zw-indicator .zw-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.zw-header .zw-more {
+  font-size: 11px;
+}
+
+.zw-space, .zw-choice, .zw-plus {
+  &[aria-pressed="true"] {
+    background-color: color-mix(in srgb, var(--item-accent) 24%, transparent);
+    box-shadow: inset 0 -2px var(--item-accent);
+  }
+  &.zw-drop { outline: 2px solid var(--item-accent); }
+}
+
+sidebar-main:not([expanded]) {
+  .zw-more, .zw-indicator span:not(:first-child) { display: none; }
+  .zw-indicator { justify-content: center; }
+  .zw-footer, .zw-rail { flex-direction: column; }
+  .zw-rail { flex: auto; max-height: 130px; }
+}
+
+sidebar-main:not(:has(#vertical-tabs[visible])) :is(.zw-header, .zw-footer) {
+  display: none;
+}
+
+#zenith-workspace-panel {
+  --panel-padding: 0;
+  --panel-border-radius: 14px;
+}
+
+.zw-body {
+  box-sizing: border-box;
+  width: 310px;
+  max-height: min(80vh, 550px);
+  overflow: auto;
+  padding: 16px;
+  font: menu;
+  color: var(--panel-color, inherit);
+  background-image: linear-gradient(150deg, var(--zw-wash), transparent 55%);
+}
+
+.zw-body h2 {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 0;
+  flex: 1;
+}
+
+.zw-title button {
+  font-size: 19px;
+  width: 30px;
+}
+
+.zw-tools, .zw-list, .zw-form, .zw-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.zw-list {
+  max-height: 155px;
+  overflow: auto;
+  margin-block: 10px;
+}
+
+.zw-tools {
+  padding-block: 12px;
+  border-block: 1px solid var(--zw-hover);
+}
+
+.zw-body :is(.zw-tools, .zw-list) button {
+  text-align: start;
+  padding-inline: 10px;
+}
+
+.zw-row button {
+  flex: 1;
+}
+
+.zw-title button {
+  flex: none;
+}
+
+.zw-check {
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.zw-form {
+  gap: 14px;
+}
+
+.zw-label {
+  gap: 6px;
+  font-weight: 600;
+}
+
+.zw-form :is(input:not([type="color"]), select) {
+  min-width: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background-color: Field;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  color: FieldText;
+  font: menu;
+}
+
+.zw-form .zw-icon {
+  width: 44px;
+  text-align: center;
+}
+
+.zw-form .zw-name { flex: 1; }
+
+.zw-icons {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  font-size: 16px;
+}
+
+.zw-colors {
+  justify-content: space-between;
+}
+
+.zw-colors button, .zw-custom {
+  min-height: 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  &[aria-pressed="true"] {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+}
+
+.zw-actions {
+  margin-top: 4px;
+}
+
+.zw-actions button {
+  padding: 9px;
+  background: var(--zw-hover);
+}
+
+.zw-actions .zw-primary:not(:disabled) {
+  color: white;
+  background: color-mix(in srgb, var(--zw-accent) 65%, black);
+  &:hover { filter: brightness(1.1); }
+}
+
+@media (forced-colors: active) {
+  .zw-space[aria-pressed="true"], .zw-choice[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}

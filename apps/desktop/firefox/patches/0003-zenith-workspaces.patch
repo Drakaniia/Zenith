@@ -1,0 +1,42 @@
+diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/components/tabbrowser/Tabbrowser.sys.mjs
+--- a/browser/components/tabbrowser/Tabbrowser.sys.mjs
++++ b/browser/components/tabbrowser/Tabbrowser.sys.mjs
+@@ -3912,6 +3912,19 @@
+       (relatedToCurrent && this.selectedTab) ||
+       null;
+ 
++    // Apply a workspace default only to new, independent browser loads.
++    // Keep explicit container choices (including zero), openers and restores.
++    if (
++      userContextId == null &&
++      !openerTab &&
++      !openWindowInfo &&
++      !skipLoad &&
++      !originPrincipal &&
++      triggeringPrincipal.isSystemPrincipal
++    ) {
++      userContextId = this.documentGlobal.ZenithWorkspaces?.containerId;
++    }
++
+     // When overflowing, new tabs are scrolled into view smoothly, which
+     // doesn't go well together with the width and height transitions. So we
+     // skip the transition in that case.
+@@ -6629,6 +6642,9 @@
+    */
+   get #shouldCloseWindowWithLastTab() {
++    if (this.documentGlobal.ZenithWorkspaces?.hasInactiveTabs) {
++      return false;
++    }
+     return (
+       !this.documentGlobal.toolbar.visible ||
+       Services.prefs.getBoolPref("browser.tabs.closeWindowWithLastTab")
+     );
+@@ -7809,7 +7825,7 @@
+   hideTab(aTab, aSource) {
+     if (
+       aTab.hidden ||
+-      aTab.pinned ||
++      (aTab.pinned && aSource !== "zenith-spaces") ||
+       aTab.selected ||
+       aTab.closing ||
+       // Tabs that are sharing the screen, microphone or camera cannot be hidden.

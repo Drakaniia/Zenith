@@ -1,0 +1,9 @@
+# Zenith Firefox Artifact Build configuration.
+# Uses Mozilla's prebuilt Gecko/xul binaries so builds take ~1-3 min on 8 GB RAM
+ac_add_options --enable-artifact-builds
+ac_add_options --enable-application=browser
+ac_add_options --with-branding=browser/branding/zenith
+ac_add_options --disable-crashreporter
+ac_add_options --disable-updater
+
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-zenith

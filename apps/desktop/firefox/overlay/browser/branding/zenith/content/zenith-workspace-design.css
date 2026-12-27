@@ -1,0 +1,218 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* Workspace indicator and switcher adapted from Zen Browser's
+ * src/zen/spaces/zen-workspaces.css (MPL-2.0). */
+.zw-glyph {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  pointer-events: none;
+  line-height: 1;
+  flex: none;
+}
+.zw-svg {
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: center / contain no-repeat;
+}
+#sidebar-container:has(.zw-header), #navigator-toolbox:has(~ #browser .zw-header) {
+  background-image: var(--zw-theme) !important;
+  background-attachment: fixed;
+}
+#sidebar-container:has(.zw-header)::after, .zw-preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("chrome://branding/content/zenith-workspace-grain.png");
+  opacity: var(--zw-grain);
+}
+#sidebar-container:has(.zw-header) { position: relative; }
+.zw-header { gap: 0; margin: 4px 3px; padding: 3px; border-radius: 8px; }
+.zw-header:hover { background: var(--zw-hover); }
+.zw-header .zw-mark .zw-glyph:last-child { display: none; }
+.zw-header:hover .zw-mark, .zw-header .zw-mark[aria-expanded="false"] {
+  .zw-glyph:first-child { display: none; }
+  .zw-glyph:last-child { display: inline-grid; }
+}
+.zw-mark[aria-expanded="true"] .zw-glyph:last-child { transform: rotate(90deg); }
+.zw-header .zw-indicator .zw-name { font-size: 12px; opacity: .82; }
+.zw-header .zw-more { opacity: .68; }
+.zw-header .zw-more .zw-svg { width: 14px; }
+.zw-rail { gap: 3px; }
+.zw-rail .zw-space {
+  filter: grayscale(1);
+  opacity: .65;
+  transition: filter .2s, opacity .2s, transform .2s;
+  font-size: 13px;
+  .zw-svg { width: 14px; height: 14px; }
+  &:hover, &[aria-pressed="true"], &.zw-drop { opacity: 1; filter: none; }
+  &[aria-pressed="true"] { box-shadow: none; background-color: var(--zw-hover); }
+}
+.zw-body .zw-choice, .zw-tools button:has(.zw-glyph) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+}
+:root[zenith-pins-collapsed] #pinned-tabs-container[orient="vertical"]
+  .tabbrowser-tab:not([zenith-essential], [selected]) { display: none; }
+sidebar-main:not([expanded]) .zw-header .zw-indicator { display: none; }
+sidebar-main:not([expanded]) .zw-header { margin-inline: auto; }
+#sidebar-container:has(.zw-header) #drag-to-pin-promo-card { display: none; }
+sidebar-main[zw-editing] :is(#vertical-tabs, .zw-header, .zw-footer) { display: none !important; }
+sidebar-main[zw-editing] { min-width: 226px; }
+.zw-editor[hidden] { display: none; }
+.zw-editor {
+  flex: 1;
+  display: flex;
+  align-items: safe center;
+  overflow: auto;
+  padding: 12px;
+  box-sizing: border-box;
+  font: menu;
+}
+.zw-form { min-width: 0; width: 100%; }
+.zw-form h2, .zw-form p { margin: 0; }
+.zw-form h2 { font-size: 20px; font-weight: 600; }
+.zw-form p { opacity: .76; line-height: 1.4; margin-block: -7px 6px; }
+:is(.zw-editor,.zw-locked-screen) button {
+  font: inherit;
+  color: inherit;
+  appearance: none;
+  background: var(--zw-hover);
+  min-height: 34px;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  &:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
+  &:disabled { opacity: .55; cursor: default; }
+}
+.zw-editor .zw-icon { width: 34px; flex: none; }
+.zw-editor .zw-name { box-sizing: border-box; }
+.zw-editor .zw-colors button { min-height: 18px; width: 18px; height: 18px; padding: 0; }
+.zw-editor .zw-actions { display: grid; gap: 6px; }
+.zw-theme-link .zw-svg { margin-inline-end: 6px; }
+.zw-picker,.zw-theme-picker { display: grid; gap: 10px; }
+.zw-body > .zw-search { box-sizing: border-box; width: 100%; margin-block: 12px; }
+.zw-library-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 50vh;
+  overflow: auto;
+  button { text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .zw-glyph { margin-inline-end: 8px; }
+  .zw-library-heading { font-weight: 600; margin-top: 5px; background: var(--zw-hover); }
+}
+.zw-search, .zw-hex, .zw-idle {
+  border-radius: 8px;
+  padding: 7px;
+  background: Field;
+  color: FieldText;
+  border: 1px solid var(--zw-hover);
+  min-width: 0;
+}
+.zw-picker .zw-icons {
+  max-height: 265px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  grid-template-columns: repeat(7,1fr);
+  gap: 2px;
+}
+.zw-picker .zw-icons button { min-height: 34px; padding: 0; }
+.zw-picker button[aria-pressed="true"], .zw-modes { background: var(--zw-hover); border-radius: 9px; }
+.zw-picker .zw-next,.zw-empty { grid-column: 1/-1; }
+.zw-preview { height: 32px; border-radius: 9px; background: var(--zw-theme); position: relative; overflow: hidden; }
+.zw-wheel {
+  width: min(185px, 24vh);
+  aspect-ratio: 1;
+  justify-self: center;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, white, transparent),
+    conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+  touch-action: none;
+  cursor: crosshair;
+  position: relative;
+}
+.zw-dot {
+  position: absolute;
+  transform: translate(-50%,-50%);
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 1px 4px #0008;
+  cursor: grab;
+  &[selected] { outline: 2px solid #0008; }
+}
+.zw-theme-picker .zw-stops button, .zw-theme-picker .zw-colors button {
+  min-width: 22px;
+  min-height: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  flex: none;
+  &[aria-pressed="true"] { outline: 2px solid currentColor; }
+}
+.zw-stops .zw-hex { flex: 1; font: 12px monospace; }
+.zw-stops .zw-custom { flex: none; }
+.zw-slider {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  align-items: center;
+  font-size: 12px;
+  input { width: 100%; accent-color: var(--zw-accent); }
+}
+.zw-body .zw-primary, .zw-locked-screen .zw-primary, .zw-editor .zw-primary:enabled {
+  background: color-mix(in srgb, var(--zw-accent) 52%, black);
+  color: white;
+  padding: 9px 14px;
+}
+#tabbrowser-tabbox:has(.zw-locked-screen) { position: relative; }
+.zw-locked-screen, #zenith-mirror-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+}
+#zenith-mirror-preview { pointer-events: none; filter: brightness(.65); object-fit: cover; }
+.zw-locked-screen { display: none; }
+:root[zenith-checking-lock] :is(#tabbrowser-tabpanels, #tabbrowser-tabs, #urlbar) {
+  visibility: hidden !important;
+}
+:root[zenith-locked] {
+  .zw-locked-screen {
+    display: flex;
+    background-color: Canvas;
+    background-image: var(--zw-theme);
+    color: CanvasText;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+    .zw-svg { width: 32px; height: 32px; }
+  }
+  #tabbrowser-tabpanels, #tabbrowser-tabs, #urlbar, #zenith-mirror-preview { visibility: hidden !important; }
+}
+.zw-neighbor {
+  position: absolute;
+  inset: 0;
+  padding: 10px;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+  font: menu;
+  background-color: Canvas;
+  color: CanvasText;
+  border-radius: 10px;
+  & > div { padding: 9px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+  .zw-glyph { margin-inline-end: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zw-rail .zw-space { transition: none; }
+}
+

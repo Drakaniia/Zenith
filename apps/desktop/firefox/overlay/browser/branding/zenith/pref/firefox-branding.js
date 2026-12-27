@@ -1,0 +1,79 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+// Zenith default browser preferences (vertical tabs, split view, spaces/containers,
+// DRM/Widevine, and clean privacy-first defaults).
+
+pref("startup.homepage_override_url", "");
+pref("startup.homepage_welcome_url", "");
+pref("startup.homepage_welcome_url.additional", "");
+pref("browser.aboutwelcome.enabled", false);
+
+// Zenith workspace layout: vertical sidebar, native split view, tab groups, containers.
+pref("sidebar.revamp", true);
+pref("sidebar.verticalTabs", true);
+pref("sidebar.visibility", "always-show");
+pref("browser.tabs.splitView.enabled", true);
+pref("browser.tabs.groups.enabled", true);
+pref("privacy.userContext.enabled", true);
+pref("privacy.userContext.ui.enabled", true);
+pref("browser.tabs.unloadOnLowMemory", true);
+// Restore each window's workspace tabs unless the user chooses a fresh start.
+pref("browser.startup.page", 3);
+pref("zenith.workspaces.routeContainers", false);
+
+// Media & DRM: H.264/AAC (WMF) + Widevine CDM enabled out of the box.
+pref("media.eme.enabled", true);
+// Zenith Video Downloader: docked above-video pill enabled by default, per-site overrides in JSON.
+pref("zenith.media.aboveVideoEnabled", true);
+pref("zenith.media.hiddenHosts", "[]");
+
+// Privacy & clean new tab defaults (no Mozilla telemetry or sponsored clutter).
+pref("datareporting.healthreport.uploadEnabled", false);
+pref("datareporting.policy.dataSubmissionEnabled", false);
+pref("toolkit.telemetry.enabled", false);
+pref("toolkit.telemetry.unified", false);
+pref("browser.newtabpage.activity-stream.showSponsored", false);
+pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
+pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);
+pref("browser.newtabpage.activity-stream.feeds.telemetry", false);
+pref("browser.newtabpage.activity-stream.telemetry", false);
+
+// Disable Mozilla Account sign-in / Sync for now (reversible via about:config).
+pref("identity.fxaccounts.enabled", false);
+pref("identity.fxaccounts.pairing.enabled", false);
+pref("identity.fxaccounts.commands.remoteTabManagement.enabled", false);
+
+// Disable all Firefox AI & ML features for now (reversible via about:config).
+pref("browser.ai.control.default", "blocked");
+pref("browser.ai.control.sidebarChatbot", "blocked");
+pref("browser.ai.control.translations", "blocked");
+pref("browser.ai.control.pdfjsAltText", "blocked");
+pref("browser.ai.control.linkPreviewKeyPoints", "blocked");
+pref("browser.ai.control.smartTabGroups", "blocked");
+pref("browser.ai.control.smartWindow", "blocked");
+pref("browser.ai.control.speechRecognition", "blocked");
+pref("browser.ai.control.generatedWidgets", "blocked");
+pref("browser.ml.enable", false);
+pref("browser.ml.chat.enabled", false);
+pref("browser.ml.chat.page", false);
+pref("browser.ml.chat.sidebar", false);
+pref("browser.ml.chat.menu", false);
+pref("browser.ml.chat.shortcuts", false);
+pref("browser.ml.linkPreview.enabled", false);
+pref("browser.ml.pageAssist.enabled", false);
+pref("browser.smartwindow.enabled", false);
+pref("browser.tabs.groups.smart.enabled", false);
+pref("browser.tabs.groups.smart.userEnabled", false);
+pref("browser.translations.enable", false);
+pref("pdfjs.enableAltText", false);
+pref("extensions.ml.enabled", false);
+
+// Allow userChrome.css customizations for power users.
+pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+
+pref("app.update.interval", 86400);
+pref("app.update.promptWaitTime", 86400);
+pref("app.update.badgeWaitTime", 0);
+pref("devtools.selfxss.count", 5);
