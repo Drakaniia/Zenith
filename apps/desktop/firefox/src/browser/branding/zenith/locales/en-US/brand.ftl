@@ -7,7 +7,7 @@
 -brand-shortcut-name = Zenith
 -brand-full-name = Zenith
 # This brand name can be used in messages where the product name needs to
-# remain unchanged across different versions (Nightly, Beta, etc.).
+# remain unchanged across different versions.
 -brand-product-name = Zenith
 -vendor-short-name = Zenith
 trademarkInfo = { "" }

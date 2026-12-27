@@ -30,6 +30,7 @@ pref("zenith.media.aboveVideoEnabled", true);
 pref("zenith.media.hiddenHosts", "[]");
 
 // Privacy & clean new tab defaults (no Mozilla telemetry or sponsored clutter).
+pref("browser.preferences.moreFromMozilla", false);
 pref("datareporting.healthreport.uploadEnabled", false);
 pref("datareporting.policy.dataSubmissionEnabled", false);
 pref("toolkit.telemetry.enabled", false);
@@ -76,4 +77,6 @@ pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 pref("app.update.interval", 86400);
 pref("app.update.promptWaitTime", 86400);
 pref("app.update.badgeWaitTime", 0);
+pref("app.update.url.manual", "https://github.com/Drakaniia/Zenith/releases");
+pref("app.update.url.details", "https://github.com/Drakaniia/Zenith/releases");
 pref("devtools.selfxss.count", 5);

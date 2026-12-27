@@ -1,0 +1,41 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+body {
+  color: #f8f7ff;
+  background-color: #0e0a1f;
+}
+
+#header,
+#refreshCheckboxContainer,
+#refreshButtonContainer {
+  text-align: center;
+  margin-left: 40px;
+  margin-right: 40px;
+  margin-bottom: 30px;
+}
+
+#header {
+  font-size: 35px;
+  font-weight: 600;
+  margin-top: 145px;
+}
+
+#refreshCheckbox {
+  vertical-align: middle;
+}
+
+#checkboxLabel {
+  font-size: 13px;
+  color: #ddd6fe;
+}
+
+#refreshButton {
+  padding: 8px 40px;
+  font-size: 15px;
+  color: #ffffff;
+  background-color: #8b5cf6;
+  border: none;
+  border-radius: 6px;
+}

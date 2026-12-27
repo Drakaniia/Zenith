@@ -1,0 +1,23 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="14" fill="context-fill" fill-opacity="context-fill-opacity" viewBox="0 0 16 14">
+<style>
+.nova { display: none; }
+
+@media -moz-pref("browser.nova.enabled") {
+  .proton { display: none; }
+  .nova { display: revert; }
+}
+</style>
+<g class="proton">
+  <circle cx="12" cy="8.8" r="1.2"/>
+  <path d="M9.1 12.6 L12 10.1 L14.9 12.6" fill="none" stroke="context-fill" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12 0c1.103 0 2 .897 2.001 2v4.6a3 3 0 0 0-1.5-.4V5H1.5v4c0 .275.225.5.5.5h5.8a4 4 0 0 0-.2 1.5H2c-1.103 0-2-.897-2-2V2C0 .897.897 0 2 0zM2 1.5c-.275 0-.5.225-.5.5v1.5h11V2c0-.275-.225-.5-.5-.5z"/>
+</g>
+<g class="nova">
+  <circle cx="12" cy="9.2" r="1.2"/>
+  <path d="M9.1 13 L12 10.5 L14.9 13" fill="none" stroke="context-fill" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+  <path fill-rule="evenodd" d="M2.208 1.246a46.7 46.7 0 0 1 9.564-.002A2.475 2.475 0 0 1 14 3.71v3.0a3 3 0 0 0-1.5-.3V5.5h-11v3.792c0 .503.38.922.883.974a45 45 0 0 0 5.4.25 4 4 0 0 0-.2 1.48A47 47 0 0 1 2.2 11.758 2.474 2.474 0 0 1 0 9.291v-5.58c0-1.274.95-2.333 2.208-2.465m9.41 1.491a45 45 0 0 0-9.254.002.97.97 0 0 0-.864.971V4h11v-.29a.98.98 0 0 0-.883-.973" clip-rule="evenodd" />
+</g>
+</svg>

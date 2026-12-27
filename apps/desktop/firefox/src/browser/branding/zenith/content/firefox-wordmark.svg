@@ -1,0 +1,23 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<svg xmlns="http://www.w3.org/2000/svg" fill="context-fill light-dark(#20123a, #fbfbfe)" viewBox="0 0 372 99">
+  <style>
+    :root { color-scheme: light dark }
+  </style>
+  <g>
+    <!-- Z -->
+    <path d="M12 16h62v12.5L31.5 67.5H75V80H10V67.5L52.5 28.5H12V16Z"/>
+    <!-- e -->
+    <path fill-rule="evenodd" d="M115 30c-16.5 0-27 11.2-27 25.5S98.8 81 116 81c11.8 0 20.5-5.6 24-14.5h-13.2c-2.2 3.2-5.8 4.8-10.5 4.8-8.2 0-14-4.6-15-12h40.2c.3-1.4.5-3.2.5-5C142 40.4 131.5 30 115 30Zm-13.5 20.4c1.3-6.4 6.4-10.6 13.5-10.6 6.8 0 12 4.2 13.2 10.6h-26.7Z"/>
+    <!-- n -->
+    <path d="M155 31.2h13v8.4h.6c2.8-6 8.8-9.6 16.4-9.6 12.2 0 19.6 7.8 19.6 20.5V80h-13.6V52.8c0-7.2-3.8-11.8-10.6-11.8-7 0-11.8 5-11.8 12.6V80H155V31.2Z"/>
+    <!-- i -->
+    <circle cx="226.5" cy="18.5" r="7.5"/>
+    <path d="M219.7 31.2h13.6V80h-13.6V31.2Z"/>
+    <!-- t -->
+    <path d="M255.2 17h13.6v14.2h12.2v10.6h-12.2v21.6c0 4.4 2.1 6.4 6.6 6.4h5.6V80h-8.4c-11.6 0-17.4-5.4-17.4-16.4V41.8h-9.4V31.2h9.4V17Z"/>
+    <!-- h -->
+    <path d="M294.5 14h13.6v25.4h.6c2.8-5.9 8.8-9.4 16.3-9.4 12.2 0 19.6 7.8 19.6 20.5V80H331V52.8c0-7.2-3.8-11.8-10.6-11.8-7 0-12.3 5-12.3 12.6V80h-13.6V14Z"/>
+  </g>
+</svg>

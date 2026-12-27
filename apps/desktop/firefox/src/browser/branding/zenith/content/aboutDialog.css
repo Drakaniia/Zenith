@@ -1,0 +1,26 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+@media not ((prefers-contrast) and (prefers-color-scheme: light)) {
+  #aboutDialogContainer {
+    background: linear-gradient(155deg, #0e0a1f 0%, #1a1038 55%, #2b1448 100%);
+    color: #f8f7ff;
+    color-scheme: dark;
+  }
+
+  #bottomBox {
+    background-color: rgba(14, 10, 31, 0.55);
+    border-top: 1px solid rgba(139, 92, 246, 0.28);
+  }
+}
+
+#rightBox {
+  background-size: auto 44px;
+  margin-inline: 30px;
+  padding-top: 64px;
+}
+
+#bottomBox {
+  padding: 15px 10px;
+}
