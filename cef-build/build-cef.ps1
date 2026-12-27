@@ -66,11 +66,23 @@ if ($freeGb -lt $manifest.toolchain.minFreeDiskGb) {
 # automate-git provisions its own pinned depot_tools in the work directory.
 
 New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
+function Get-Sha256Hex([string]$Path) {
+  $resolved = (Resolve-Path -LiteralPath $Path -ErrorAction Stop).ProviderPath
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  $stream = [System.IO.File]::OpenRead($resolved)
+  try {
+    return ([System.BitConverter]::ToString($sha.ComputeHash($stream)) -replace '-', '').ToLowerInvariant()
+  } finally {
+    $stream.Dispose()
+    $sha.Dispose()
+  }
+}
+
 $automate = Join-Path $WorkDir "automate-git-$($manifest.cef.commit).py"
 if (-not (Test-Path $automate)) {
   Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/chromiumembedded/cef/$($manifest.cef.commit)/tools/automate/automate-git.py" -OutFile $automate
 }
-if ((Get-FileHash $automate -Algorithm SHA256).Hash -ne '94D3DDD1E0D35482132F45DC101A593C9371B6EB2D8FF4AF6CFE2734D2E48C6A') {
+if ((Get-Sha256Hex $automate) -ne '94d3ddd1e0d35482132f45dc101a593c9371b6eb2d8ff4af6cfe2734d2e48c6a') {
   throw "Unexpected CEF build driver for $($manifest.cef.commit)"
 }
 
@@ -143,7 +155,7 @@ $hashes = $files | ForEach-Object {
   [ordered]@{
     path = $_.FullName.Substring($OutDir.Length).TrimStart('\')
     bytes = $_.Length
-    sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    sha256 = Get-Sha256Hex $_.FullName
   }
 }
 $runtimeManifest = [ordered]@{

@@ -31,6 +31,18 @@ if ($env:ZENITH_CEF_RUNTIME) {
   Write-Output "Stock CEF without H.264/AAC: $runtimeDir"
 }
 
+function Get-Sha256Hex([string]$Path) {
+  $resolved = (Resolve-Path -LiteralPath $Path -ErrorAction Stop).ProviderPath
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  $stream = [System.IO.File]::OpenRead($resolved)
+  try {
+    return ([System.BitConverter]::ToString($sha.ComputeHash($stream)) -replace '-', '').ToLowerInvariant()
+  } finally {
+    $stream.Dispose()
+    $sha.Dispose()
+  }
+}
+
 $extraPaths = @("$env:USERPROFILE\.cargo\bin", $CefDir)
 if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
   $vsCmake = @(
@@ -117,7 +129,7 @@ try {
   foreach ($rf in $runtimeFiles) {
     $src = Join-Path $runtimeDir $rf
     $dst = Join-Path $dir $rf
-    if (!(Test-Path $dst) -or (Get-FileHash -LiteralPath $dst).Hash -ne (Get-FileHash -LiteralPath $src -ErrorAction Stop).Hash) {
+    if (!(Test-Path $dst) -or (Get-Sha256Hex $dst) -ne (Get-Sha256Hex $src)) {
       Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop
     }
   }
@@ -140,7 +152,7 @@ try {
     foreach ($rel in $toHash) {
       $full = Join-Path $dir ($rel -replace '/', '\')
       if (Test-Path $full) {
-        $manifestFiles[$rel] = (Get-FileHash -Path $full -Algorithm SHA256).Hash.ToLowerInvariant()
+        $manifestFiles[$rel] = Get-Sha256Hex $full
       }
     }
 
