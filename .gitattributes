@@ -1,3 +1,14 @@
+* text=auto eol=lf
+
 *.patch text eol=lf
 *.sh text eol=lf
+*.ps1 text eol=lf
 mozconfig text eol=lf
+moz.build text eol=lf
+*.mn text eol=lf
+
+*.png binary
+*.ico binary
+*.mp4 binary
+*.exe binary
+*.xpi binary

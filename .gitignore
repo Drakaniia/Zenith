@@ -1,17 +1,27 @@
+# Dependencies & build outputs
 node_modules/
 dist/
+coverage/
+.vite/
+.astro/
+
+# Rust / Cargo targets
 **/src-tauri/target/
 **/stub-installer/target/
 **/src-tauri/gen/schemas/
-*.log
-.DS_Store
-.vite/
-.astro/
-apps/desktop/measurements/*.tmp
-.reanimate/
-__pycache__/
-.pytest_cache/
+apps/companion/target/
 
+# Firefox engine checkout & objdirs
 apps/desktop/engine/
 apps/desktop/obj-*/
-apps/companion/target/
+
+# Python & local tooling
+__pycache__/
+.pytest_cache/
+.reanimate/
+
+# Logs & OS artifacts
+*.log
+.DS_Store
+Thumbs.db
+apps/desktop/measurements/*.tmp
