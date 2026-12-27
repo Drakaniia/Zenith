@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: How Zenith is put together - the chrome webview, tab webviews, floating UI, shortcuts, blocking, storage and updates.
+description: How Zenith is put together - the chrome webview, tab webviews, floating UI, shortcuts, storage and updates.
 ---
 
 Source paths on this page are relative to `apps/desktop`.
@@ -28,7 +28,6 @@ The layout and its rules are described in [Project structure](../project-structu
 | Video downloader | `src-tauri/src/media/`: `sniff.rs` (WebView2 side), `detect.rs`, `hls.rs`, `dash/`, `job/`, `http.rs`, `mp4/`; UI in `src/features/downloads/MediaPanel.svelte` |
 | Torrents | `src-tauri/src/torrents/`: `engine.rs` (librqbit session), `adding.rs`, `list.rs`, `status.rs`, `store.rs`, `stream.rs`; UI in `src/features/downloads/` (`torrents.svelte.ts`, `TorrentFiles.svelte`, `AddTorrent.svelte`) |
 | Commands for the UI | `commands.rs` in each domain folder (`src-tauri/src/<domain>/commands.rs`), all registered in `src-tauri/src/app/handlers.rs`, helpers in `src-tauri/src/app/command.rs`; each feature's `src/features/<domain>/api.ts` wraps its commands |
-| Ad/tracker blocker | `src-tauri/src/blocker/`, `src-tauri/resources/blocklist.txt` |
 | Storage (JSON snapshots, SQLite) | `src-tauri/src/storage/mod.rs` (each domain keeps its own queries) |
 | Shortcut parsing, reserved keys, global hotkeys | `src-tauri/src/shortcuts/keys.rs`, `src-tauri/src/shortcuts/hotkey.rs` |
 | Windows integration (default browser, shell, memory) | `src-tauri/src/platform/win/`; UI side `src/platform/shell.ts` |
@@ -60,15 +59,11 @@ This needs no extra webview or screenshots, so floating UI costs no memory, and 
 
 WebView2 raises `AcceleratorKeyPressed` on the controller before a page sees a key, for the chrome and for every tab. Rust matches the chord against the user's bindings (`shortcuts/keys.rs`) and, on a match, marks the key handled and emits a `shortcut` event to the UI. Editing keys (Ctrl+C/V/X/A/Z/Y, Ctrl+Shift+Z/V, word navigation) are reserved and can never be bound, so pages and text fields always receive them; AltGr chords are left alone.
 
-## Ad and tracker blocking
-
-Every tab registers a `WebResourceRequested` filter for all resource contexts and request sources. The engine (`src-tauri/src/blocker/`) holds two hash sets (block and allow) of domains built from a built-in list plus the domain-level subset of hosts/Adblock Plus syntax in EasyList and EasyPrivacy (≈93,000 rules); a lookup walks the request host's parent domains, a few hash probes per request. Requests to the page's own site are never blocked. Blocked requests get a synthetic 403 response; counts are coalesced and shown in the address pill, which also toggles blocking per site. Lists are refreshed weekly from easylist.to.
-
 ## Video downloader
 
 Detection is passive and per tab (`TabShared.media`):
 
-- `WebResourceRequested` (already hooked for blocking) remembers which requests came from `<video>`/`<audio>` elements. `WebResourceResponseReceived` classifies each response by content type, status and size (`detect::classify`). Media-element files become items. Byte-range reads of whole files by Media Source players also count. Stream segments (`.ts`, `.m4s`, ordinary script-loaded media) are ignored.
+- CEF’s `on_before_resource_load` remembers which requests came from `<video>`/`<audio>` elements. `on_resource_response` classifies each response by content type, status and size (`detect::classify`). Media-element files become items. Byte-range reads of whole files by Media Source players also count. Stream segments (`.ts`, `.m4s`, ordinary script-loaded media) are ignored.
 - HLS playlists and DASH manifests are read from the response WebView2 already received (`GetContent`); only if that fails are they fetched again. A master playlist absorbs its variant playlists, which supply the duration and the live and encrypted state, so the panel shows one item with its qualities and audio languages.
 - Opening the panel also runs a scan script in the page (`<video>`/`<audio>` sources, `og:video`), which finds files not requested yet and counts players using `blob:` sources or DRM (`mediaKeys`).
 - The optional button over videos is a closed shadow-DOM element styled through CSSOM, so page CSP and styles don't affect it. On a trusted click it calls `window.open(src, "_zenith_media")`, which only opens the panel; the page gets no other channel. The script is registered with `AddScriptToExecuteOnDocumentCreated` before a tab's first navigation, and is added to or removed from live tabs when the setting changes.
@@ -122,7 +117,7 @@ An incognito window is another window of the running Zenith process, labelled `i
 - All windows pass the same WebView2 options, so they share one WebView2 browser process. A new incognito window does not start a process or a profile; its UI is ready in well under a second.
 - The host keeps per-window state (`host::Win`: chrome webview, layout, focus, fullscreen tab) and one tab map for all windows. Every tab records its window (`TabShared::window`), and tab events are emitted only to that window (`emit_tab`). The UI listens window-scoped (`getCurrentWebviewWindow().listen`), so it never sees another window's events. Commands that act on a window take the calling `WebviewWindow`.
 - Incognito tabs use WebView2 InPrivate mode: cookies, cache and site storage stay in memory, are shared by all incognito windows (as in other browsers), and are discarded once the last incognito tab closes.
-- An incognito window never records history or downloads, never loads or saves a session, window geometry or settings, and refuses to install extensions or update. It starts from the user's settings; changes made there last only as long as the window. Bookmarks and filter lists are shared with the user's profile.
+- An incognito window never records history or downloads, never loads or saves a session, window geometry or settings, and refuses to install extensions or update. It starts from the user's settings; changes made there last only as long as the window. Bookmarks are shared with the user's profile.
 - Closing a window first lets its UI save (`app-close-requested`, answered with `window_close`). Closing the last window quits Zenith. Closing the normal window while incognito windows are open keeps them, and a second launch then reopens the normal window.
 - Earlier versions ran incognito as a separate process on a throwaway profile in `%TEMP%\zenith-incognito`. Leftover folders are still swept at startup, and `--purge-incognito <dir>` still works.
 

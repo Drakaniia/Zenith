@@ -1,4 +1,4 @@
-//! URL helpers shared by external launches, palette fallbacks and the blocker.
+//! URL helpers shared by external launches and palette fallbacks.
 
 use std::path::Path;
 use url::Url;

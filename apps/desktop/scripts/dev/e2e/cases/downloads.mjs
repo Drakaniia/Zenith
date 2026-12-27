@@ -17,7 +17,6 @@ import {
   tabSel,
   pageOf,
   downloadDir,
-  settleStartupSettings,
   openSettings,
 } from "../harness.mjs";
 
@@ -29,13 +28,11 @@ const test = (name, fn, limitMs) => list.push({ name, fn, limitMs });
 test("download", async () => {
   rmSync(downloadDir, { recursive: true, force: true });
   mkdirSync(downloadDir, { recursive: true });
-  await settleStartupSettings();
   await invoke("apply_settings", {
     config: {
       downloadDir,
       recordHistory: true,
       blockPopups: true,
-      blockerEnabled: true,
     },
     appearance: {
       theme: "system",
@@ -69,7 +66,6 @@ test("background-media-tools", async () => {
   // Default: deterministic offline/native coverage. Opt in to a real first-launch
   // download only on an unmetered test host, with an isolated fresh profile.
   const online = process.env.ZENITH_E2E_FETCH_MEDIA_TOOLS === "1";
-  await settleStartupSettings();
   mkdirSync(downloadDir, { recursive: true });
   const appearance = { theme: "system", pageBackground: [32, 32, 36], contentScheme: "system" };
   await invoke("apply_settings", { config: { downloadDir, useFfmpeg: online, useYtdlp: online }, appearance });
@@ -174,13 +170,11 @@ test("media-downloader", async () => {
   try {
     rmSync(downloadDir, { recursive: true, force: true });
     mkdirSync(downloadDir, { recursive: true });
-    await settleStartupSettings();
     await invoke("apply_settings", {
       config: {
         downloadDir,
         recordHistory: true,
         blockPopups: true,
-        blockerEnabled: true,
         mediaButton: true,
         useFfmpeg: false,
       },

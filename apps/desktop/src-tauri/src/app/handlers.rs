@@ -185,10 +185,7 @@ pub async fn dispatch(
         "media_download_probed" => call!(crate::media::commands::media_download_probed, (probe_id: String, item_id: u32, variant: Option<String>, audio: Option<String>, audio_format: Option<String>, tab_id: Option<String>), app, win, args),
         "media_thumbnail" => call!(crate::media::commands::media_thumbnail, (url: String, referer: Option<String>, tab_id: Option<String>), app, win, args),
 
-        // Blocker & extensions
-        "blocker_configure" => call!(crate::blocker::commands::blocker_configure, (lists: Vec<crate::blocker::commands::FilterList>, update: bool, disabled_sites: Vec<String>), app, win, args),
-        "blocker_set_disabled_sites" => call!(crate::blocker::commands::blocker_set_disabled_sites, (sites: Vec<String>), app, win, args),
-        "blocker_stats" => call!(crate::blocker::commands::blocker_stats, (), app, win, args),
+        // Extensions
         "ext_list" => call!(crate::extensions::commands::ext_list, (@app), app, win, args),
         "ext_install_folder" => call!(crate::extensions::commands::ext_install_folder, (@app, @win, path: Option<String>), app, win, args),
         "ext_install_crx" => call!(crate::extensions::commands::ext_install_crx, (@app, @win), app, win, args),

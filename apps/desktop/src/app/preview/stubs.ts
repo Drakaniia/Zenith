@@ -5,7 +5,7 @@ import { UNHANDLED } from "./handler";
 // Uploaded start-page backgrounds, kept in memory.
 const previewWallpapers = new Map<string, string>();
 
-/** Wallpapers, empty lists, blocker, updates, media and window queries. */
+/** Wallpapers, empty lists, updates, media and window queries. */
 export function handleOther(cmd: string, a: Record<string, unknown>): unknown {
   switch (cmd) {
     case "wallpaper_save":
@@ -53,9 +53,6 @@ export function handleOther(cmd: string, a: Record<string, unknown>): unknown {
         widevineEnabled: false,
         patches: [],
       };
-    case "blocker_configure":
-    case "blocker_stats":
-      return { rules: 93000, totalBlocked: 0, lists: [] };
     case "update_status":
       return { state: "idle", currentVersion: "0.0.0-preview" };
 

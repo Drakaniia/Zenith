@@ -65,7 +65,6 @@ function Measure-Run([string]$name, [string[]]$urls, [string]$settingsJson) {
   $obj = $settings | ConvertFrom-Json
   $obj | Add-Member -NotePropertyName onboarded -NotePropertyValue $true -Force
   $obj | Add-Member -NotePropertyName autoUpdate -NotePropertyValue $false -Force
-  $obj | Add-Member -NotePropertyName filterListsUpdated -NotePropertyValue ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) -Force
   [IO.File]::WriteAllText((Join-Path $ProfileDir 'roaming\settings.json'), ($obj | ConvertTo-Json -Depth 5))
   $env:ZENITH_PROFILE_DIR = $ProfileDir
   $env:ZENITH_PERF = '1'
@@ -88,7 +87,8 @@ function Measure-Run([string]$name, [string[]]$urls, [string]$settingsJson) {
     renderer = & $mb $renderers
     zenith = & $mb @($procs | Where-Object Type -eq 'zenith')
   }
-  $version = '0.1.13-cef'
+  $pkgVersion = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
+  $version = "$pkgVersion-cef"
   ('{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10},{11},{12},{13}' -f (Get-Date -Format s), $version, $name, $urls.Count, $procs.Count,
     $private, $ws, $startup, $row.browser, $row.gpu, $row.utility, $renderers.Count, $row.renderer, $row.zenith) | Out-File -Append -Encoding ascii $csv
   Write-Output ("{0,-6} tabs={1} procs={2,-2} private={3,6} MB  ws={4,6} MB  startup={5,4} ms | zenith+browser {6} | gpu {7} | utility {8} | {9} renderer(s) {10} MB" -f `

@@ -5,8 +5,7 @@ import { webviewApi } from "../../platform/webview-api";
 import { copyText } from "../../shared/clipboard";
 import type { IconName } from "../../shared/ui/icons";
 import { ui } from "../../shared/ui/ui.svelte";
-import { displayHost, hostOf, internalPage, isSecure, isWebUrl, siteOf } from "../../shared/url";
-import { toggleSiteBlocking } from "../blocker/site-blocking";
+import { displayHost, internalPage, isSecure, isWebUrl } from "../../shared/url";
 import { tabsApi } from "../browser/api";
 import { browser, tabTitle } from "../browser/browser.svelte";
 import { liveTab, openInternal, targetTab } from "../browser/target";
@@ -63,8 +62,6 @@ function pageInfo(tab: Tab | undefined) {
   const web = isWebUrl(tab.url);
   const anchor = [...document.querySelectorAll<HTMLElement>(".pill .main")].find((el) => el.getBoundingClientRect().width > 0);
   const r = anchor?.getBoundingClientRect();
-  const site = web ? siteOf(hostOf(tab.url)) : "";
-  const blockingOff = web && settings.value.blockerDisabledSites.includes(site);
   const zoom = Math.round((tab.zoom || 1) * 100);
   ui.openMenu(r ? r.left : Math.max(8, window.innerWidth / 2 - 140), r ? r.bottom + 6 : 56, [
     { label: tabTitle(tab), heading: true },
@@ -74,25 +71,11 @@ function pageInfo(tab: Tab | undefined) {
         ? { label: "Connection is secure (HTTPS)", icon: "lock", heading: true }
         : { label: "Connection is not secure", icon: "unlock", heading: true }
       : { label: "Zenith page or local file", icon: "info", heading: true },
-    ...(web
-      ? [
-          {
-            label: blockingOff ? "Ad and tracker blocking is off here" : `${tab.blocked} ads and trackers blocked`,
-            icon: (blockingOff ? "shieldOff" : "shieldCheck") as IconName,
-            heading: true,
-          },
-        ]
-      : []),
     ...(zoom !== 100 ? [{ label: `Zoom ${zoom}%`, icon: "zoomIn" as IconName, heading: true }] : []),
     { separator: true },
     { label: "Copy address", icon: "link", run: () => void copyText(tab.url) },
     ...(web
       ? [
-          {
-            label: blockingOff ? "Turn on blocking for this site" : "Turn off blocking for this site",
-            icon: (blockingOff ? "shieldCheck" : "shieldOff") as IconName,
-            run: () => toggleSiteBlocking(tab),
-          },
           {
             label: "Site permissions…",
             icon: "lock" as IconName,

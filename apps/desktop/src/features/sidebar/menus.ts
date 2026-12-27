@@ -8,14 +8,13 @@ import { openIncognito } from "../window/actions";
 import { openNotes } from "../notes/actions";
 import { runAction } from "../../platform/actions";
 import { shortcutHint } from "../shortcuts/hints";
-import { toggleSiteBlocking } from "../blocker/site-blocking";
 import { bookmarkTabDialog, bookmarkTabsDialog, pickedTabs } from "../bookmarks/bookmark-actions";
 import { bookmarks } from "../bookmarks/bookmarks.svelte";
 import { settings } from "../settings/settings.svelte";
 import { ui } from "../../shared/ui/ui.svelte";
 import type { MenuItem } from "../../shared/ui/menu";
 import type { Space, Tab } from "../browser/types";
-import { hostOf, isWebUrl, siteOf } from "../../shared/url";
+import { isWebUrl } from "../../shared/url";
 import { SIDEBAR_POSITIONS } from "./sidebar-position";
 
 /** The first shortcut bound to an action, for menu hints. */
@@ -144,9 +143,6 @@ export function tabMenu(
   const others = browser.spaces.filter((s) => s.id !== tab.spaceId);
   const active = browser.activeTab;
   const web = isWebUrl(tab.url);
-  const blockingOff =
-    web &&
-    settings.value.blockerDisabledSites.includes(siteOf(hostOf(tab.url)));
   const items: MenuItem[] = [
     {
       label: "New tab below",
@@ -274,15 +270,6 @@ export function tabMenu(
         label: `${s.icon}  ${s.name}`,
         run: () => browser.moveToSpace(tab.id, s.id),
       })),
-    });
-  }
-  if (web) {
-    items.push({
-      label: blockingOff
-        ? "Turn on blocking for this site"
-        : "Turn off blocking for this site",
-      icon: blockingOff ? "shieldCheck" : "shieldOff",
-      run: () => toggleSiteBlocking(tab),
     });
   }
   items.push(

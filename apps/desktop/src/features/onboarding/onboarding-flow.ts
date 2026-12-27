@@ -31,7 +31,7 @@ export const STEP_FIELDS: Record<StepId, readonly string[]> = {
   search: ["searchEngine", "searchSuggestions"],
   start: ["restoreSession", "homepage"],
   import: [],
-  privacy: ["blockerEnabled", "blockPopups", "recordHistory", "historyDays", "autoUpdate"],
+  privacy: ["blockPopups", "recordHistory", "historyDays", "autoUpdate"],
   ready: [],
 };
 

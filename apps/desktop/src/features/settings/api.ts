@@ -6,7 +6,6 @@ export interface RuntimeConfig {
   downloadDir: string | null;
   recordHistory: boolean;
   blockPopups: boolean;
-  blockerEnabled: boolean;
   mediaButton: boolean;
   mediaDisabledSites: string[];
   useFfmpeg: boolean;

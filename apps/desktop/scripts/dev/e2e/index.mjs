@@ -15,6 +15,7 @@ import * as pdf from "./cases/pdf.mjs";
 import * as tabs from "./cases/tabs.mjs";
 import * as pages from "./cases/pages.mjs";
 import * as downloads from "./cases/downloads.mjs";
+import * as playback from "./cases/playback.mjs";
 import * as extensions from "./cases/extensions.mjs";
 import * as windows from "./cases/windows.mjs";
 import * as settings from "./cases/settings.mjs";
@@ -94,6 +95,7 @@ const scenarios = [
   ...phase4.scenarios,
   ...extensions.store,
   ...tabs.sleepTimeout,
+  ...playback.scenarios,
 ];
 for (const s of scenarios) await test(s.name, s.fn, s.limitMs);
 if (!skipRestart) {

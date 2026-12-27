@@ -17,11 +17,10 @@ if (-not (Test-Path $exe)) { throw "Missing $exe (build first)" }
 
 if (Test-Path $ProfileDir) { Remove-Item -Recurse -Force $ProfileDir -ErrorAction SilentlyContinue }
 New-Item -ItemType Directory -Force -Path (Join-Path $ProfileDir 'roaming') | Out-Null
-# Mark onboarded and disable user-configured filter/app updates during the idle vendor-traffic audit.
-$now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+# Mark onboarded and disable app updates during the idle vendor-traffic audit.
 [IO.File]::WriteAllText(
   (Join-Path $ProfileDir 'roaming\settings.json'),
-  "{`"onboarded`":true,`"autoUpdate`":false,`"blockerEnabled`":false,`"filterLists`":[],`"filterListsUpdated`":$now}"
+  '{"onboarded":true,"autoUpdate":false}'
 )
 
 $env:ZENITH_PROFILE_DIR = $ProfileDir

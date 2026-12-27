@@ -77,6 +77,26 @@ jobs:
           export-cef-dir --force "$cefDir"
           "CEF_PATH=$cefDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding UTF8
 
+      - name: Verify optional H.264/AAC runtime
+        if: vars.ZENITH_CEF_RUNTIME_URL != '' || vars.ZENITH_CEF_RUNTIME_SHA256 != ''
+        shell: pwsh
+        env:
+          RUNTIME_URL: ${{ vars.ZENITH_CEF_RUNTIME_URL }}
+          RUNTIME_SHA256: ${{ vars.ZENITH_CEF_RUNTIME_SHA256 }}
+        run: |
+          if ($env:RUNTIME_URL -notmatch '^https://' -or $env:RUNTIME_SHA256 -notmatch '^[a-f0-9]{64}$') {
+            throw 'Configure both the HTTPS codec runtime ZIP URL and its SHA-256.'
+          }
+          $zip = Join-Path $env:RUNNER_TEMP 'cef-codecs.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'cef-codecs'
+          Invoke-WebRequest -Uri $env:RUNTIME_URL -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:RUNTIME_SHA256) {
+            throw 'Codec runtime ZIP checksum mismatch.'
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          ./cef-build/verify-runtime.ps1 -RuntimeDir $dir
+          "ZENITH_CEF_RUNTIME=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding UTF8
+
       - name: Build, package and sign CEF NSIS installer
         shell: pwsh
         env:

@@ -73,7 +73,6 @@ export function makeTab(url: string, spaceId: SpaceId, extra: Partial<Tab> = {})
     canGoBack: false,
     canGoForward: false,
     audible: false,
-    blocked: 0,
     crashed: "",
     error: "",
     fullscreen: false,

@@ -1,4 +1,4 @@
-// Scenarios: navigation and the basics (palette, IPC isolation, webview placement, ad blocking, history, bookmarks).
+// Scenarios: navigation and the basics (palette, IPC isolation, webview placement, history, bookmarks).
 import {
   evalIn,
   ui,
@@ -57,23 +57,6 @@ test("palette-raises-overlay", async () => {
   );
   await waitFor(async () => !(await layout()).chromeRaised, "chrome lowered");
   return "raised while open, lowered after";
-});
-
-test("ad-blocking", async () => {
-  const t = await page("example.com");
-  await evalIn(
-    t,
-    `new Promise((res) => { const s = document.createElement('script'); s.src = 'https://www.googletagmanager.com/gtag/js?id=G-ZENITHTEST'; s.onerror = () => res('blocked'); s.onload = () => res('loaded'); document.head.append(s); })`,
-  );
-  const ok = await evalIn(
-    t,
-    `new Promise((res) => { const s = document.createElement('img'); s.src = 'https://example.com/favicon.ico?first-party'; s.onload = s.onerror = () => res(true); document.body.append(s); })`,
-  );
-  const count = await waitUi(
-    `Number(document.querySelector('.shield .count')?.textContent || 0)`,
-    "blocked count",
-  );
-  return `blocked ${count} request(s); first-party request allowed: ${ok}`;
 });
 
 test("history", async () => {

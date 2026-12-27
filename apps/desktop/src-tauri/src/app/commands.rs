@@ -146,12 +146,13 @@ pub struct EngineInfo {
 
 pub async fn engine_info() -> CmdResult<EngineInfo> {
     let custom = option_env!("ZENITH_CUSTOM_CEF").is_some();
+    let codecs = option_env!("ZENITH_CEF_CODECS") == Some("1");
     Ok(EngineInfo {
         cef_version: "156.0.31+ge603d97",
         chromium_version: "156.0.8078.100",
         sandbox_enabled: true,
-        custom_cef_build: custom,
-        proprietary_codecs: custom,
+        custom_cef_build: custom || codecs,
+        proprietary_codecs: custom || codecs,
         widevine_enabled: custom,
         patches: if custom {
             &[

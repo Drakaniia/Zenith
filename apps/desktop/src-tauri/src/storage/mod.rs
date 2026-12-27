@@ -76,7 +76,7 @@ pub fn clear_warm_session() {
 pub struct Paths {
     /// %APPDATA%\<id>: session, settings, database.
     pub roaming: PathBuf,
-    /// %LOCALAPPDATA%\<id>: WebView2 profile, extensions, filter lists.
+    /// %LOCALAPPDATA%\<id>: WebView2 profile, extensions.
     pub local: PathBuf,
 }
 
@@ -103,9 +103,6 @@ impl Paths {
     }
     pub fn extensions(&self) -> PathBuf {
         self.local.join("extensions")
-    }
-    pub fn filters(&self) -> PathBuf {
-        self.local.join("filters")
     }
     /// Start-page backgrounds the user uploaded, one data URL per file.
     pub fn wallpapers(&self) -> PathBuf {

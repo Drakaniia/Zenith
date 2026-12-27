@@ -1,5 +1,5 @@
 // Phase 4 E2E scenarios: extension badges & tab semantics, local Safe Browsing interstitial,
-// external protocol prompt, dangerous download warning, cosmetic blocking, PDF/WebAuthn & engine info.
+// external protocol prompt, dangerous download warning, PDF/WebAuthn & engine info.
 import { createServer } from "node:http";
 import { evalIn, invoke, openUrl, page, ui, waitFor, waitUi } from "../harness.mjs";
 

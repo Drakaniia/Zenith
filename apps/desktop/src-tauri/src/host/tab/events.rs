@@ -184,7 +184,6 @@ wrap_load_handler! {
                 loading: Some(loading),
                 can_go_back: Some(can_go_back != 0),
                 can_go_forward: Some(can_go_forward != 0),
-                blocked: (!loading).then(|| self.shared.blocked()),
                 ..TabPatch::new(&id)
             }
             .send();
@@ -243,7 +242,6 @@ wrap_load_handler! {
                 };
                 if frame.is_main() != 0 {
                     let url = cef_str(frame.url());
-                    super::requests::inject_cosmetic_css(frame, &url);
                     crate::media::sniff::sync_frame_button(frame, &url);
                 } else {
                     crate::media::sniff::sync_frame_button(frame, &top_url);
@@ -453,7 +451,6 @@ wrap_request_handler! {
             if let Ok(mut n) = self.shared.nav_uri.write() {
                 *n = uri;
             }
-            self.shared.blocked.store(0, Ordering::Relaxed);
             self.shared.requests.store(0, Ordering::Relaxed);
             if let Ok(mut media) = self.shared.media.lock() {
                 media.reset();
@@ -464,7 +461,6 @@ wrap_request_handler! {
             TabPatch {
                 loading: Some(true),
                 audible: Some(false),
-                blocked: Some(0),
                 crashed: Some(String::new()),
                 error: Some(String::new()),
                 ..TabPatch::new(&tab_id)

@@ -1,4 +1,4 @@
-//! Runtime settings pushed by the UI, and the content blocker state.
+//! Runtime settings pushed by the UI.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -7,7 +7,6 @@ use std::sync::{LazyLock, RwLock};
 use serde::Deserialize;
 
 use crate::app::runtime::post_ui;
-use crate::blocker::Engine;
 
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase", default)]
@@ -15,7 +14,6 @@ pub struct RuntimeConfig {
     pub download_dir: Option<PathBuf>,
     pub record_history: bool,
     pub block_popups: bool,
-    pub blocker_enabled: bool,
     pub media_button: bool,
     pub media_disabled_sites: Vec<String>,
     pub use_ffmpeg: bool,
@@ -59,7 +57,6 @@ impl Default for RuntimeConfig {
             download_dir: None,
             record_history: true,
             block_popups: true,
-            blocker_enabled: true,
             media_button: true,
             media_disabled_sites: Vec::new(),
             use_ffmpeg: true,
@@ -104,12 +101,6 @@ pub fn config() -> RuntimeConfig {
     CONFIG.read().map(|c| c.clone()).unwrap_or_default()
 }
 
-static BLOCKER_ON: AtomicBool = AtomicBool::new(true);
-
-pub fn blocker_enabled() -> bool {
-    BLOCKER_ON.load(Ordering::Relaxed)
-}
-
 static DATA_SAVER_ON: AtomicBool = AtomicBool::new(false);
 
 pub fn data_saver_enabled() -> bool {
@@ -118,10 +109,6 @@ pub fn data_saver_enabled() -> bool {
 
 pub fn apply_config(cfg: RuntimeConfig) {
     DATA_SAVER_ON.store(cfg.data_saver, Ordering::Relaxed);
-    let blocking = cfg.blocker_enabled;
-    if BLOCKER_ON.swap(blocking, Ordering::Relaxed) != blocking {
-        let _ = post_ui(move || super::tab::apply_blocking(blocking));
-    }
     crate::torrents::apply_limits(&cfg);
     let button = cfg.media_button;
     let ext_private = cfg.extensions_in_incognito;
@@ -172,15 +159,3 @@ pub fn set_extensions_in_incognito(on: bool) {
         crate::extensions::private_profile::sync();
     }
 }
-
-pub struct BlockerState {
-    pub engine: Engine,
-    pub disabled_sites: std::collections::HashSet<String>,
-}
-
-pub static BLOCKER: LazyLock<RwLock<BlockerState>> = LazyLock::new(|| {
-    RwLock::new(BlockerState {
-        engine: Engine::with_builtin(),
-        disabled_sites: Default::default(),
-    })
-});

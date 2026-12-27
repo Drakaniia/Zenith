@@ -312,15 +312,4 @@ export async function openSettings() {
 
 export const downloadDir = join(tmpdir(), "zenith-e2e-downloads");
 
-/** A fresh profile refreshes its filter lists at startup and then re-applies the UI's own
- *  settings (default download folder included). Tests that change runtime settings wait for
- *  that first, or their files would land in the user's real Downloads folder. */
-export const settleStartupSettings = () =>
-  waitFor(
-    async () =>
-      (JSON.parse((await invoke("settings_load")) ?? "{}").filterListsUpdated ??
-        0) > 0,
-    "filter list refresh",
-    45000,
-  ).catch(() => {});
 export const extDir = join(tmpdir(), "zenith-e2e-ext");

@@ -24,7 +24,7 @@ You can import during the [setup assistant](../first-run/), or at any time from 
 1. Choose the browser (and profile) to import from.
 2. Choose what to bring:
    - **Bookmarks** go into a folder named after the browser, on the bookmarks toolbar.
-   - **History** covers the period set in **Settings › Privacy & blocking › Keep history for** (3 months by default). It's unavailable if you've turned off **Save browsing history**.
+   - **History** covers the period set in **Settings › Privacy › Keep history for** (3 months by default). It's unavailable if you've turned off **Save browsing history**.
    - **Addresses** (Chromium-based browsers only) go into Zenith's [password manager](../../guides/passwords/#addresses), which needs a master password set up first.
    - **Open tabs** (Chromium-based browsers only) from the browser's last session open in a new space named after it, at most 100. They load when you first visit them.
    - **Start page tiles** (Chromium-based browsers, including Yandex Browser's Tableau) are added after your own sites on the start page.

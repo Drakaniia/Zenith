@@ -40,7 +40,6 @@ export function applyPatch(store: BrowserStore, p: TabPatch) {
   if (p.edited !== undefined) tab.edited = p.edited;
   if (p.capturing !== undefined) tab.capturing = p.capturing;
   if (p.muted !== undefined) tab.muted = p.muted;
-  if (p.blocked !== undefined) tab.blocked = p.blocked;
   if (p.error !== undefined) tab.error = p.error;
   if (p.crashed !== undefined && p.crashed !== tab.crashed) {
     tab.crashed = p.crashed;

@@ -42,9 +42,6 @@ Copies bookmarks and history from another browser on your PC. See [Import from o
 
 ### Privacy (optional)
 
-Protection is already on; adjust what you like:
-
-- **Block ads and trackers** (on)
 - **Block pop-ups** (on)
 - **Save browsing history** (on) and **Keep history for** (3 months)
 - **Install updates automatically** (on)

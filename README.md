@@ -13,7 +13,6 @@ Documentation: https://drakaniia.github.io/Zenith/
 - **Split view**: two to four tabs side by side, stacked or in a grid, created from the toolbar, a tab menu, by dragging a tab onto the page, or with Ctrl+Alt+V (side by side), Ctrl+Alt+H (stacked) or Ctrl+Alt+G (grid).
 - **Glance**: Alt+click a link to preview it in a floating card, then open it as a tab, in split view, or close it.
 - **Tab sleeping**: background tabs are suspended, then unloaded after a timeout and woken at their scroll position. Tabs playing audio, downloading or in split view are exempt.
-- **Ad and tracker blocking** built in (EasyList, EasyPrivacy, custom lists), with a per-site toggle and a blocked-request counter.
 - **Video downloader** built in: saves the videos and audio that pages play, whether plain files or HLS and DASH streams, with a choice of quality and audio language and recording of live HLS streams. Start it from the button over a video, the download button in the address pill, the page menu or by right-clicking a video. Separate audio and video tracks are merged into one .mp4. DRM-protected video is never downloaded.
 - **Extensions** from the Chrome Web Store, `.crx` files or unpacked folders, with action badges, native messaging consent controls, a toolbar menu, pinned icons and update checks (see [extension support](apps/docs/src/content/docs/contributing/extensions.md)).
 - **Password manager and wallet**: passwords and payment cards in an encrypted vault on your PC, unlocked with a master password (with a recovery key). Zenith offers to save logins and cards, fills them in on sign-in and checkout forms, and imports and exports passwords as CSV. See [passwords and payment cards](apps/docs/src/content/docs/guides/passwords.md).
@@ -33,7 +32,6 @@ Documentation: https://drakaniia.github.io/Zenith/
 | Warm startup to visible UI                                        | 489–579 ms                             | < 1 s    |
 | App overhead, 1 tab (Rust/CEF browser host + trusted UI renderer) | ~83 MB                                 | ≤ 120 MB |
 | Everything, 1 tab (including GPU and renderers)                   | 319.8 MB (Edge, fresh profile: 453.9 MB) | < Chrome/Edge/Firefox/Zen |
-| Requests reaching the network on 6 news sites, blocking on        | −75 %                                  |          |
 
 Details and method: [measurements](apps/docs/src/content/docs/contributing/measurements.md) and [CEF Phase 4 report](apps/docs/src/content/docs/contributing/cef-phase-4.md).
 
@@ -53,11 +51,14 @@ The user guide and contributor docs are published at https://drakaniia.github.io
 
 ## Build from source
 
+Stock CEF lacks H.264 and AAC playback. See the [codec-enabled CEF build and playback checks](apps/docs/src/content/docs/contributing/building.md#h264-and-aac-playback) for MP4 support.
+
 Prerequisites: Rust 1.90+ with the MSVC toolchain, Node.js 22+, pnpm, NSIS (`makensis` for packaging), and a pinned CEF binary directory (`CEF_PATH` via `export-cef-dir --force`). Zenith is a pnpm monorepo (the browser in `apps/desktop`, the website in `apps/docs`); run these from the repository root. See [project structure](apps/docs/src/content/docs/contributing/project-structure.md) for where code lives.
 
 ```powershell
 pnpm install
-pnpm app:dev      # development build with hot reload
+powershell -ExecutionPolicy Bypass -File apps/desktop/scripts/dev/build.ps1
+pnpm app:dev      # launch the debug build
 pnpm app:build    # release build + NSIS installer in apps\desktop\src-tauri\target\release\bundle\nsis
 ```
 
@@ -67,7 +68,7 @@ pnpm app:build    # release build + NSIS installer in apps\desktop\src-tauri\tar
 # From the repository root
 pnpm check            # svelte-check / TypeScript
 pnpm test             # UI unit tests (URL handling, fuzzy search, shortcut rules, ...) and release-script tests
-pnpm test:rust       # Rust unit tests (blocker, URL validation, storage, shortcuts, extensions,
+pnpm test:rust       # Rust unit tests (URL validation, storage, shortcuts, extensions,
                       #  video downloader: HLS/DASH parsing, MP4 merging, downloads against a local server)
 pnpm check:structure  # file and folder size limits, import direction, no import cycles
 
@@ -78,7 +79,7 @@ powershell -ExecutionPolicy Bypass -File scripts/dev/run.ps1 -Fresh -SkipSetup
 node scripts/dev/e2e.mjs
 ```
 
-The e2e suite (34 scenarios) drives the real app over the DevTools protocol: navigation, IPC isolation, webview placement, floating UI over pages, ad blocking, history, bookmarks, Glance, split view and closing a pane, drag-to-pin, Essentials across spaces, zoom, sleeping with scroll restore and the audio and download exemptions, find, permissions, popups, crash recovery, downloads, the video downloader (detection from page traffic, the button over a video, a stream saved byte-exact), extensions (including Chrome Web Store installs), compact mode, spaces, the shortcut editor (recording, conflicts, reserved keys), search suggestions, and session restore after a normal exit and after a forced kill.
+The e2e suite drives the real app over the DevTools protocol: navigation, IPC isolation, webview placement, floating UI over pages, inline playback, history, bookmarks, Glance, split view and closing a pane, drag-to-pin, Essentials across spaces, zoom, sleeping with scroll restore and the audio and download exemptions, find, permissions, popups, crash recovery, downloads, the video downloader (detection from page traffic, the button over a video, a stream saved byte-exact), extensions (including Chrome Web Store installs), compact mode, spaces, the shortcut editor (recording, conflicts, reserved keys), search suggestions, and session restore after a normal exit and after a forced kill.
 
 ## Keyboard shortcuts (defaults)
 
@@ -105,11 +106,11 @@ All of them can be changed in **Settings › Keyboard shortcuts**. The full list
 
 ## Privacy
 
-No telemetry and no accounts. Zenith itself only goes online to refresh filter lists (weekly, easylist.to), for search suggestions if you turn them on (off by default), to download an extension when you install one from the Chrome Web Store, and to check for updates (Zenith's own on GitHub Releases, Web Store extensions' on Google's update service; both can be turned off). The new-tab page makes no network requests. The video downloader contacts the site you are on, and only that site: it downloads the media you choose, sending the site's cookies for that address as the page would. If WebView2 cannot hand over a streaming playlist the page has just loaded, it fetches that same playlist again to list the stream. Browsing data lives in `%LOCALAPPDATA%\dev.zenith.browser` and `%APPDATA%\dev.zenith.browser`, and can be cleared in **Settings › Privacy**.
+No telemetry and no accounts. Zenith itself only goes online for search suggestions if you turn them on (off by default), to download an extension when you install one from the Chrome Web Store, and to check for updates (Zenith's own on GitHub Releases, Web Store extensions' on Google's update service; both can be turned off). The new-tab page makes no network requests. The video downloader contacts the site you are on, and only that site: it downloads the media you choose, sending the site's cookies for that address as the page would. If WebView2 cannot hand over a streaming playlist the page has just loaded, it fetches that same playlist again to list the stream. Browsing data lives in `%LOCALAPPDATA%\dev.zenith.browser` and `%APPDATA%\dev.zenith.browser`, and can be cleared in **Settings › Privacy**.
 
 ## How it works
 
-See [architecture](apps/docs/src/content/docs/contributing/architecture.md): a bundled, Windows-sandboxed CEF Chromium process tree, trusted Svelte UI on `zenith://app/` with an authenticated bridge isolated from untrusted pages, native child page surfaces, Rust-owned SQLite/JSON storage, and async ad/cosmetic blocking + local Safe Browsing on CEF's IO thread.
+See [architecture](apps/docs/src/content/docs/contributing/architecture.md): a bundled, Windows-sandboxed CEF Chromium process tree, trusted Svelte UI on `zenith://app/` with an authenticated bridge isolated from untrusted pages, native child page surfaces, Rust-owned SQLite/JSON storage, and local Safe Browsing on CEF's IO thread.
 
 ## Known limitations
 

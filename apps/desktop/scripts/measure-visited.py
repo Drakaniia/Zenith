@@ -134,7 +134,7 @@ def run(number, soak, clip, record):
     fx = Fixture(clip); root = window = None; owned = set()
     with tempfile.TemporaryDirectory(prefix='zenith-15-visited-',ignore_cleanup_errors=False) as tmp:
         profile = Path(tmp); roaming = profile/'roaming'; roaming.mkdir()
-        settings = {'onboarded':True,'autoUpdate':False,'filterListsUpdated':int(time.time()*1000), 'extensionUpdates':False,
+        settings = {'onboarded':True,'autoUpdate':False,'extensionUpdates':False,
                     'sleepMinutes':0,'suspendHidden':False,'newTabsAtTop':False,'notesGlobalShortcut':False,
                     'shortcuts':{k:[f'F{n}'] for n,k in enumerate(['selectTab1','selectTab2','selectTab3','nextTab','closeTab'],13)}}
         (roaming/'settings.json').write_text(json.dumps(settings),encoding='utf-8')

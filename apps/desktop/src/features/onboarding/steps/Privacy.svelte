@@ -9,13 +9,6 @@
 <div class="rows">
   <div class="row">
     <div class="text">
-      <b>Block ads and trackers</b>
-      <span>Stops them loading in every tab, using EasyList and EasyPrivacy. Pages load faster too.</span>
-    </div>
-    <Toggle checked={s.blockerEnabled} label="Block ads and trackers" onchange={(v) => onboarding.set('blockerEnabled', v)} />
-  </div>
-  <div class="row">
-    <div class="text">
       <b>Block pop-ups</b>
       <span>Windows a page tries to open without you clicking anything. You can still open each one.</span>
     </div>
