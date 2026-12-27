@@ -18,10 +18,10 @@ packages/
   brand/                the logo, shared by the app and the website
 cef-build/              CEF build configuration (args.gn, manifest) and the patches Zenith applies
 docs/                   design records: RESTRUCTURE.md, spec/, todo.md
-scripts/                release.mjs (version bump + tag), check-structure.mjs
+scripts/                release.mjs (version bump + tag)
 ```
 
-Run everything from the repository root: `pnpm app:dev`, `pnpm app:build`, `pnpm check`, `pnpm test`, `pnpm test:rust`, `pnpm docs:dev`, `pnpm check:structure`.
+Run everything from the repository root: `pnpm app:dev`, `pnpm app:build`, `pnpm check`, `pnpm test`, `pnpm test:rust`, `pnpm docs:dev`.
 
 ## The UI: `apps/desktop/src/`
 
@@ -82,14 +82,14 @@ One folder per domain, in the `mod.rs` style. Each domain keeps its Tauri comman
 
 Unit tests stay inline in the module they test (`#[cfg(test)] mod tests`); when a file gets long, the test module moves to `<module>/tests.rs`. No module may be named `windows` (it would clash with the `windows` crate).
 
-## Rules the check enforces
+## Structure guidelines
 
-`pnpm check:structure` (also run in CI) fails when:
+Keep these invariants when adding or refactoring code:
 
-- a file has more than **600 lines** (for Rust, not counting the test module). Split it along real seams. A file that genuinely can't be split may opt out with `structure: allow-large — <reason>` in its first ten lines;
-- a folder holds more than **30 files**;
-- an import breaks the direction above: anything outside `app/` importing `app/`, `shared/` or `platform/` importing a feature, or `platform/` importing `shared/`;
-- modules import each other in a **runtime import cycle** (`import type` doesn't count). There are none today; keep it that way.
+- a file has more than **600 lines** (for Rust, not counting the test module): split it along real seams;
+- a folder holds at most **30 files**;
+- imports follow the direction above: nothing outside `app/` imports `app/`, `shared/` and `platform/` never import a feature, and `platform/` never imports `shared/`;
+- no **runtime import cycles** (`import type` doesn't count). There are none today; keep it that way.
 
 ## Adding a feature
 

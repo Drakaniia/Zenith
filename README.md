@@ -70,7 +70,6 @@ pnpm check            # svelte-check / TypeScript
 pnpm test             # UI unit tests (URL handling, fuzzy search, shortcut rules, ...) and release-script tests
 pnpm test:rust       # Rust unit tests (URL validation, storage, shortcuts, extensions,
                       #  video downloader: HLS/DASH parsing, MP4 merging, downloads against a local server)
-pnpm check:structure  # file and folder size limits, import direction, no import cycles
 
 # End-to-end, against an isolated test instance (own profile, never touches your windows), from apps/desktop
 cd apps/desktop
