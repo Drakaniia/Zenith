@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body { width: 372px; margin: 0; padding: 12px; font: 12px/1.4 system-ui, sans-serif; background: #18181b; color: #f4f4f5; }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    h3 { margin: 0; font-size: 13px; }
+    h4 { margin: 12px 0 6px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #a1a1aa; }
+    .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; }
+    input[type="text"], select { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 6px; border: 1px solid #3f3f46; background: #27272a; color: inherit; font-size: 12px; }
+    button { padding: 5px 9px; border-radius: 6px; border: 0; background: #4f7cff; color: #fff; cursor: pointer; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+    button.sec { background: #3f3f46; }
+    button.danger { background: rgba(239,68,68,.24); color: #fca5a5; }
+    button.lnk { background: transparent; color: #7aa2ff; padding: 2px 4px; }
+    .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 3px; border-radius: 7px; background: #27272a; margin-bottom: 8px; }
+    .seg button { background: transparent; color: #a1a1aa; }
+    .seg button.active { background: #4f7cff; color: #fff; }
+    .card { padding: 8px; border-radius: 8px; background: #202025; border: 1px solid #2e2e36; margin-bottom: 8px; }
+    .job { padding: 7px 8px; border-radius: 7px; background: #202025; border: 1px solid #2e2e36; margin-bottom: 6px; }
+    .bar { height: 4px; border-radius: 99px; background: #3f3f46; overflow: hidden; margin: 5px 0; }
+    .bar > div { height: 100%; background: #4f7cff; }
+    .muted { font-size: 11px; color: #a1a1aa; }
+    .pills { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+    .pill { background: #27272a; border: 1px solid #3f3f46; border-radius: 99px; padding: 3px 8px; font-size: 11px; }
+    .pill.active { background: #4f7cff; border-color: transparent; }
+  </style>
+</head>
+<body>
+  <div class="head">
+    <h3>Zenith Video Downloader</h3>
+    <label class="muted"><input id="above-toggle" type="checkbox" checked /> On videos</label>
+  </div>
+  <div id="hidden-banner"></div>
+  <div class="row">
+    <input id="paste-url" type="text" placeholder="Paste video or stream URL (.m3u8, .mpd, page)..." />
+    <button id="inspect-btn" class="sec">Inspect</button>
+  </div>
+  <div class="row" style="justify-content:space-between;margin-bottom:4px">
+    <h4 style="margin:0">Detected Streams</h4>
+    <button id="yt-page-btn" class="lnk">Check page URL (yt-dlp)</button>
+  </div>
+  <div id="streams" class="pills"></div>
+  <div id="picker"></div>
+  <div class="row" style="justify-content:space-between;margin-top:10px;margin-bottom:4px">
+    <h4 style="margin:0">Downloads</h4>
+    <button id="open-dir-btn" class="lnk">Open folder</button>
+  </div>
+  <div id="jobs"></div>
+  <div id="status" class="muted"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

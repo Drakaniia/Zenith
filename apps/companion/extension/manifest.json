@@ -1,0 +1,37 @@
+{
+  "manifest_version": 2,
+  "name": "Zenith Companion",
+  "version": "0.2.0",
+  "description": "Comprehensive video downloader (HLS/DASH/MP4/yt-dlp/FFmpeg) and torrent helper for Zenith.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "zenith-companion@zenith.browser",
+      "strict_min_version": "128.0"
+    }
+  },
+  "permissions": [
+    "nativeMessaging",
+    "activeTab",
+    "tabs",
+    "cookies",
+    "storage",
+    "contextMenus",
+    "webRequest",
+    "<all_urls>"
+  ],
+  "browser_action": {
+    "default_title": "Zenith Video Downloader",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}
