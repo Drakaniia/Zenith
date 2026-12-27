@@ -35,14 +35,14 @@ if (Test-Path -LiteralPath $patchesDir) {
   $ErrorActionPreference = 'Continue'
   try {
     foreach ($p in $patches) {
-      & git -C $engineDir apply --reverse --check --quiet $p.FullName 2>$null
+      & git -C $engineDir apply --ignore-whitespace --reverse --check --quiet $p.FullName 2>$null
       if ($LASTEXITCODE -eq 0) {
         Write-Output "Patch already applied: $($p.Name)"
         continue
       }
-      & git -C $engineDir apply --check $p.FullName
+      & git -C $engineDir apply --ignore-whitespace --check $p.FullName
       if ($LASTEXITCODE -ne 0) { throw "Patch failed check: $($p.Name)" }
-      & git -C $engineDir apply $p.FullName
+      & git -C $engineDir apply --ignore-whitespace $p.FullName
       if ($LASTEXITCODE -ne 0) { throw "Patch failed: $($p.Name)" }
       Write-Output "Applied patch: $($p.Name)"
     }
