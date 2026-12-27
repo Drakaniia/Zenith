@@ -70,6 +70,7 @@
 
   function run(item: MenuItem, mods?: MenuMods) {
     if (item.disabled || item.separator || item.heading || item.children) return;
+    ui.detachMenuClose();
     ui.closeMenu();
     item.run?.(mods);
   }
@@ -196,7 +197,7 @@
                 </span>
                 <span class="label ellipsis">{item.label}</span>
                 {#if item.hint}<span class="hint">{item.hint}</span>{/if}
-                {#if item.children}<Icon name="chevronRight" size={14} />{/if}
+                {#if item.children}<span class="chev"><Icon name="chevronRight" size={13} /></span>{/if}
               </button>
             {/if}
           {/each}
@@ -217,69 +218,98 @@
     position: absolute;
     inset: 0;
   }
-  /* Zen's arrow panel / menupopup: panel colour, 2px x 4px item margins, 5px item radius. */
+  /* Zen's refined menu panel: compact spacing, crisp hairline border, layered depth. */
   .menu {
     position: absolute;
-    min-width: 230px;
-    max-width: 340px;
+    min-width: 220px;
+    max-width: 320px;
     max-height: calc(100vh - 12px);
     overflow-y: auto;
-    padding: 4px 0;
+    padding: 4px;
     border-radius: var(--r-panel);
     corner-shape: var(--sq);
+    border-color: var(--line-strong);
+    background: color-mix(in srgb, var(--panel-bg) 96%, transparent);
+    backdrop-filter: blur(18px);
+    box-shadow:
+      0 12px 32px rgba(0, 0, 0, 0.46),
+      0 2px 8px rgba(0, 0, 0, 0.26),
+      inset 0 1px 0 color-mix(in srgb, white 7%, transparent);
     outline: none;
     transform-origin: top left;
   }
+  :global(:root[data-theme="light"]) .menu {
+    box-shadow:
+      0 12px 28px rgba(0, 0, 0, 0.16),
+      0 2px 6px rgba(0, 0, 0, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  }
   .item {
-    width: calc(100% - 8px);
-    margin: 0 4px;
+    width: 100%;
+    margin: 0;
     display: flex;
     align-items: center;
-    gap: 12px;
-    min-height: 32px;
-    padding: 6px 12px 6px 10px;
+    gap: 9px;
+    min-height: 29px;
+    padding: 4px 9px;
     border-radius: var(--r-item);
     corner-shape: var(--sq);
     text-align: left;
-    font-size: 13px;
+    font-size: 12.5px;
+    font-weight: 450;
     color: var(--text);
+    transition:
+      background-color var(--fast) ease,
+      color var(--fast) ease;
   }
   .item:hover:not(:disabled),
   .item.focus:not(:disabled),
   .item.open {
-    background: color-mix(in srgb, currentColor 9%, transparent);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
   }
   .item:active:not(:disabled) {
-    background: color-mix(in srgb, currentColor 14%, transparent);
+    background: color-mix(in srgb, var(--text) 15%, transparent);
+  }
+  .item.danger:hover:not(:disabled),
+  .item.danger.focus:not(:disabled) {
+    background: color-mix(in srgb, var(--danger) 14%, transparent);
   }
   .heading {
-    margin: 0 4px;
-    padding: 6px 12px 4px 38px;
-    font-size: 12px;
+    margin: 0;
+    padding: 5px 9px 3px 34px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
     color: var(--text-3);
   }
 
   .item:disabled {
-    opacity: 0.4;
+    opacity: 0.38;
   }
   .item.danger {
     color: var(--danger);
   }
   .icon {
-    width: 18px;
+    width: 16px;
+    height: 16px;
     display: grid;
     place-items: center;
     color: var(--text-2);
     flex: none;
   }
+  .item:hover:not(:disabled) .icon,
+  .item.focus:not(:disabled) .icon,
+  .item.open .icon {
+    color: var(--text);
+  }
   .swatch {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
     display: grid;
     place-items: center;
     overflow: hidden;
     border-radius: 50%;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 700;
     line-height: 1;
   }
@@ -301,13 +331,28 @@
     min-width: 0;
   }
   .hint {
-    font-size: 12px;
-    opacity: 0.7;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    opacity: 0.68;
+    color: var(--text-2);
+    flex: none;
+  }
+  .chev {
+    display: grid;
+    place-items: center;
+    color: var(--text-3);
+    flex: none;
+    transition: color var(--fast) ease;
+  }
+  .item:hover:not(:disabled) .chev,
+  .item.focus:not(:disabled) .chev,
+  .item.open .chev {
     color: var(--text-2);
   }
   .sep {
     height: 1px;
-    margin: 4px 1px;
-    background: color-mix(in srgb, currentColor 15%, transparent);
+    margin: 4px 6px;
+    background: var(--line-strong);
   }
 </style>

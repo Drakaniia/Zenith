@@ -142,6 +142,29 @@ pub async fn permission_respond(app: AppHandle, request_id: u32, allow: bool, re
     on_main(&app, move || tab::respond_permission(request_id, allow, remember)).await
 }
 
+pub async fn context_menu_respond(
+    app: AppHandle,
+    window: WindowHandle,
+    request_id: u64,
+    command_id: Option<i32>,
+    ctrl: Option<bool>,
+    shift: Option<bool>,
+    alt: Option<bool>,
+) -> CmdResult<()> {
+    let label = window.label().to_string();
+    on_main(&app, move || {
+        tab::respond_context_menu(
+            &label,
+            request_id,
+            command_id,
+            ctrl.unwrap_or(false),
+            shift.unwrap_or(false),
+            alt.unwrap_or(false),
+        )
+    })
+    .await
+}
+
 pub async fn clear_browsing_data(
     app: AppHandle,
     window: WindowHandle,

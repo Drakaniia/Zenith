@@ -2,6 +2,23 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { OpenRequest, TabCreated, TabPatch } from "./types";
 
+export interface PageContextMenuItem {
+  id?: number;
+  label?: string;
+  hint?: string;
+  separator?: boolean;
+  disabled?: boolean;
+  checked?: boolean;
+  children?: PageContextMenuItem[];
+}
+
+export interface PageContextMenuEvent {
+  requestId: number;
+  x: number;
+  y: number;
+  items: PageContextMenuItem[];
+}
+
 export const tabsApi = {
   tabCreate: (args: {
     id: string;
@@ -25,6 +42,18 @@ export const tabsApi = {
     invoke<void>("tab_set_glance", { id, glance }),
   tabContentSize: (id: string) =>
     invoke<{ x: number; y: number } | null>("tab_content_size", { id }),
+  contextMenuRespond: (
+    requestId: number,
+    commandId: number | null,
+    mods?: { ctrl?: boolean; shift?: boolean; alt?: boolean },
+  ) =>
+    invoke<void>("context_menu_respond", {
+      requestId,
+      commandId,
+      ctrl: mods?.ctrl ?? false,
+      shift: mods?.shift ?? false,
+      alt: mods?.alt ?? false,
+    }),
   /** This window's saved tabs. `keep` says whether to restore its regular tabs too: null leaves
    *  it to the "restore previous session" setting, false keeps only spaces, essentials and pinned
    *  tabs (a new window), true restores everything (a reopened window). `fresh` asks for new tab
@@ -43,5 +72,6 @@ declare module "../../platform/ipc" {
     "tab-focused": { id: string };
     "devtools-changed": { tabId: string; open: boolean; activate?: boolean };
     "popup-blocked": { tabId: string; url: string };
+    "page-context-menu": PageContextMenuEvent;
   }
 }

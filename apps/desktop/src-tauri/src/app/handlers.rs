@@ -110,6 +110,7 @@ pub async fn dispatch(
         "focus_view" => call!(crate::host::commands::focus_view, (@app, @win, target: Option<String>), app, win, args),
         "find_in_page" => call!(crate::host::commands::find_in_page, (@app, id: String, op: String, text: Option<String>, case_sensitive: Option<bool>, whole_word: Option<bool>), app, win, args),
         "permission_respond" => call!(crate::host::commands::permission_respond, (@app, request_id: u32, allow: bool, remember: bool), app, win, args),
+        "context_menu_respond" => call!(crate::host::commands::context_menu_respond, (@app, @win, request_id: u64, command_id: Option<i32>, ctrl: Option<bool>, shift: Option<bool>, alt: Option<bool>), app, win, args),
         "clear_browsing_data" => call!(crate::host::commands::clear_browsing_data, (@app, @win, kinds: Vec<String>, since_ms: Option<i64>, history: bool), app, win, args),
         "debug_layout" => call!(crate::host::commands::debug_layout, (@app, @win), app, win, args),
         "debug_cdp" => call!(crate::host::commands::debug_cdp, (@app, method: String, params: Option<String>), app, win, args),

@@ -60,6 +60,7 @@ class UiStore {
     items: MenuItem[];
     key: number;
   } | null>(null);
+  #menuOnClose: (() => void) | null = null;
   find = $state({
     open: false,
     tabId: "" as TabId,
@@ -96,7 +97,7 @@ class UiStore {
   #toastId = 0;
 
   openPalette(mode: PaletteMode, query = "") {
-    this.menu = null;
+    this.closeMenu();
     this.downloadsOpen = false;
     this.media = null;
     this.bookmarkPopup = null;
@@ -109,15 +110,28 @@ class UiStore {
   }
 
   openMedia(tabId: TabId, hint = "", anchor: MediaAnchor | null = null) {
-    this.menu = null;
+    this.closeMenu();
     this.downloadsOpen = false;
     this.palette.open = false;
     this.media = { tabId, hint, anchor };
     void webviewApi.focusView(null);
   }
 
-  openMenu(x: number, y: number, items: MenuItem[]) {
+  openMenu(x: number, y: number, items: MenuItem[], onClose?: () => void) {
+    this.#finishMenuClose();
+    this.#menuOnClose = onClose ?? null;
     this.menu = { x, y, items, key: Date.now() };
+  }
+
+  /** Clears the pending dismiss callback without calling it (used when an item action runs). */
+  detachMenuClose() {
+    this.#menuOnClose = null;
+  }
+
+  #finishMenuClose() {
+    const cb = this.#menuOnClose;
+    this.#menuOnClose = null;
+    cb?.();
   }
 
   clearTabSelection() {
@@ -144,6 +158,7 @@ class UiStore {
 
   closeMenu() {
     this.menu = null;
+    this.#finishMenuClose();
   }
 
   toast(text: string, opts: Partial<Omit<Toast, "id" | "text">> = {}): number {

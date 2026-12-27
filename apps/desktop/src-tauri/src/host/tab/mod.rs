@@ -12,6 +12,7 @@ mod scripts;
 mod sleep;
 pub mod warm;
 
+pub use context_menu::respond as respond_context_menu;
 pub use find::find;
 pub use permissions::{respond_permission, PendingPermission};
 pub use requests::{apply_blocking, create_request_context_handler, TOTAL_BLOCKED};

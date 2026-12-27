@@ -14,7 +14,9 @@ import { formatFromShortcut } from '../features/notes/rich-dom';
 import { permissions } from '../features/page/permissions.svelte';
 import { security } from '../features/page/security.svelte';
 import { devtools } from '../features/page/devtools.svelte';
+import { tabsApi, type PageContextMenuItem } from '../features/browser/api';
 import { ui } from '../shared/ui/ui.svelte';
+import type { MenuItem } from '../shared/ui/menu';
 import { incognito } from '../features/window/window.svelte';
 import { updates } from '../features/updates/updates.svelte';
 import { vault } from '../features/passwords/vault.svelte';
@@ -166,6 +168,34 @@ export function listenBackend(flushAndClose: () => Promise<void>): Promise<() =>
     on('media-request', ({ tabId, hint, anchor }) => {
       // From the button over a video or the page's context menu.
       if (browser.tabs[tabId]) ui.openMedia(tabId, hint, anchor ?? null);
+    }),
+    on('page-context-menu', (ev) => {
+      const toMenu = (list: PageContextMenuItem[]): MenuItem[] =>
+        list.map((it) => {
+          if (it.separator) return { separator: true };
+          if (it.children) {
+            return {
+              label: it.label,
+              hint: it.hint,
+              disabled: it.disabled || !it.children.length,
+              children: toMenu(it.children),
+            };
+          }
+          return {
+            label: it.label,
+            hint: it.hint,
+            disabled: it.disabled,
+            checked: it.checked,
+            run: (mods) => {
+              if (it.id !== undefined) {
+                void tabsApi.contextMenuRespond(ev.requestId, it.id, mods);
+              }
+            },
+          };
+        });
+      ui.openMenu(ev.x, ev.y, toMenu(ev.items), () => {
+        void tabsApi.contextMenuRespond(ev.requestId, null);
+      });
     }),
     on('app-close-requested', () => void flushAndClose()),
     // Another window changed the bookmarks.
