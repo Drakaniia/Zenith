@@ -44,6 +44,19 @@ Passwords, payment cards and the start page have their own settings, described i
 
 See [Privacy](../privacy/).
 
+## Workspaces
+
+Click the workspace name in the sidebar to manage [workspaces](../../guides/spaces-and-tabs/#spaces).
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| Default container | Sets the login container for new tabs in this workspace. Explicit container choices take priority. | No container |
+| Change theme | Adjust colours, gradient direction, opacity and grain for one workspace. | One colour |
+| Require device sign-in | Hides protected workspace tabs until operating system authentication succeeds. | Off |
+| Lock after inactivity | Sets the idle timeout for all protected workspaces. Selecting Never keeps manual, sleep and screen locking available. | 5 minutes |
+| Switch to matching workspace when opening a container tab | Routes a new container tab to the first matching workspace if the current workspace uses a different container. | Off |
+| Open previous windows and tabs | Restores each window's tabs and active workspace at startup. Find this option in General under Startup. | On |
+
 ## Tabs & memory
 
 | Setting | What it does | Default |

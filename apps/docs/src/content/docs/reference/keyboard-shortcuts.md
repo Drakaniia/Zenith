@@ -123,7 +123,7 @@ Some things aren't bindable actions: `Esc` stops a page that is still loading, a
 | --- | --- |
 | Next space | `Ctrl+Alt+E`, `Ctrl+Alt+Right` |
 | Previous space | `Ctrl+Alt+Q`, `Ctrl+Alt+Left` |
-| Switch to space 1 – 10 | Not set |
+| Switch to workspace 1–9 | `Alt+1` through `Alt+9` |
 | New space | Not set |
 
 ## Bookmarks & history

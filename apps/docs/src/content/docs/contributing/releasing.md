@@ -22,16 +22,16 @@ git push origin HEAD
 git push origin v0.2.0      # the tag starts the release build
 ```
 
-`pnpm release` refuses to run with uncommitted changes. It bumps the version in `apps/desktop/package.json`, `apps/desktop/src-tauri/Cargo.toml`, and `apps/desktop/src-tauri/Cargo.lock`, then commits and tags. `--push` pushes both for you; `--dry-run` only shows what would change.
+`pnpm release` refuses to run with uncommitted changes. It bumps the version in `apps/desktop/src-tauri/Cargo.toml` and `apps/desktop/src-tauri/Cargo.lock`, then commits and tags. `--push` pushes both for you; `--dry-run` only shows what would change.
 
 The tag starts `.github/workflows/release.yml` on GitHub Actions (Windows):
 
-1. Checks that the tag matches the version in all three files.
+1. Checks that the tag matches the version in both files.
 2. Checks that the corresponding-source archive for the pinned media tools is available (see below).
 3. Exports the pinned CEF runtime and builds the browser bundle and `runtime-manifest.json`. The NSIS installer excludes both helpers, must fit in 150 MiB compressed, and must install no more than 400 MiB of browser files. First-launch downloads are not required by startup integrity checks.
 4. Signs the installer with minisign and attaches it, the source archive, `.sig`, `runtime-manifest.json`, and `latest.json` (or `preview.json`) to the release.
 
-A separate CI workflow runs frontend checks and tests, builds the frontend, and runs Rust tests on pushes to `main` and pull requests.
+A separate CI workflow runs script tests and Rust tests on pushes to `main` and pull requests.
 
 A failed build can be re-run from the Actions tab (**Release › Run workflow** with the tag).
 

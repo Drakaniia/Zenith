@@ -7,59 +7,17 @@ Zenith is a pnpm monorepo. Each app and package is its own workspace; the root o
 
 ```
 apps/
-  desktop/              the browser (Tauri 2 + Svelte 5)
-    src/                the chrome UI (TypeScript, Svelte)
+  desktop/              the browser
+    firefox/            Firefox overlay, branding and patches
     src-tauri/          the backend (Rust)
-    stub-installer/     the small web installer (Rust): downloads, verifies and runs the signed package
-    scripts/            dev scripts: dev/ (build, run, e2e), measure*, gen-profile-avatars.mjs
-    measurements/       generated performance data (see Measurements)
   docs/                 this website (Astro Starlight)
 packages/
   brand/                the logo, shared by the app and the website
-cef-build/              CEF build configuration (args.gn, manifest) and the patches Zenith applies
 docs/                   design records: RESTRUCTURE.md, spec/, todo.md
 scripts/                release.mjs (version bump + tag)
 ```
 
-Run everything from the repository root: `pnpm app:dev`, `pnpm app:build`, `pnpm check`, `pnpm test`, `pnpm test:rust`, `pnpm docs:dev`.
-
-## The UI: `apps/desktop/src/`
-
-`index.html` (entry `main.ts`) is the chrome UI, loaded only by the trusted window webview. `pdf.html` (entry `features/pdf/viewer.ts`) is the PDF viewer, an untrusted page served at `zenith://pdf/` inside tab webviews; it gets no IPC bridge.
-
-The UI is organized by feature. Dependencies point one way:
-
-```
-main.ts → app/ → features/<domain>/ → shared/, platform/
-```
-
-| Folder | What goes there |
-| --- | --- |
-| `app/` | The composition root: `App.svelte` and the pieces it is split into, the root overlays, `Menu`/`Toasts`, `actions.ts` (loads every feature's actions) and the dev-only `preview/` backend mock. Only `main.ts` imports it. |
-| `features/<domain>/` | Everything one user-facing domain needs: its components, its store (`<domain>.svelte.ts`), pure logic (`<topic>.ts`) with colocated tests (`<topic>.test.ts`), backend calls (`api.ts`), types (`types.ts`), actions (`actions.ts`) and menus (`menus.ts`). |
-| `shared/` | Domain-free building blocks used by three or more features: UI primitives (`shared/ui/`: `Icon`, `Toggle`, `Segmented`, `Favicon`, `WindowControls`, the menu model, motion), URL helpers, formatting, the clipboard. No business logic, and no imports from features. |
-| `platform/` | The bridge to the backend: typed backend events (`ipc.ts`), page-webview placement and overlay leases (`layout.svelte.ts`, `webview-api.ts`), Windows shell services (`shell.ts`) and the action registry (`actions.ts`). No domain logic, no imports from features or shared. |
-| `styles/` | Global CSS (`app.css`: tokens and base styles). |
-
-Features today: `bookmarks`, `browser` (tabs, spaces, split view, Glance, session), `chatbot`, `default-browser`, `downloads` (with `video/` for the video downloader and `torrents/`), `extensions`, `history`, `notes`, `onboarding`, `page` (find in page, permissions, page tools), `palette` (address bar and command palette), `passwords` (with `cards/` for the wallet), `pdf` (the PDF viewer and editor), `profiles`, `settings`, `shortcuts`, `sidebar`, `startpage`, `toolbar`, `updates`, `window` (this window, incognito, new windows, quit).
-
-### Conventions
-
-- **Names:** components `PascalCase.svelte`; modules `kebab-case.ts`; runes stores `kebab-case.svelte.ts`; tests `<module>.test.ts` next to the module. A component and a store in the same folder must not differ only in case (Windows file systems are case-insensitive): that is why the setup assistant is `OnboardingDialog.svelte` beside `onboarding.svelte.ts`.
-- **Imports:** `.svelte` and `.svelte.ts` files use the aliases `$features/…`, `$shared/…`, `$platform/…` across folders and relative paths within a feature. Plain `.ts` modules always use relative imports, because the Node test runner loads them and resolves no aliases.
-- **Folders:** a feature folder stays flat. Use a subfolder only for a cohesive sub-area (`onboarding/steps/`, `settings/sections/`, `passwords/cards/`). At most three levels below `src/`. No `index.ts` barrels: import the file you need.
-- **Backend calls:** each feature's `api.ts` exports an object (`bookmarksApi`, `tabsApi`, …) wrapping `invoke` for its commands, and declares the backend events it receives by merging into `BackendEvents`:
-
-  ```ts
-  declare module "../../platform/ipc" {
-    interface BackendEvents {
-      "bookmarks-changed": { origin: string };
-    }
-  }
-  ```
-
-  `on("bookmarks-changed", …)` is then typed everywhere.
-- **Actions:** keyboard shortcuts, menus and palette commands run actions by id. A feature registers the actions it owns in its `actions.ts` with `registerActions({ id: (source) => … })` from `platform/actions.ts`; `app/actions.ts` imports every feature's `actions.ts` once. Action ids and their default keys are listed in `features/shortcuts/shortcuts.ts`.
+Run everything from the repository root: `pnpm app:dev`, `pnpm app:build`, `pnpm test`, `pnpm test:rust`, `pnpm docs:dev`.
 
 ## The backend: `apps/desktop/src-tauri/src/`
 
@@ -87,14 +45,9 @@ Unit tests stay inline in the module they test (`#[cfg(test)] mod tests`); when 
 Keep these invariants when adding or refactoring code:
 
 - a file has more than **600 lines** (for Rust, not counting the test module): split it along real seams;
-- a folder holds at most **30 files**;
-- imports follow the direction above: nothing outside `app/` imports `app/`, `shared/` and `platform/` never import a feature, and `platform/` never imports `shared/`;
-- no **runtime import cycles** (`import type` doesn't count). There are none today; keep it that way.
+- a folder holds at most **30 files**.
 
 ## Adding a feature
 
-1. Create `apps/desktop/src/features/<name>/`. Put its store, components, logic and tests there.
-2. Backend calls go in `features/<name>/api.ts`; on the Rust side create `src-tauri/src/<name>/mod.rs` and `commands.rs`, declare the module in `main.rs` and add the commands to `app/handlers.rs`.
-3. New actions: add the id, label and default keys to `features/shortcuts/shortcuts.ts`, register the handler in `features/<name>/actions.ts`, and import that file from `app/actions.ts`.
-4. If it has settings, add `<Name>Settings.svelte` in the feature and mount it in the settings page.
-5. Document it: a guide in `apps/docs/src/content/docs/guides/`, and the shortcut and settings references if they changed.
+1. On the Rust side create `apps/desktop/src-tauri/src/<name>/mod.rs` and `commands.rs`, declare the module in `main.rs` and add the commands to `app/handlers.rs`.
+2. Document it: a guide in `apps/docs/src/content/docs/guides/`, and the shortcut and settings references if they changed.

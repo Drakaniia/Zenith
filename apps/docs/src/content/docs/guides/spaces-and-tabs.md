@@ -41,26 +41,48 @@ To read a page in your language, choose **Translate page** in the command palett
 
 ## Essentials and pinned tabs
 
-**Essentials** are an icon grid at the top of the sidebar, shared by all spaces. Drag a tab into the grid to make it an Essential.
+Right-click a tab and choose **Add to Essentials** to keep it in the icon grid across every workspace in this window. **Remove from Essentials** keeps it pinned in the current workspace.
 
-**Pinned tabs** belong to one space and remember the page you pinned. If you navigate away, the tab shows a button to go back to the pinned page. Right-click a pinned tab for **Reset to pinned page** or **Replace pinned page with current**.
+Use **Pin Tab** to keep a tab above the regular tabs in its workspace. Switching workspaces hides local pins along with regular tabs.
 
-Pinned tabs and Essentials are always restored when Zenith starts, even if you turned off **Restore tabs from last time**.
+Zenith restores the previous session by default. You can change this in **Settings › General › Startup**.
 
 ## Folders
 
-Group tabs into folders with **New folder** in a tab's or space's right-click menu, or from the **+** menu at the bottom of the sidebar. A collapsed folder still shows its active tab.
+Use the tab context menu to group related tabs. Moving a member of a group or split view to another workspace moves the whole group or split view.
 
 ## Spaces
 
-A space is a separate set of tabs with its own name, emoji and accent colour, for example Work and Personal. The space switcher sits at the bottom of the sidebar.
+Workspaces separate your tabs by project. Normal windows in a profile share the tab list, pins, Essentials and workspace order. Each window can show a different workspace. Private windows stay separate.
 
-- **Create**: the **+** menu at the bottom of the sidebar, or **New space** in the app menu.
-- **Switch**: click a space in the switcher, or use `Ctrl+Alt+E` / `Ctrl+Alt+Right` (next) and `Ctrl+Alt+Q` / `Ctrl+Alt+Left` (previous). **Switch to space 1–10** have no default keys; you can set them in **Settings › Keyboard shortcuts**.
-- **Reorder**: drag spaces in the switcher.
-- **Edit**: right-click a space for **Edit space…**, **Unload all tabs**, **Close unpinned tabs** and **Delete space**. You can't delete the last space.
+1. Click **+** at the bottom of the vertical sidebar. Enter a name and click the icon beside it to search for a symbol or emoji. Choose a colour and press **Create workspace**.
+2. Switch with the icons at the bottom, the workspace name at the top, or [keyboard shortcuts](../../reference/keyboard-shortcuts/#spaces). You can also swipe horizontally or hold `Ctrl` and scroll over the sidebar.
+3. Drag a tab onto a workspace icon or right-click the tab and choose **Move to workspace**. Drop it on **+** to start a new workspace with that tab. Selecting a tab in another workspace brings that workspace into view.
+4. Drag workspace icons to reorder them. Right-click an icon to edit the workspace, change its position, unload background tabs or close unpinned tabs. Press `Esc` to cancel a colour preview.
 
-In **Settings › Appearance › Accent colour**, pick a preset or select **Custom**. Drag the hue slider and colour square, enter a hex or RGB value, or choose a recent colour. The window previews the colour for the current space. Select **Apply** to keep it, or press `Esc` to leave the space unchanged.
+**Delete workspace** moves its tabs to the first remaining workspace in each window. You cannot delete the last workspace.
+
+### Find tabs across windows
+
+Click **Workspace library** at the bottom left of the sidebar to search by workspace or tab title. Swipe past the first workspace to open the library, or past the last to create a workspace.
+
+When you select the same tab in two windows, the focused window takes over its live page. The other window shows a dimmed preview when available. Closing a mirrored tab closes it in the other windows too.
+
+### Customise a theme
+
+Right-click a workspace icon, choose **Edit workspace** and select **Change theme**. Pick a preset or drag the dots on the colour wheel. Use **+** to add up to four colours. Choose a harmony or set individual hex values, then adjust brightness, angle, opacity and texture. Choose **Done** and **Save changes**. **Cancel** restores the previous theme.
+
+### Lock a workspace
+
+On supported systems, right-click the workspace icon and choose **Require device sign-in**. Choose **Lock now** or let Zenith lock after five minutes of inactivity. Screen lock and sleep also lock protected workspaces. Click **Unlock workspace** to authenticate with your operating system. Successful verification unlocks all protected workspaces in the profile until the next lock.
+
+The lock hides workspace tabs in Zenith. It does not encrypt session files or isolate history, cookies, extensions or shared Essentials. Use a separate operating system account when sharing a computer with someone you do not trust.
+
+### Separate logins with containers
+
+Workspaces share cookies by default. Choose a **Default container** in the workspace editor to open new tabs with a separate login. Existing tabs keep their container when you move them or change the default.
+
+To route container tabs automatically, click the workspace name and enable **Switch to matching workspace when opening a container tab**. A foreground tab switches workspaces. A background tab opens in its destination without switching.
 
 ## Sleeping tabs
 

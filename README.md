@@ -1,6 +1,6 @@
 # Zenith
 
-A lightweight, Zen-style web browser for Windows 11, powered by a bundled Chromium Embedded Framework (CEF) runtime, a Rust backend, and a Svelte 5 interface.
+A lightweight, Zen-style web browser for Windows 11, powered by a bundled Chromium Embedded Framework (CEF) runtime and a Rust backend.
 
 Documentation: https://drakaniia.github.io/Zenith/
 
@@ -57,17 +57,16 @@ Prerequisites: Rust 1.90+ with the MSVC toolchain, Node.js 22+, pnpm, NSIS (`mak
 
 ```powershell
 pnpm install
-powershell -ExecutionPolicy Bypass -File apps/desktop/scripts/dev/build.ps1
-pnpm app:dev      # launch the debug build
-pnpm app:build    # release build + NSIS installer in apps\desktop\src-tauri\target\release\bundle\nsis
+pnpm firefox:bootstrap   # clone Firefox source and sync overlay
+pnpm firefox:build       # artifact build
+pnpm firefox:run         # launch Zenith
 ```
 
 ## Tests
 
 ```powershell
 # From the repository root
-pnpm check            # svelte-check / TypeScript
-pnpm test             # UI unit tests (URL handling, fuzzy search, shortcut rules, ...) and release-script tests
+pnpm test             # release-script and workspace tests
 pnpm test:rust       # Rust unit tests (URL validation, storage, shortcuts, extensions,
                       #  video downloader: HLS/DASH parsing, MP4 merging, downloads against a local server)
 
@@ -109,11 +108,10 @@ No telemetry and no accounts. Zenith itself only goes online for search suggesti
 
 ## How it works
 
-See [architecture](apps/docs/src/content/docs/contributing/architecture.md): a bundled, Windows-sandboxed CEF Chromium process tree, trusted Svelte UI on `zenith://app/` with an authenticated bridge isolated from untrusted pages, native child page surfaces, Rust-owned SQLite/JSON storage, and local Safe Browsing on CEF's IO thread.
+See [architecture](apps/docs/src/content/docs/contributing/architecture.md): a bundled, Windows-sandboxed CEF Chromium process tree, native child page surfaces, Rust-owned SQLite/JSON storage, and local Safe Browsing on CEF's IO thread.
 
 ## Known limitations
 
 - Windows 11 x64 only.
-- Extension compatibility is documented per CEF version in [CEF Phase 4 report](apps/docs/src/content/docs/contributing/cef-phase-4.md); full native `chrome.tabs.*` delegation requires building the custom CEF runtime in `cef-build/`.
 - The video downloader saves what a page streams over plain HTTP: files, HLS and DASH. DRM-protected video (Encrypted Media Extensions, encrypted HLS, DASH ContentProtection) is refused by design. Sites that use their own streaming protocols (YouTube, for example) can't be saved. Live DASH can't be recorded. Without FFmpeg, MPEG-TS streams stay .ts, and WebM audio and video that need merging are saved as two files. Download jobs don't survive a restart of the browser.
 - No sync between PCs. Form autofill covers logins and payment cards only; names, addresses and phone numbers can't be saved yet.
