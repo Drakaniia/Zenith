@@ -60,7 +60,13 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path 'C:\mozilla-build\msys2\usr\bin\bash.exe')) {
-            choco install -y mozilla-build
+            $installer = Join-Path $env:TEMP 'MozillaBuildSetup-Latest.exe'
+            curl.exe -fsSL -o $installer 'https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe'
+            Start-Process -FilePath $installer -ArgumentList '/S' -Wait
+            Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue
+          }
+          if (-not (Test-Path 'C:\mozilla-build\msys2\usr\bin\bash.exe')) {
+            throw 'MozillaBuild installation failed: C:\mozilla-build\msys2\usr\bin\bash.exe not found'
           }
 
       - name: Bootstrap Firefox source and overlay
