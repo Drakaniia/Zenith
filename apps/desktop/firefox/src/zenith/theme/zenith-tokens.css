@@ -1,0 +1,140 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * Adapted from Zen Browser's src/zen/common/styles/zen-tokens.css and
+ * src/zen/common/styles/zen-theme.css (MPL-2.0). */
+
+:host(:is(.anonymous-content-host, notification-message)),
+:root {
+  /* Core Zenith design tokens */
+  --zenith-primary-color: var(--zw-accent, AccentColor);
+  --zenith-border-radius: 8px;
+  --zenith-content-radius: 10px;
+  --zenith-frame-gap: 7px;
+  --zenith-squircle-value: 1.3;
+  --zenith-toolbar-height: 38px;
+  --zenith-sidebar-collapsed-width: 56px;
+  --zenith-sidebar-expanded-width: 240px;
+
+  /* Surface & contrast palette */
+  --zenith-branding-dark: #101010;
+  --zenith-branding-paper: #e6e6e8;
+  --zenith-branding-bg: light-dark(var(--zenith-branding-paper), var(--zenith-branding-dark));
+  --zenith-branding-bg-reverse: light-dark(var(--zenith-branding-dark), var(--zenith-branding-paper));
+
+  --zenith-main-browser-background: light-dark(rgb(235, 235, 238), #19191d);
+  --zenith-themed-toolbar-bg-transparent: light-dark(var(--zenith-branding-bg), #17171a);
+  --zenith-browser-content-background: light-dark(#ffffff, #1e1e22);
+  --zenith-transparent-browser-background: light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.1));
+
+  --zenith-colors-primary: light-dark(
+    color-mix(in srgb, var(--zenith-primary-color) 50%, black 50%),
+    color-mix(in srgb, var(--zenith-primary-color) 24%, var(--zenith-branding-bg) 76%)
+  );
+  --zenith-colors-secondary: light-dark(
+    color-mix(in srgb, var(--zenith-colors-primary) 20%, white 80%),
+    color-mix(in srgb, var(--zenith-primary-color) 30%, var(--zenith-branding-bg) 70%)
+  );
+  --zenith-colors-tertiary: light-dark(
+    color-mix(in srgb, var(--zenith-primary-color) 2%, white 98%),
+    color-mix(in srgb, var(--zenith-primary-color) 2%, var(--zenith-branding-bg) 98%)
+  );
+  --zenith-colors-border: light-dark(
+    color-mix(in srgb, var(--zenith-colors-secondary) 45%, rgba(0, 0, 0, 0.1)),
+    color-mix(in srgb, var(--zenith-colors-secondary) 22%, rgba(255, 255, 255, 0.12))
+  );
+  --zenith-colors-border-contrast: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.12));
+
+  /* Interactive surfaces */
+  --zenith-toolbar-element-bg: light-dark(
+    color-mix(in srgb, currentColor 7%, transparent),
+    color-mix(in srgb, currentColor 11%, transparent)
+  );
+  --zenith-toolbar-element-bg-hover: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.14));
+  --zenith-toolbar-element-bg-active: light-dark(rgba(0, 0, 0, 0.13), rgba(255, 255, 255, 0.2));
+
+  /* Compact Mode & floating chrome surfaces */
+  --zenith-compact-toolbar-bg: light-dark(#ececef, #141418);
+  --zenith-compact-acrylic-bg: light-dark(rgb(242 242 245 / 82%), rgb(20 20 24 / 82%));
+  --zenith-compact-outline-color: light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.14));
+  --zenith-backdrop-blur: 36px;
+
+  /* Floating URL bar tokens */
+  --zenith-urlbar-bg: light-dark(rgb(252, 252, 254), rgb(26, 26, 30));
+  --zenith-urlbar-acrylic-bg: light-dark(rgba(255, 255, 255, 0.92), rgba(24, 24, 28, 0.88));
+  --zenith-urlbar-floating-shadow: 0 24px 80px rgba(0, 0, 0, 0.42), 0 2px 10px rgba(0, 0, 0, 0.2);
+  --zenith-urlbar-floating-outline: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.14));
+  --zenith-urlbar-floating-width: min(88vw, 680px);
+
+  /* Elevation & transitions */
+  --zenith-big-shadow: 0 3px 12px rgba(0, 0, 0, 0.24), 0 0 0 1px light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.07));
+  --zenith-split-active-shadow: 0 0 0 2px var(--zenith-primary-color), 0 4px 14px rgba(0, 0, 0, 0.28);
+  --zenith-hidden-toolbar-transition: 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --zenith-spring-transition: 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* =========================================================================
+   * Zen Mods Compatibility Aliases (--zen-* -> --zenith-*)
+   * Allows community Zen Browser mods (chrome.css) to style Zenith seamlessly.
+   * ========================================================================= */
+  --zen-primary-color: var(--zenith-primary-color);
+  --zen-border-radius: var(--zenith-border-radius);
+  --zen-element-separation: var(--zenith-frame-gap);
+  --zen-native-inner-radius: var(--zenith-content-radius);
+  --zen-squircle-value: var(--zenith-squircle-value);
+  --zen-toolbar-height: var(--zenith-toolbar-height);
+  --zen-toolbar-height-with-bookmarks: var(--zenith-toolbar-height);
+  --zen-branding-dark: var(--zenith-branding-dark);
+  --zen-branding-paper: var(--zenith-branding-paper);
+  --zen-branding-bg: var(--zenith-branding-bg);
+  --zen-branding-bg-reverse: var(--zenith-branding-bg-reverse);
+  --zen-colors-primary: var(--zenith-colors-primary);
+  --zen-colors-secondary: var(--zenith-colors-secondary);
+  --zen-colors-tertiary: var(--zenith-colors-tertiary);
+  --zen-colors-border: var(--zenith-colors-border);
+  --zen-colors-border-contrast: var(--zenith-colors-border-contrast);
+  --zen-colors-hover-bg: var(--zenith-toolbar-element-bg-hover);
+  --zen-colors-input-bg: var(--zenith-toolbar-element-bg);
+  --zen-main-browser-background: var(--zenith-main-browser-background);
+  --zen-main-browser-background-toolbar: var(--zenith-main-browser-background);
+  --zen-themed-toolbar-bg-transparent: var(--zenith-themed-toolbar-bg-transparent);
+  --zen-browser-content-background: var(--zenith-browser-content-background);
+  --zen-transparent-browser-background: var(--zenith-transparent-browser-background);
+  --zen-toolbar-element-bg: var(--zenith-toolbar-element-bg);
+  --zen-toolbar-element-bg-hover: var(--zenith-toolbar-element-bg-hover);
+  --zen-compact-mode-toolbar-background: var(--zenith-compact-toolbar-bg);
+  --zen-compact-mode-toolbar-acrylic-background: var(--zenith-compact-acrylic-bg);
+  --zen-compact-mode-toolbar-outline-color: var(--zenith-compact-outline-color);
+  --zen-urlbar-background: var(--zenith-urlbar-bg);
+  --zen-urlbar-floating-shadow: var(--zenith-urlbar-floating-shadow);
+  --zen-urlbar-floating-outline-color: var(--zenith-urlbar-floating-outline);
+  --zen-urlbar-floating-min-width: var(--zenith-urlbar-floating-width);
+  --zen-big-shadow: var(--zenith-big-shadow);
+  --zen-split-active-shadow: var(--zenith-split-active-shadow);
+  --zen-hidden-toolbar-transition: var(--zenith-hidden-toolbar-transition);
+  --zen-dialog-background: light-dark(#fafafa, #1c1c20);
+  --zen-dialog-border-color: var(--zenith-colors-border-contrast);
+  --zen-panel-translucent-background: light-dark(rgb(252 252 252 / 72%), rgb(18 18 22 / 74%));
+
+  /* Base spacing & radius tokens frequently referenced by Zen Mods */
+  --zen-space-2: 2px;
+  --zen-space-4: 4px;
+  --zen-space-6: 6px;
+  --zen-space-8: 8px;
+  --zen-space-10: 10px;
+  --zen-space-12: 12px;
+  --zen-space-16: 16px;
+  --zen-border-radius-4: 4px;
+  --zen-border-radius-6: 6px;
+  --zen-border-radius-8: 8px;
+  --zen-border-radius-10: 10px;
+  --zen-border-radius-12: 12px;
+  --zen-border-radius-14: 14px;
+  --zen-border-radius-16: 16px;
+  --zen-border-radius-pill: 999px;
+}
+
+@media (-moz-platform: windows) {
+  :root {
+    font-family: "Segoe UI Variable", "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  }
+}

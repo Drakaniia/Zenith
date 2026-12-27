@@ -1,0 +1,195 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * Adapted from Zen Browser's src/zen/common/styles/zen-browser-container.css
+ * and src/zen/common/styles/zen-browser-ui.css (MPL-2.0). */
+
+/* ==========================================================================
+ * 1. Windows 11 Mica Translucency & Frameless Chrome Surface
+ * ========================================================================== */
+#main-window[windowtype="navigator:browser"]:not([popup-window]) {
+  @media (-moz-windows-mica) and -moz-pref("zenith.theme.mica", true) {
+    background-color: transparent !important;
+    --zenith-themed-toolbar-bg-transparent: transparent;
+    --toolbar-bgcolor: transparent;
+    --lwt-accent-color: transparent;
+  }
+}
+
+:root:not([inFullscreen]):not([popup-window]) {
+  #navigator-toolbox {
+    border-bottom: none !important;
+    box-shadow: none !important;
+  }
+
+  #browser {
+    background-color: var(--zenith-themed-toolbar-bg-transparent);
+    position: relative;
+  }
+}
+
+/* ==========================================================================
+ * 2. Recessed Rounded WebView Container
+ * ========================================================================== */
+:root:not([inFullscreen]):not([inDOMFullscreen="true"]):not([popup-window]):not([zenith-no-padding="true"]) {
+  #tabbrowser-tabbox {
+    padding: 0 var(--zenith-frame-gap) var(--zenith-frame-gap) var(--zenith-frame-gap);
+    transition: padding var(--zenith-hidden-toolbar-transition);
+  }
+
+  /* When sidebar is visible on the left, tighten the inner seam so padding stays balanced */
+  &:not([zenith-compact-mode="true"]):not([zenith-right-side="true"]) #sidebar-container:not([hidden]) ~ #tabbrowser-tabbox {
+    padding-inline-start: 2px;
+  }
+
+  /* When sidebar is visible on the right, tighten the right seam */
+  &:not([zenith-compact-mode="true"])[zenith-right-side="true"] #sidebar-container:not([hidden]) ~ #tabbrowser-tabbox {
+    padding-inline-end: 2px;
+  }
+
+  #tabbrowser-tabpanels {
+    border-radius: var(--zenith-content-radius);
+    overflow: clip;
+    box-shadow: var(--zenith-big-shadow);
+    background-color: transparent;
+  }
+
+  #tabbrowser-tabpanels .browserSidebarContainer {
+    border-radius: var(--zenith-content-radius);
+    overflow: clip;
+
+    & browser[type="content"]:not([transparent="true"]) {
+      background: var(--zenith-browser-content-background);
+    }
+
+    & browser[type="content"][transparent="true"] {
+      background: var(--zenith-transparent-browser-background);
+    }
+  }
+}
+
+/* Fullscreen / frameless reset */
+:root:is([inFullscreen], [inDOMFullscreen="true"], [zenith-no-padding="true"]) {
+  #tabbrowser-tabbox {
+    padding: 0 !important;
+  }
+
+  #tabbrowser-tabpanels,
+  #tabbrowser-tabpanels .browserSidebarContainer {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+}
+
+/* ==========================================================================
+ * 3. Vertical Sidebar & Clean Chrome Polish
+ * ========================================================================== */
+#sidebar-container {
+  background-color: transparent;
+  border: none !important;
+}
+
+sidebar-main {
+  padding-inline: 5px;
+  background-color: transparent !important;
+}
+
+#sidebar-launcher-splitter,
+#sidebar-splitter {
+  border-color: transparent !important;
+  background-color: transparent !important;
+  width: 5px !important;
+  min-width: 5px !important;
+}
+
+#sidebar-launcher-splitter:hover,
+#sidebar-splitter:hover {
+  background-color: color-mix(in srgb, var(--zenith-primary-color) 35%, transparent) !important;
+  border-radius: 999px;
+}
+
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab {
+  margin-block: 1px;
+}
+
+#tabbrowser-tabs[orient="vertical"] .tab-background {
+  border-radius: var(--zenith-border-radius);
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:hover .tab-background:not([selected]) {
+  background-color: var(--zenith-toolbar-element-bg-hover);
+}
+
+#tabbrowser-tabs[orient="vertical"] .tab-background[selected] {
+  background-color: light-dark(
+    color-mix(in srgb, white 76%, var(--zenith-primary-color) 12%),
+    color-mix(in srgb, white 13%, var(--zenith-primary-color) 14%)
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--zenith-primary-color) 55%, transparent),
+    0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+/* Streamlined compact top nav-bar */
+#nav-bar {
+  min-height: var(--zenith-toolbar-height) !important;
+  padding-block: 2px;
+  padding-inline: 6px;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+
+#nav-bar .toolbarbutton-1 {
+  --toolbarbutton-border-radius: 7px;
+  --toolbarbutton-inner-padding: 6px;
+}
+
+#nav-bar .toolbarbutton-1:not([disabled="true"]):hover > .toolbarbutton-icon,
+#nav-bar .toolbarbutton-1:not([disabled="true"]):hover > .toolbarbutton-badge-stack {
+  background-color: var(--zenith-toolbar-element-bg-hover);
+}
+
+/* ==========================================================================
+ * 4. Optional Single-Toolbar Mode (Compact Top Strip)
+ *    Keeps #nav-bar DOM intact for #zenith-media-button & CustomizableUI
+ *    while collapsing the top chrome into a minimal window-drag strip until
+ *    hovered or focused.
+ * ========================================================================== */
+:root[zenith-single-toolbar="true"]:not([customizing]):not([inFullscreen]):not([zenith-compact-mode="true"]) {
+  #navigator-toolbox {
+    position: relative;
+    z-index: 6;
+    max-height: 12px;
+    min-height: 12px;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      max-height var(--zenith-hidden-toolbar-transition),
+      opacity var(--zenith-hidden-toolbar-transition);
+  }
+
+  #navigator-toolbox:is(:hover, :focus-within, [zenith-has-hover="true"], [has-popup-menu="true"]),
+  #navigator-toolbox:has(#urlbar[open]),
+  #navigator-toolbox:has(#urlbar[focused="true"]) {
+    max-height: 110px;
+    overflow: visible;
+    opacity: 1;
+    background: var(--zenith-compact-acrylic-bg);
+    backdrop-filter: blur(var(--zenith-backdrop-blur));
+    box-shadow: var(--zenith-big-shadow);
+  }
+}
+
+/* Hide Mozilla Account sign-in and AI UI entrypoints while disabled. */
+#fxa-toolbar-menu-button,
+#appMenu-fxa-status2,
+#appMenu-fxa-sign-in-promo,
+#appMenu-fxa-separator,
+#PanelUI-history-sync-promo,
+#smartwindow-ask-button,
+#appMenu-new-ai-window-button,
+#menu_newAIWindow {
+  display: none !important;
+}
