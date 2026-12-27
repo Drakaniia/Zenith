@@ -19,11 +19,37 @@ Run these from the repository root:
 
 ```powershell
 pnpm install
-pnpm app:dev      # development build with hot reload
+powershell -ExecutionPolicy Bypass -File apps/desktop/scripts/dev/build.ps1
+pnpm app:dev      # launch the debug build
 pnpm app:build    # release build + NSIS installer
 ```
 
 The installer from `pnpm app:build` lands in `apps\desktop\src-tauri\target\release\bundle\nsis`, named `Zenith_<version>_x64-setup.exe`. It installs per user, without administrator rights.
+
+## H.264 and AAC playback
+
+The stock CEF runtime lacks H.264 and AAC. A site may fall back to a direct file link or report that no playable stream is available. Installing the FFmpeg download helper does not change the browser's decoders.
+
+For inline MP4 playback, build the pinned CEF revision on a Windows build machine with the Chromium C++ toolchain, Python, Git, 32 GB RAM and at least 180 GB free on the work drive. Use a dedicated work directory. The driver provisions depot_tools. The `-CodecsOnly` variant uses the upstream CEF API and sandbox bootstrap. It does not apply the experimental Zenith patches or install a Widevine CDM.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File cef-build/build-cef.ps1 -CodecsOnly -CheckOnly
+powershell -ExecutionPolicy Bypass -File cef-build/build-cef.ps1 -CodecsOnly -WorkDir C:\cef-codecs
+```
+
+Keep `CEF_PATH` pointing at the exported SDK for headers and linking. Set `ZENITH_CEF_RUNTIME` to the generated runtime folder on the machine building Zenith. The desktop build checks the version and file hashes before staging the runtime. Omitting the variable selects stock CEF.
+
+```powershell
+$env:ZENITH_CEF_RUNTIME = "$env:LOCALAPPDATA\zenith-cef\156.0.31-codecs"
+powershell -ExecutionPolicy Bypass -File apps/desktop/scripts/dev/build.ps1
+powershell -ExecutionPolicy Bypass -File apps/desktop/scripts/dev/run.ps1 -SkipSetup
+node apps/desktop/scripts/dev/e2e.mjs --only inline-webm,inline-mp4 --skip-restart
+powershell -ExecutionPolicy Bypass -File apps/desktop/scripts/dev/run.ps1 -Stop
+```
+
+Both tests click Play on a local page with a cross-site player script and a direct file link. They require the original page to stay open and playback to advance. The MP4 test also checks audio decoding. Running it explicitly requires H.264 and AAC even on a stock build.
+
+After both pass, `pnpm app:build` uses the same environment variable for the installer. For GitHub releases, use an approved runtime ZIP with `runtime-manifest.json` and the runtime files at its root. Set repository variables `ZENITH_CEF_RUNTIME_URL` (HTTPS) and `ZENITH_CEF_RUNTIME_SHA256` (the ZIP digest). If both are unset, releases use stock CEF. Check redistribution rights before publishing a codec-enabled runtime.
 
 ## Checks and unit tests
 
@@ -35,7 +61,7 @@ pnpm test         # UI unit tests (URL handling, fuzzy search, shortcut rules, .
 pnpm test:rust    # Rust unit tests
 ```
 
-The Rust tests cover the blocker, URL validation, storage, shortcuts, extensions and the video downloader (HLS and DASH parsing, MP4 merging, downloads against a local server).
+The Rust tests cover URL validation, storage, shortcuts, extensions and the video downloader (HLS and DASH parsing, MP4 merging, downloads against a local server).
 
 ## End-to-end tests
 
@@ -52,7 +78,7 @@ node scripts/dev/e2e.mjs
 - `run.ps1` starts the test instance on port 9444 with a profile in `%TEMP%\zenith-test-profile`. `-Fresh` starts from an empty profile, which opens the setup assistant; `-SkipSetup` marks setup as done. `-Stop` stops the instance it started.
 - `e2e.mjs` accepts `--only name,name` to run selected scenarios and `--skip-restart` to skip the session-restore restarts.
 
-The scenarios cover navigation, IPC isolation, webview placement, floating UI over pages, ad blocking, history, bookmarks, Glance, split view, drag-to-pin, Essentials across spaces, zoom, tab sleeping with scroll restore, find, permissions, popups, crash recovery, downloads, the video downloader, extensions (including Chrome Web Store installs), compact mode, spaces, the shortcut editor, search suggestions, and session restore after a normal exit and after a forced kill.
+The scenarios cover navigation, IPC isolation, webview placement, floating UI over pages, inline playback, history, bookmarks, Glance, split view, drag-to-pin, Essentials across spaces, zoom, tab sleeping with scroll restore, find, permissions, popups, crash recovery, downloads, the video downloader, extensions (including Chrome Web Store installs), compact mode, spaces, the shortcut editor, search suggestions, and session restore after a normal exit and after a forced kill.
 
 ## This website
 

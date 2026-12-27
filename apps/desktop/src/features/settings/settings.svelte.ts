@@ -1,5 +1,5 @@
 // User settings: owned by the UI, persisted as JSON by the backend, and pushed to the backend
-// wherever Rust needs them (appearance, shortcuts, blocker, downloads).
+// wherever Rust needs them (appearance, shortcuts, downloads).
 import { settingsApi } from "./api";
 import { shortcutsApi } from "$features/shortcuts/api";
 import { fadeChange } from "./fade";
@@ -8,14 +8,6 @@ import { SEARCH_ENGINES } from "$shared/url";
 import { defaultStartPage, normalizeStartPage, type StartPageSettings } from "$features/startpage/startpage";
 import { GALLERY_IDS } from "$features/startpage/wallpapers";
 import { effectiveMode, normalizeSidebarPosition, type SidebarPosition } from "$features/sidebar/sidebar-position";
-
-export interface FilterListSetting {
-  id: string;
-  name: string;
-  url: string;
-  enabled: boolean;
-  custom?: boolean;
-}
 
 export type WindowMaterial = "mica" | "acrylic" | "solid";
 
@@ -64,10 +56,6 @@ export interface Settings {
   suspendHidden: boolean;
   sleepOnSpaceSwitch: boolean;
   memoryPressure: boolean;
-  blockerEnabled: boolean;
-  filterLists: FilterListSetting[];
-  filterListsUpdated: number;
-  blockerDisabledSites: string[];
   blockPopups: boolean;
   /** Data saver: pages load without images, video, audio or web fonts. */
   dataSaver: boolean;
@@ -200,27 +188,6 @@ export const SIDEBAR_MAX = 500;
 export const SIDEBAR_DEFAULT = 220;
 export const SIDEBAR_COLLAPSE_AT = 60;
 
-export const BUILTIN_LISTS: FilterListSetting[] = [
-  {
-    id: "easylist",
-    name: "EasyList — ads",
-    url: "https://easylist.to/easylist/easylist.txt",
-    enabled: true,
-  },
-  {
-    id: "easyprivacy",
-    name: "EasyPrivacy — trackers",
-    url: "https://easylist.to/easylist/easyprivacy.txt",
-    enabled: true,
-  },
-  {
-    id: "peterlowe",
-    name: "Peter Lowe's ad and tracking servers",
-    url: "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=0&mimetype=plaintext",
-    enabled: false,
-  },
-];
-
 export function defaultSettings(): Settings {
   return {
     theme: "system",
@@ -246,10 +213,6 @@ export function defaultSettings(): Settings {
     suspendHidden: false,
     sleepOnSpaceSwitch: false,
     memoryPressure: false,
-    blockerEnabled: true,
-    filterLists: BUILTIN_LISTS.map((l) => ({ ...l })),
-    filterListsUpdated: 0,
-    blockerDisabledSites: [],
     blockPopups: true,
     dataSaver: false,
     recordHistory: true,
@@ -354,21 +317,17 @@ class SettingsStore {
       const raw = await settingsApi.settingsLoad();
       if (raw) {
         const saved = JSON.parse(raw) as Partial<Settings>;
-        Reflect.deleteProperty(saved, "translucentSidebar");
+        // Ignore retired preferences in older profiles and omit them on the next save.
+        for (const key of ["translucentSidebar", "blockerEnabled", "blockerDisabledSites", "filterLists", "filterListsUpdated"]) {
+          Reflect.deleteProperty(saved, key);
+        }
         const base = defaultSettings();
         // Keep defaults for new actions; respect user edits (including cleared bindings).
         const shortcuts = mergeShortcuts(saved.shortcuts, base.shortcuts);
-        const lists = [...base.filterLists];
-        for (const l of saved.filterLists ?? []) {
-          const i = lists.findIndex((x) => x.id === l.id);
-          if (i >= 0) lists[i] = { ...lists[i], enabled: l.enabled };
-          else if (l.custom) lists.push(l);
-        }
         this.value = {
           ...base,
           ...saved,
           shortcuts,
-          filterLists: lists,
           startPage: normalizeStartPage(saved.startPage, GALLERY_IDS),
         };
         this.value.sidebarWidth = Math.min(
@@ -438,7 +397,6 @@ class SettingsStore {
         downloadDir: s.downloadDir,
         recordHistory: s.recordHistory,
         blockPopups: s.blockPopups,
-        blockerEnabled: s.blockerEnabled,
         mediaButton: s.mediaButton,
         mediaDisabledSites: Array.isArray(s.mediaDisabledSites) ? s.mediaDisabledSites : [],
         useFfmpeg: s.useFfmpeg,
@@ -503,12 +461,6 @@ class SettingsStore {
       }),
     );
     this.globalShortcutConflicts = (await shortcutsApi.setShortcuts(bindings)) ?? [];
-  }
-
-  enabledLists() {
-    return this.value.filterLists
-      .filter((l) => l.enabled)
-      .map(({ id, url }) => ({ id, url }));
   }
 }
 

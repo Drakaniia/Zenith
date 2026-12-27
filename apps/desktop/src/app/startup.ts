@@ -3,7 +3,6 @@
 // when layout changes animate.
 import { tick } from 'svelte';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { blockerApi } from '../features/blocker/api';
 import { bookmarksApi } from '../features/bookmarks/api';
 import { historyApi } from '../features/history/api';
 import { tabsApi } from '../features/browser/api';
@@ -34,23 +33,6 @@ export async function startup(onMotionReady: () => void) {
   // First launch (or setup not finished yet): the setup assistant shows before the window
   // does, so returning users never see it flash by.
   if (shouldOnboard(s, incognito)) onboarding.begin();
-  const weekly = Date.now() - s.filterListsUpdated > 7 * 86_400_000;
-  if (s.blockerEnabled) {
-    // Load the cached binary engine immediately; defer any weekly network refresh so cold start
-    // never blocks adblocking or competes for bandwidth with the first page.
-    void blockerApi
-      .blockerConfigure(settings.enabledLists(), false, s.blockerDisabledSites)
-      .catch(() => {});
-    if (weekly) {
-      setTimeout(() => {
-        if (!settings.value.blockerEnabled) return;
-        void blockerApi
-          .blockerConfigure(settings.enabledLists(), true, settings.value.blockerDisabledSites)
-          .then(() => settings.update({ filterListsUpdated: Date.now() }))
-          .catch(() => {});
-      }, 5000);
-    }
-  }
   if (s.historyDays > 0) {
     setTimeout(() => void historyApi.historyPrune(settings.value.historyDays).catch(() => {}), 4000);
   }

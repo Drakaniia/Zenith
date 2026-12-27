@@ -9,7 +9,6 @@ Zenith has no telemetry and no accounts. **Settings › About** says so too: "No
 
 Apart from the pages you visit, Zenith only makes network requests for these:
 
-- **Filter lists** for [ad and tracker blocking](../../guides/ad-blocking/), refreshed weekly from easylist.to (and from any other list you add or turn on).
 - **Search suggestions**, if you turn them on in **Settings › General**. They are off by default. When on, what you type in the address bar is sent to your search engine.
 - **Chrome Web Store installs**: when you install an extension from the store, Zenith downloads it from Google's update service.
 - **Video helpers**: on the first normal launch, Zenith downloads and verifies enabled copies of FFmpeg and yt-dlp on an unmetered connection. It waits while offline, while network cost is unknown, or while **Data saver** is on. A working custom executable needs no automatic download. Turn either helper off under **Settings › Downloads › Video downloader › Advanced**.
@@ -36,6 +35,6 @@ Saved passwords and payment cards are encrypted with your master password. See [
 
 ## Clearing data
 
-**Settings › Privacy & blocking › Clear browsing data** (`Ctrl+Shift+Del`) removes browsing history, cookies and site data, cached files, download history or site permissions, for a time range you choose. In the same section you can stop saving history or limit how long it's kept.
+**Settings › Privacy › Clear browsing data** (`Ctrl+Shift+Del`) removes browsing history, cookies and site data, cached files, download history or site permissions, for a time range you choose. In the same section you can stop saving history or limit how long it's kept.
 
 For browsing that leaves nothing behind, use an [incognito window](../../guides/incognito/).

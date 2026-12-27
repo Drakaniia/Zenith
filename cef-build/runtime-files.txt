@@ -1,0 +1,14 @@
+bootstrap.exe
+libcef.dll
+chrome_elf.dll
+d3dcompiler_47.dll
+dxcompiler.dll
+icudtl.dat
+resources.pak
+chrome_100_percent.pak
+chrome_200_percent.pak
+v8_context_snapshot.bin
+vk_swiftshader.dll
+vk_swiftshader_icd.json
+vulkan-1.dll
+locales\en-US.pak

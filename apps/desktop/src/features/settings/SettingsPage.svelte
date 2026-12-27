@@ -21,7 +21,7 @@
   const SECTIONS: { id: string; label: string; icon: IconName }[] = [
     { id: 'general', label: 'General', icon: 'settings' },
     { id: 'appearance', label: 'Appearance', icon: 'sun' },
-    { id: 'privacy', label: 'Privacy & blocking', icon: 'shield' },
+    { id: 'privacy', label: 'Privacy', icon: 'shield' },
     { id: 'tabs', label: 'Tabs & memory', icon: 'zap' },
     { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmark' },
     { id: 'downloads', label: 'Downloads', icon: 'download' },

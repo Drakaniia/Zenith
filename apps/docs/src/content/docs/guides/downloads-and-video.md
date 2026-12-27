@@ -3,11 +3,15 @@ title: Downloads and video
 description: Manage downloads, download torrents and magnet links, and save videos and audio that pages play, including HLS and DASH streams.
 ---
 
+## Playing video on a page
+
+If Play opens a video file or the player stays blank, check that **Settings › Privacy › Data saver** is off. Data saver stops video and audio requests. If the site offers several formats, try WebM. Builds with stock CEF cannot decode H.264 video or AAC audio, which are common in MP4 files. The download helpers do not change playback support.
+
 ## Downloads
 
 Files download to your Windows **Downloads** folder. Choose a different folder in **Settings › Downloads › Save files to**.
 
-The downloads button in the toolbar shows active and recent downloads. `Ctrl+Shift+Y` opens the full **Downloads** page, which is also in the app menu. Download history can be cleared in **Settings › Privacy & blocking › Clear browsing data**.
+The downloads button in the toolbar shows active and recent downloads. `Ctrl+Shift+Y` opens the full **Downloads** page, which is also in the app menu. Download history can be cleared in **Settings › Privacy › Clear browsing data**.
 
 For ten minutes after a file finishes downloading, the downloads button shows that file's type (a red sheet for a PDF, blue for a Word document, an archive for a ZIP, and so on) with its extension. Drag the button onto a page, such as a Google Classroom assignment or a Messenger chat, to attach the file as if you had picked it from your Downloads folder. Clicking the button still opens the downloads list.
 

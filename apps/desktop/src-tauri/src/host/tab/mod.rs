@@ -15,7 +15,7 @@ pub mod warm;
 pub use context_menu::respond as respond_context_menu;
 pub use find::find;
 pub use permissions::{respond_permission, PendingPermission};
-pub use requests::{apply_blocking, create_request_context_handler, TOTAL_BLOCKED};
+pub use requests::create_request_context_handler;
 pub use scripts::{apply_triggers, EXT_POPUP_SCRIPT, PAGE_SCRIPT, STORE_SCRIPT};
 pub use sleep::{content_size, sleep};
 pub use warm::{ensure_warm, release_if_pressured, WarmTab};
@@ -62,8 +62,6 @@ pub struct TabPatch {
     pub muted: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub zoom: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub blocked: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub crashed: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -120,9 +118,7 @@ pub struct TabShared {
     pub page_host: RwLock<String>,
     pub url: RwLock<String>,
     pub title: RwLock<String>,
-    pub blocked: AtomicU32,
     pub requests: AtomicU32,
-    pub flush_pending: AtomicBool,
     pub restore_scroll: Mutex<Option<(f64, f64)>>,
     pub target_id: RwLock<String>,
     pub media: Mutex<crate::media::TabMedia>,
@@ -148,9 +144,7 @@ impl TabShared {
             page_host: RwLock::new(String::new()),
             url: RwLock::new(String::new()),
             title: RwLock::new(String::new()),
-            blocked: AtomicU32::new(0),
             requests: AtomicU32::new(0),
-            flush_pending: AtomicBool::new(false),
             restore_scroll: Mutex::new(None),
             target_id: RwLock::new(String::new()),
             media: Mutex::new(Default::default()),
@@ -210,10 +204,6 @@ impl TabShared {
 
     pub fn requests(&self) -> u32 {
         self.requests.load(Ordering::Relaxed)
-    }
-
-    pub fn blocked(&self) -> u32 {
-        self.blocked.load(Ordering::Relaxed)
     }
 
     pub fn destroy_container(&self) {

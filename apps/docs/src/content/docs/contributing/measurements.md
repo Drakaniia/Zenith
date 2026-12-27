@@ -1,6 +1,6 @@
 ---
 title: Measurements
-description: Installer size, startup time, memory use and ad-blocking numbers for Zenith, and how to re-run them.
+description: Installer size, startup time and memory use for Zenith, and how to re-run them.
 ---
 
 Reference machine: Windows 11 (build 26200), WebView2 runtime 156.0.4314.58, release build of Zenith 0.1.0. The system was under memory pressure during the runs (75–95 % of RAM in use by other applications), which tends to make Chromium trim memory more eagerly, so treat the absolute numbers as approximate and compare runs made on the same machine.
@@ -10,7 +10,6 @@ Reference machine: Windows 11 (build 26200), WebView2 runtime 156.0.4314.58, rel
 From `apps/desktop`:
 
 - `powershell -ExecutionPolicy Bypass -File scripts/measure.ps1` measures memory and startup and appends to `measurements/memory.csv`.
-- `node scripts/measure-blocking.mjs` measures ad blocking and writes `measurements/blocking.md`. It needs the test instance from `scripts/dev/run.ps1`.
 - `python -B scripts/measure-visited.py` restores 15 local tabs against the staged release build and writes one JSON per run to a new `measurements/visited-15-<time>/` folder. It needs Python 3.11+, `psutil` and an `ffmpeg` on `PATH` (or `--ffmpeg <path>`).
 
 All of them use a throwaway profile and never touch your own.
@@ -51,7 +50,3 @@ Reading the numbers:
 - One tab in Zenith uses about half of what one tab in a fresh Edge profile uses (Edge runs extra services and preloads).
 
 Raw rows, including dates, are in [`apps/desktop/measurements/memory.csv`](https://github.com/Drakaniia/Zenith/blob/main/apps/desktop/measurements/memory.csv).
-
-## Ad and tracker blocking
-
-See [`apps/desktop/measurements/blocking.md`](https://github.com/Drakaniia/Zenith/blob/main/apps/desktop/measurements/blocking.md): on six news and media sites, blocking cut requests that reach the network from 1,093 to 270 (−75 %).

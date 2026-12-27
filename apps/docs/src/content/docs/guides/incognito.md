@@ -23,7 +23,7 @@ Pages in incognito windows run in WebView2's InPrivate mode:
 - The window starts with your settings, but changes you make in it last only as long as the window.
 - Zenith never offers to save passwords or cards in an incognito window.
 
-Your bookmarks and ad-blocking filter lists are shared with your normal window.
+Your bookmarks are shared with your normal window.
 
 Some things aren't available in incognito: installing extensions, importing data, restoring bookmark backups, installing updates, and running the setup assistant.
 

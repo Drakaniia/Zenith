@@ -2,7 +2,6 @@
 import { runAction } from "../../platform/actions";
 import type { IconName } from "../../shared/ui/icons";
 import { ui } from "../../shared/ui/ui.svelte";
-import { toggleSiteBlocking } from "../blocker/site-blocking";
 import {
   backupBookmarksFile,
   exportBookmarksFile,
@@ -152,12 +151,6 @@ export function commands(): Command[] {
           },
         ]
       : []),
-    {
-      id: "toggleBlocking",
-      label: "Turn ad blocking on/off for this site",
-      icon: "shield",
-      run: () => toggleSiteBlocking(browser.activeTab),
-    },
     {
       id: "toggleDataSaver",
       label: "Toggle data saver",

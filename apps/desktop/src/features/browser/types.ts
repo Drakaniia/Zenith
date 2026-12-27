@@ -34,7 +34,6 @@ export interface Tab {
   /** Runtime only. A committed top-level navigation clears the edit flag. */
   edited?: boolean;
   capturing?: boolean;
-  blocked: number;
   crashed: string;
   error: string;
   fullscreen: boolean;
@@ -130,7 +129,6 @@ export interface TabPatch {
   capturing?: boolean;
   muted?: boolean;
   zoom?: number;
-  blocked?: number;
   crashed?: string;
   fullscreen?: boolean;
   error?: string;

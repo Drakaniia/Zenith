@@ -47,7 +47,6 @@
         step: 'privacy',
         label: 'Privacy',
         value: [
-          s.blockerEnabled ? 'Ads and trackers blocked' : 'Ads allowed',
           s.recordHistory ? `history ${keep}` : 'no history',
           s.autoUpdate ? 'automatic updates' : 'manual updates',
         ].join(', '),

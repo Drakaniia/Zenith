@@ -4,7 +4,6 @@
 //! so Chromium's Windows sandbox runs with `no_sandbox = 0`.
 
 pub mod app;
-pub mod blocker;
 pub mod bookmarks;
 pub mod downloads;
 pub mod extensions;

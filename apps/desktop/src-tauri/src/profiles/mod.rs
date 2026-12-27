@@ -1,7 +1,7 @@
 //! Browser profiles.
 //!
 //! Every profile is fully separate: settings, session, history, bookmarks, passwords, cookies and
-//! site data (its own WebView2 user data folder), extensions, filter lists and wallpapers. Each
+//! site data (its own WebView2 user data folder), extensions and wallpapers. Each
 //! profile runs in its own Zenith process, so profiles can be open side by side; a process serves
 //! exactly one profile for its whole life (see `init`).
 //!

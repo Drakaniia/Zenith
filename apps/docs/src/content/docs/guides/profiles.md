@@ -3,7 +3,7 @@ title: Profiles
 description: Keep separate sets of history, bookmarks, passwords, cookies, extensions and settings, and run them side by side.
 ---
 
-A profile is a completely separate Zenith: its own settings, tabs and spaces, history, bookmarks, saved passwords and cards, cookies and site data, extensions, filter lists and start-page backgrounds. Use profiles to keep work and personal browsing apart, or to stay signed in to two accounts of the same site.
+A profile is a completely separate Zenith: its own settings, tabs and spaces, history, bookmarks, saved passwords and cards, cookies and site data, extensions and start-page backgrounds. Use profiles to keep work and personal browsing apart, or to stay signed in to two accounts of the same site.
 
 The data Zenith had before you created any profiles is the **Default** profile.
 

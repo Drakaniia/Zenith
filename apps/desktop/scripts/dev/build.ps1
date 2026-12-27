@@ -16,6 +16,33 @@ if (-not (Test-Path (Join-Path $CefDir 'libcef.dll'))) {
   throw "CEF runtime not found at $CefDir. Run: export-cef-dir --force `"$CefDir`""
 }
 
+# cef-dll-sys needs the exported SDK (headers, CMake files, archive.json).
+# Only replace the sandbox bootstrap and runtime payload, as one verified set.
+$cefBuild = Join-Path $root '..\..\cef-build'
+$runtimeDir = $CefDir
+$runtimeFiles = Get-Content -LiteralPath (Join-Path $cefBuild 'runtime-files.txt') -ErrorAction Stop
+if ($env:ZENITH_CEF_RUNTIME) {
+  $runtimeDir = (Resolve-Path -LiteralPath $env:ZENITH_CEF_RUNTIME -ErrorAction Stop).Path
+  & (Join-Path $cefBuild 'verify-runtime.ps1') -RuntimeDir $runtimeDir
+  $env:ZENITH_CEF_CODECS = '1'
+  Write-Output "CEF with H.264/AAC: $runtimeDir"
+} else {
+  Remove-Item Env:ZENITH_CEF_CODECS -ErrorAction SilentlyContinue
+  Write-Output "Stock CEF without H.264/AAC: $runtimeDir"
+}
+
+function Get-Sha256Hex([string]$Path) {
+  $resolved = (Resolve-Path -LiteralPath $Path -ErrorAction Stop).ProviderPath
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  $stream = [System.IO.File]::OpenRead($resolved)
+  try {
+    return ([System.BitConverter]::ToString($sha.ComputeHash($stream)) -replace '-', '').ToLowerInvariant()
+  } finally {
+    $stream.Dispose()
+    $sha.Dispose()
+  }
+}
+
 $extraPaths = @("$env:USERPROFILE\.cargo\bin", $CefDir)
 if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
   $vsCmake = @(
@@ -60,9 +87,9 @@ try {
   if ($code -ne 0) { throw "cargo build failed ($code)" }
 
   # Stage CEF Windows sandbox host (`bootstrap.exe` -> `zenith.exe`) + colocated runtime DLLs.
-  $bootstrapSrc = Join-Path $CefDir 'bootstrap.exe'
+  $bootstrapSrc = Join-Path $runtimeDir 'bootstrap.exe'
   $exeDst = Join-Path $dir 'zenith.exe'
-  Copy-Item -Path $bootstrapSrc -Destination $exeDst -Force
+  Copy-Item -LiteralPath $bootstrapSrc -Destination $exeDst -Force -ErrorAction Stop
   $iconSrc = Join-Path $root 'src-tauri\icons\icon.ico'
   & (Join-Path $PSScriptRoot 'set-exe-icon.ps1') -ExePath $exeDst -IconPath $iconSrc
   if ($LASTEXITCODE -ne 0) { throw "failed to embed icon into $exeDst" }
@@ -97,24 +124,14 @@ try {
 '@
   Set-Content -Path (Join-Path $dir 'zenith.exe.manifest') -Value $manifest -Encoding UTF8
 
-  $runtimeFiles = @(
-    'libcef.dll', 'chrome_elf.dll', 'd3dcompiler_47.dll', 'dxcompiler.dll',
-    'icudtl.dat', 'resources.pak', 'chrome_100_percent.pak', 'chrome_200_percent.pak',
-    'v8_context_snapshot.bin', 'vk_swiftshader.dll', 'vk_swiftshader_icd.json', 'vulkan-1.dll'
-  )
+  $runtimeFiles = $runtimeFiles | Where-Object { $_ -ne 'bootstrap.exe' }
+  New-Item -ItemType Directory -Force -Path (Join-Path $dir 'locales') | Out-Null
   foreach ($rf in $runtimeFiles) {
-    $src = Join-Path $CefDir $rf
+    $src = Join-Path $runtimeDir $rf
     $dst = Join-Path $dir $rf
-    if ((Test-Path $src) -and (-not (Test-Path $dst) -or (Get-Item $dst).Length -ne (Get-Item $src).Length)) {
-      Copy-Item -Path $src -Destination $dst -Force
+    if (!(Test-Path $dst) -or (Get-Sha256Hex $dst) -ne (Get-Sha256Hex $src)) {
+      Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop
     }
-  }
-  $locDst = Join-Path $dir 'locales'
-  New-Item -ItemType Directory -Force -Path $locDst | Out-Null
-  $enPakSrc = Join-Path $CefDir 'locales\en-US.pak'
-  $enPakDst = Join-Path $locDst 'en-US.pak'
-  if ((Test-Path $enPakSrc) -and (-not (Test-Path $enPakDst))) {
-    Copy-Item -Path $enPakSrc -Destination $enPakDst -Force
   }
 
   # Stage built Svelte UI assets under `ui/` for packaged `zenith://app/` serving.
@@ -131,11 +148,11 @@ try {
   if ($Release) {
     $pkg = Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
     $manifestFiles = [ordered]@{}
-    $toHash = @('zenith.exe', 'zenith.dll', 'zenith.exe.manifest', 'locales/en-US.pak', 'ui/index.html') + $runtimeFiles
+    $toHash = @('zenith.exe', 'zenith.dll', 'zenith.exe.manifest', 'ui/index.html') + ($runtimeFiles -replace '\\', '/')
     foreach ($rel in $toHash) {
       $full = Join-Path $dir ($rel -replace '/', '\')
       if (Test-Path $full) {
-        $manifestFiles[$rel] = (Get-FileHash -Path $full -Algorithm SHA256).Hash.ToLowerInvariant()
+        $manifestFiles[$rel] = Get-Sha256Hex $full
       }
     }
 

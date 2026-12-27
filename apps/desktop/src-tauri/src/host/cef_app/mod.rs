@@ -140,7 +140,10 @@ wrap_browser_process_handler! {
                 Some(&mut factory),
             );
             crate::pdf::scheme::register(ui_dist_dir());
-            crate::app::runtime::post_ui_delayed(100, crate::extensions::runtime::init);
+            // Only attach global CDP service-worker discovery when at least one extension is enabled.
+            if !crate::extensions::enabled_extension_dirs().is_empty() {
+                crate::app::runtime::post_ui_delayed(100, crate::extensions::runtime::init);
+            }
             if let Some(label) = take_initial_window() {
                 crate::app::create_initial_window(&label);
             }
@@ -192,6 +195,8 @@ wrap_app! {
                 "disable-external-intent-requests",
                 "disable-client-side-phishing-detection",
                 "disable-popup-blocking",
+                "disable-speech-api",
+                "disable-speech-synthesis-api",
             ] {
                 cmd.append_switch(Some(&CefString::from(switch)));
             }
@@ -208,7 +213,9 @@ wrap_app! {
                  OptimizationHints,OptimizationGuideModelDownloading,OptimizationHintsFetching,\
                  Translate,NetworkTimeServiceQuerying,PrivacySandboxSettings4,\
                  CertificateTransparencyComponentUpdater,InterestFeedContentSuggestions,\
-                 DnsOverHttps,AimServerEligibility,LensOverlay,ChromeWhatsNewUI";
+                 DnsOverHttps,AimServerEligibility,LensOverlay,ChromeWhatsNewUI,\
+                 SpareRendererForSitePerProcess,Prerender2,OptimizationGuideOnDeviceModel,\
+                 TFLiteLanguageDetectionEnabled";
             let merged_df = if existing_df.is_empty() {
                 EXTRA_DISABLE_FEATURES.to_string()
             } else {

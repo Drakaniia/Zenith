@@ -2,16 +2,14 @@
   import Icon from '$shared/ui/Icon.svelte';
   import { browser } from '$features/browser/browser.svelte';
   import { bookmarks } from '$features/bookmarks/bookmarks.svelte';
-  import { settings } from '$features/settings/settings.svelte';
   import { rectOf } from '$shared/ui/menu';
   import { ui } from '$shared/ui/ui.svelte';
   import { copyText } from '$shared/clipboard';
-  import { toggleSiteBlocking } from '$features/blocker/site-blocking';
   import { withHint } from '$features/shortcuts/hints';
   import { runAction } from '$platform/actions';
   import { bookmarkPage } from '$features/bookmarks/bookmark-actions';
   import { pageMenu } from './menus';
-  import { displayHost, hostOf, isInternal, isNewTab, isSecure, isWebUrl, siteOf, titleFor, viewedUrl } from '$shared/url';
+  import { displayHost, isInternal, isNewTab, isSecure, isWebUrl, titleFor, viewedUrl } from '$shared/url';
 
   // Keep site identity above page actions in the narrow single-toolbar sidebar.
   let { variant = 'sidebar' }: { variant?: 'sidebar' | 'toolbar' } = $props();
@@ -21,7 +19,6 @@
   const web = $derived(isWebUrl(url));
   const empty = $derived(!tab || isNewTab(url));
   const label = $derived(empty ? 'Search or enter address' : isInternal(url) ? titleFor(url, '') : displayHost(url));
-  const blockingOff = $derived(web && settings.value.blockerDisabledSites.includes(siteOf(hostOf(url))));
   const starred = $derived(bookmarks.has(url));
   /** The "Edit bookmark" panel is open for this page: the button looks pressed (Zen). */
   const editing = $derived(!!ui.bookmarkPopup && bookmarks.node(ui.bookmarkPopup.id)?.url === url);
@@ -78,19 +75,6 @@
         }}
       >
         <Icon name={copied ? 'check' : 'link'} size={14} />
-      </button>
-      <button
-        class="icon-btn sm shield"
-        class:off={blockingOff || !settings.value.blockerEnabled}
-        title={blockingOff
-          ? 'Ad and tracker blocking is off for this site'
-          : `${tab?.blocked ?? 0} ads and trackers blocked on this page`}
-        onclick={() => toggleSiteBlocking(tab)}
-      >
-        <Icon name={blockingOff || !settings.value.blockerEnabled ? 'shieldOff' : 'shieldCheck'} size={14} />
-        {#if (tab?.blocked ?? 0) > 0 && !blockingOff}
-          <span class="count">{tab!.blocked > 99 ? '99+' : tab!.blocked}</span>
-        {/if}
       </button>
       <button
         class="icon-btn sm star"
@@ -206,7 +190,6 @@
     border-radius: 8px;
     color: var(--toolbar-text);
   }
-  .shield,
   .media {
     position: relative;
     width: auto;
@@ -214,12 +197,6 @@
     padding: 0 5px;
     gap: 3px;
     display: inline-flex;
-  }
-  .shield {
-    color: var(--ok) !important;
-  }
-  .shield.off {
-    color: var(--text-3) !important;
   }
   .count {
     font-size: 11px;
@@ -248,7 +225,7 @@
   /* The merged tab strip can leave the address just 140px. Secondary actions
      remain available in Page info, Page actions and the expanded address bar. */
   @container address (max-width: 285px) {
-    .actions :is(.copy, .shield) {
+    .actions .copy {
       display: none;
     }
   }

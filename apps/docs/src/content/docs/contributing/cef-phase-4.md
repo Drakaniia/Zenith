@@ -5,6 +5,8 @@ description: Advanced services, custom CEF build & patch pipeline, extension com
 
 Status: Phase 4 implementation and verification completed 2026-11-22 against pinned CEF `156.0.31+ge603d97+chromium-156.0.8078.100` (`cef = "=156.7.0"`).
 
+This report describes the original Phase 4 release. Zenith has since removed the built-in ad blocker and filter subscriptions. See [Building from source](../building/) for the current CEF playback configuration.
+
 ## Delivered Phase 4 services
 
 1. **Advanced content blocker (`adblock 0.13.6`)**:

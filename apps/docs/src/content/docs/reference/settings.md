@@ -32,20 +32,17 @@ Passwords, payment cards and the start page have their own settings, described i
 | Compact mode | Hides the sidebar and toolbar; they slide in from the window edges. See [Compact mode](../../guides/compact-mode/). | Off |
 | Sidebar width | 163–500 px. You can also drag the sidebar edge, and double-click it to reset. Not shown for a tab strip. | 220 px |
 
-## Privacy & blocking
+## Privacy
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Block ads and trackers | Network-level blocking in every tab. Shows the number of rules and of requests blocked this session. | On |
-| Filter lists | The built-in Zenith list (always on), EasyList, EasyPrivacy and Peter Lowe's list, plus any list you add by URL. **Update now** downloads them again. | EasyList and EasyPrivacy on |
-| Blocking turned off on | Sites where you switched blocking off. Remove a site to turn blocking back on there. | |
 | Block pop-ups | Blocks tabs and windows opened by sites, including after a click. Use Ctrl+click to open a link yourself. | On |
 | Save browsing history | | On |
 | Keep history for | 1 week, 1 month, 3 months, 1 year or Forever. | 3 months |
 
 **Clear browsing data** removes any of: browsing history, cookies and site data (this signs you out), cached images and files, download history, and site permissions, for the last hour, 24 hours, 7 days, 4 weeks or all time. `Ctrl+Shift+Del` opens this section.
 
-See [Ad and tracker blocking](../../guides/ad-blocking/) and [Privacy](../privacy/).
+See [Privacy](../privacy/).
 
 ## Tabs & memory
 

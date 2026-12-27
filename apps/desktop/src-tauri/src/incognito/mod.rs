@@ -6,7 +6,7 @@
 //! mode: cookies, cache and site storage stay in memory, are shared by all incognito windows
 //! (as in other browsers) and are discarded by WebView2 once the last incognito tab closes. It
 //! never records history or downloads, never saves its session or settings, and shares only the
-//! bookmarks and the cached filter lists with the user's profile.
+//! bookmarks with the user's profile.
 //!
 //! Earlier versions ran each incognito window as a separate process on a throwaway profile in
 //! `%TEMP%\zenith-incognito`. Folders left behind by those are still swept at startup, and the
