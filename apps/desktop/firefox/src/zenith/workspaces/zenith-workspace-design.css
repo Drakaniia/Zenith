@@ -32,6 +32,7 @@
 }
 #sidebar-container:has(.zw-header) { position: relative; }
 .zw-header { gap: 0; margin: 4px 3px; padding: 3px; border-radius: 8px; }
+sidebar-main[expanded] .zw-header { padding-inline-start: 7px; }
 .zw-header:hover { background: var(--zw-hover); }
 .zw-header .zw-mark .zw-glyph:last-child { display: none; }
 .zw-header:hover .zw-mark, .zw-header .zw-mark[aria-expanded="false"] {
@@ -39,6 +40,7 @@
   .zw-glyph:last-child { display: inline-grid; }
 }
 .zw-mark[aria-expanded="true"] .zw-glyph:last-child { transform: rotate(90deg); }
+sidebar-main[expanded] .zw-header .zw-indicator { padding-inline-start: 2px; }
 .zw-header .zw-indicator .zw-name { font-size: 12px; opacity: .82; }
 .zw-header .zw-more { opacity: .68; }
 .zw-header .zw-more .zw-svg { width: 14px; }
