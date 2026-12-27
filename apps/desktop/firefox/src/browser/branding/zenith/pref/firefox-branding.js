@@ -80,7 +80,7 @@ pref("extensions.ml.enabled", false);
 // Allow userChrome.css customizations for power users.
 pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 
-pref("zenith.app.version", "0.8.1");
+pref("zenith.app.version", "0.8.2");
 pref("zenith.updates.enabled", true);
 pref("zenith.updates.checkIntervalSec", 21600);
 pref("zenith.updates.apiUrl", "https://api.github.com/repos/Drakaniia/Zenith/releases/latest");
