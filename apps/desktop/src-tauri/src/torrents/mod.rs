@@ -6,45 +6,71 @@
 //! finished download (`list`). Torrents continue after a restart (`store` plus the engine's own
 //! state); the engine itself is in `engine`.
 
-mod adding;
-pub mod commands;
-mod engine;
-mod list;
 mod source;
 mod status;
-mod store;
-mod stream;
 
-use std::collections::HashMap;
-use std::net::SocketAddr;
-use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard, Once};
-
-use librqbit::api::TorrentIdOrHash;
-use librqbit::{ManagedTorrent, TorrentStatsState};
-use serde::Serialize;
-
-use crate::host::downloads::{DownloadEvent, Origin};
-pub use adding::{add, add_file, choose_files, files, open_args, stream_url};
-use adding::{begin, stream_target};
-pub use engine::apply_limits;
-use list::{publish, seed_ratio, send, snapshot, start_ticker};
 pub use source::{is_magnet, is_torrent_file, torrent_args};
 pub use status::TorrentView;
+
+#[cfg(feature = "torrents")]
+mod adding;
+#[cfg(feature = "torrents")]
+pub mod commands;
+#[cfg(feature = "torrents")]
+mod engine;
+#[cfg(feature = "torrents")]
+mod list;
+#[cfg(feature = "torrents")]
+mod store;
+#[cfg(feature = "torrents")]
+mod stream;
+
+#[cfg(feature = "torrents")]
+use std::collections::HashMap;
+#[cfg(feature = "torrents")]
+use std::net::SocketAddr;
+#[cfg(feature = "torrents")]
+use std::sync::atomic::AtomicBool;
+#[cfg(feature = "torrents")]
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, Once};
+
+#[cfg(feature = "torrents")]
+use librqbit::api::TorrentIdOrHash;
+#[cfg(feature = "torrents")]
+use librqbit::{ManagedTorrent, TorrentStatsState};
+#[cfg(feature = "torrents")]
+use serde::Serialize;
+
+#[cfg(feature = "torrents")]
+use crate::host::downloads::{DownloadEvent, Origin};
+#[cfg(feature = "torrents")]
+pub use adding::{add, add_file, choose_files, files, open_args, stream_url};
+#[cfg(feature = "torrents")]
+use adding::{begin, stream_target};
+#[cfg(feature = "torrents")]
+pub use engine::apply_limits;
+#[cfg(feature = "torrents")]
+use list::{publish, seed_ratio, send, snapshot, start_ticker};
+#[cfg(feature = "torrents")]
 use status::{Stage, UploadCounter};
+#[cfg(feature = "torrents")]
 use store::Saved;
 
+#[cfg(feature = "torrents")]
 type Handle = Arc<ManagedTorrent>;
 
+#[cfg(feature = "torrents")]
 const MIME: &str = "application/x-bittorrent";
 
 /// What starts a torrent.
+#[cfg(feature = "torrents")]
 pub enum Input {
     Magnet(String),
     File(Vec<u8>),
 }
 
 /// One file of a torrent, for the file picker.
+#[cfg(feature = "torrents")]
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct TorrentFile {
@@ -55,6 +81,7 @@ pub struct TorrentFile {
     pub selected: bool,
 }
 
+#[cfg(feature = "torrents")]
 struct Entry {
     saved: Saved,
     /// The engine's torrent, once it was added.
@@ -77,6 +104,7 @@ struct Entry {
     persisted: String,
 }
 
+#[cfg(feature = "torrents")]
 impl Entry {
     fn new(saved: Saved, tab: &str, origin: Option<Origin>) -> Entry {
         Entry {
@@ -103,21 +131,27 @@ impl Entry {
     }
 }
 
+#[cfg(feature = "torrents")]
 static ENTRIES: LazyLock<Mutex<HashMap<i64, Entry>>> = LazyLock::new(Mutex::default);
 /// The list changed in a way worth saving (upload totals); saved every few seconds.
+#[cfg(feature = "torrents")]
 static DIRTY: AtomicBool = AtomicBool::new(false);
+#[cfg(feature = "torrents")]
 static TICKER: Once = Once::new();
 
+#[cfg(feature = "torrents")]
 fn lock() -> MutexGuard<'static, HashMap<i64, Entry>> {
     ENTRIES.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+#[cfg(feature = "torrents")]
 fn update(id: i64, f: impl FnOnce(&mut Entry)) {
     if let Some(e) = lock().get_mut(&id) {
         f(e);
     }
 }
 
+#[cfg(feature = "torrents")]
 fn save_list() {
     let list: Vec<Saved> = lock().values().map(|e| e.saved.clone()).collect();
     if let Err(e) = store::save(&engine::folder(), &list) {
@@ -126,12 +160,14 @@ fn save_list() {
 }
 
 /// Torrent support is on in settings (magnet links, .torrent downloads and adding torrents).
+#[cfg(feature = "torrents")]
 pub fn enabled() -> bool {
     crate::host::config().torrents_enabled
 }
 
 /// A magnet link a page opened (a click, or a link to a new window): Zenith downloads it instead
 /// of handing it to Windows. True when it was taken. Call on the UI thread.
+#[cfg(feature = "torrents")]
 pub fn open_from_page(uri: &str, tab: &str, private: bool, window: &str) -> bool {
     if !is_magnet(uri) || !enabled() {
         return false;
@@ -144,11 +180,13 @@ pub fn open_from_page(uri: &str, tab: &str, private: bool, window: &str) -> bool
 }
 
 /// True when `id` is a torrent.
+#[cfg(feature = "torrents")]
 pub fn owns(id: i64) -> bool {
     lock().contains_key(&id)
 }
 
 /// pause / resume / cancel / stop (seeding) from the downloads UI.
+#[cfg(feature = "torrents")]
 pub fn action(id: i64, action: &str) -> Result<(), String> {
     let handle = lock().get(&id).ok_or("download is not active")?.handle.clone();
     match (action, handle) {
@@ -181,6 +219,7 @@ pub fn action(id: i64, action: &str) -> Result<(), String> {
 }
 
 /// Stops a torrent and deletes what it downloaded.
+#[cfg(feature = "torrents")]
 fn cancel(id: i64) {
     let Some(mut e) = lock().remove(&id) else { return };
     if let Some(t) = e.task.take() {
@@ -196,6 +235,7 @@ fn cancel(id: i64) {
 
 /// Stops seeding (the ratio limit was reached, or the user stopped it): the torrent leaves the
 /// engine, its files stay, and it remains in the list as a finished download.
+#[cfg(feature = "torrents")]
 fn finish(id: i64, by_user: bool) {
     let Some(mut e) = lock().remove(&id) else { return };
     let (mut event, stage) = snapshot(id, &mut e, seed_ratio());
@@ -217,6 +257,7 @@ fn finish(id: i64, by_user: bool) {
     remove_from_engine(e, false);
 }
 
+#[cfg(feature = "torrents")]
 fn remove_from_engine(e: Entry, delete_files: bool) {
     save_list();
     store::forget_torrent_file(&engine::folder(), &e.saved.hash);
@@ -230,6 +271,7 @@ fn remove_from_engine(e: Entry, delete_files: bool) {
 
 /// The user removed torrents from the list (one, or every one that is not downloading): finished
 /// ones stop seeding and failed ones are dropped, keeping their files.
+#[cfg(feature = "torrents")]
 pub fn forget(id: Option<i64>) {
     let ids: Vec<i64> = lock().iter().filter(|(k, e)| id.is_none_or(|id| id == **k) && e.removable()).map(|(k, _)| *k).collect();
     for id in ids {
@@ -243,16 +285,19 @@ pub fn forget(id: Option<i64>) {
 }
 
 /// Snapshots of every torrent, for the downloads page.
+#[cfg(feature = "torrents")]
 pub fn active() -> Vec<DownloadEvent> {
     let limit = seed_ratio();
     let mut entries = lock();
     entries.iter_mut().map(|(&id, e)| snapshot(id, e, limit).0).collect()
 }
 
+#[cfg(feature = "torrents")]
 static SHUTDOWN_HANDLE: Mutex<Option<std::thread::JoinHandle<()>>> = Mutex::new(None);
 
 /// Saves upload totals and starts stopping the torrent engine on a background thread so it
 /// runs in parallel with CEF browser teardown instead of blocking the UI thread.
+#[cfg(feature = "torrents")]
 pub fn shutdown() {
     if !lock().is_empty() {
         save_list();
@@ -271,6 +316,7 @@ pub fn shutdown() {
 }
 
 /// Joins the background torrent shutdown thread before process exit.
+#[cfg(feature = "torrents")]
 pub fn wait_shutdown() {
     if let Ok(mut slot) = SHUTDOWN_HANDLE.lock() {
         if let Some(h) = slot.take() {
@@ -280,6 +326,7 @@ pub fn wait_shutdown() {
 }
 
 /// Continues the torrents of the last run (called at startup).
+#[cfg(feature = "torrents")]
 pub fn restore() {
     let list = store::load(&engine::folder());
     if list.is_empty() {
@@ -299,3 +346,83 @@ pub fn restore() {
         begin(id);
     }
 }
+
+#[cfg(not(feature = "torrents"))]
+mod disabled {
+    use crate::app::command::CmdResult;
+    use crate::app::runtime::{AppHandle, WindowHandle};
+    use crate::host::downloads::DownloadEvent;
+    use crate::host::RuntimeConfig;
+
+    const ERR_DISABLED: &str = "Torrent support is not included in this build (rebuild with --features torrents).";
+
+    pub fn enabled() -> bool {
+        false
+    }
+
+    pub fn open_from_page(_uri: &str, _tab: &str, _private: bool, _window: &str) -> bool {
+        false
+    }
+
+    pub fn owns(_id: i64) -> bool {
+        false
+    }
+
+    pub fn action(_id: i64, _action: &str) -> Result<(), String> {
+        Err(ERR_DISABLED.into())
+    }
+
+    pub fn forget(_id: Option<i64>) {}
+
+    pub fn active() -> Vec<DownloadEvent> {
+        Vec::new()
+    }
+
+    pub fn shutdown() {}
+
+    pub fn wait_shutdown() {}
+
+    pub fn restore() {}
+
+    pub fn open_args(_argv: &[String]) {}
+
+    pub fn add_file(_path: &str, _tab: &str, _private: bool) -> Result<i64, String> {
+        Err(ERR_DISABLED.into())
+    }
+
+    pub fn apply_limits(_cfg: &RuntimeConfig) {}
+
+    pub mod commands {
+        use super::*;
+
+        pub async fn torrent_add_magnet(_window: WindowHandle, _uri: String) -> CmdResult<i64> {
+            Err(ERR_DISABLED.into())
+        }
+
+        pub async fn torrent_add_bytes(_window: WindowHandle, _bytes: Vec<u8>) -> CmdResult<i64> {
+            Err(ERR_DISABLED.into())
+        }
+
+        pub async fn torrent_open_file(_app: AppHandle, _window: WindowHandle) -> CmdResult<Option<i64>> {
+            Err(ERR_DISABLED.into())
+        }
+
+        pub async fn torrent_files(_id: i64) -> CmdResult<Vec<()>> {
+            Err(ERR_DISABLED.into())
+        }
+
+        pub async fn torrent_choose_files(_id: i64, _files: Vec<usize>) -> CmdResult<()> {
+            Err(ERR_DISABLED.into())
+        }
+
+        pub async fn torrent_stream_url(_id: i64, _file: usize) -> CmdResult<String> {
+            Err(ERR_DISABLED.into())
+        }
+    }
+}
+
+#[cfg(not(feature = "torrents"))]
+pub use disabled::{
+    action, active, add_file, apply_limits, commands, enabled, forget, open_args, open_from_page,
+    owns, restore, shutdown, wait_shutdown,
+};

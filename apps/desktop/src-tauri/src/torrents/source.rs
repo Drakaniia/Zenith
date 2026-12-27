@@ -9,6 +9,7 @@ pub fn is_magnet(s: &str) -> bool {
 }
 
 /// The BitTorrent v1 info hash of a magnet link, lowercase hex.
+#[cfg(feature = "torrents")]
 pub fn magnet_hash(uri: &str) -> Option<String> {
     if !is_magnet(uri) {
         return None;
@@ -17,11 +18,13 @@ pub fn magnet_hash(uri: &str) -> Option<String> {
 }
 
 /// The display name (`dn`) of a magnet link.
+#[cfg(feature = "torrents")]
 pub fn magnet_name(uri: &str) -> Option<String> {
     librqbit::Magnet::parse(uri).ok()?.name.filter(|n| !n.trim().is_empty())
 }
 
 /// A magnet link for a torrent known by its hash (shown as the download's address).
+#[cfg(feature = "torrents")]
 pub fn magnet_for(hash: &str, name: &str) -> String {
     let mut uri = format!("magnet:?xt=urn:btih:{hash}");
     if !name.is_empty() {
@@ -42,6 +45,7 @@ pub fn is_torrent_file(path: &str, mime: &str) -> bool {
 }
 
 /// The info hash and name inside a .torrent file.
+#[cfg(feature = "torrents")]
 pub fn torrent_file_info(bytes: &[u8]) -> Result<(String, String), String> {
     let meta = librqbit::torrent_from_bytes(bytes).map_err(|_| "This isn't a valid .torrent file.".to_string())?;
     let name = meta
@@ -89,6 +93,7 @@ mod tests {
 
     const HASH: &str = "cab507494d02ebb1178b38f2e9d7be299c86b862";
 
+    #[cfg(feature = "torrents")]
     #[test]
     fn magnets() {
         let uri = format!("MAGNET:?xt=urn:btih:{HASH}&dn=Some%20Thing&tr=udp%3A%2F%2Ftracker.example%3A80");
@@ -104,6 +109,7 @@ mod tests {
         assert_eq!(magnet_hash(&built).as_deref(), Some(HASH));
     }
 
+    #[cfg(feature = "torrents")]
     #[test]
     fn torrent_files() {
         assert!(is_torrent_file("C:\\x\\Movie.TORRENT", ""));
