@@ -11,3 +11,7 @@ apps/desktop/measurements/*.tmp
 .reanimate/
 __pycache__/
 .pytest_cache/
+
+apps/desktop/engine/
+apps/desktop/obj-*/
+apps/companion/target/
