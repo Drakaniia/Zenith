@@ -1,0 +1,27 @@
+name: Cleanup cache
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete all GitHub Actions caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cache_ids=$(gh cache list --limit 1000 --json id --jq '.[].id')
+          if [ -z "$cache_ids" ]; then
+            echo "No caches to delete."
+            exit 0
+          fi
+          set +e
+          for id in $cache_ids; do
+            gh cache delete "$id"
+          done
+          echo "Done."

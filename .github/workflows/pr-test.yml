@@ -1,0 +1,58 @@
+name: Pull request test
+
+on:
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr-test:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check workspace packages
+        run: pnpm check
+
+      - name: Cache Firefox engine source
+        uses: actions/cache@v4
+        with:
+          path: apps/desktop/engine
+          key: firefox-engine-${{ runner.os }}-${{ hashFiles('apps/desktop/firefox/mozconfig') }}
+
+      - name: Cache mozbuild toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.mozbuild
+          key: mozbuild-${{ runner.os }}-${{ hashFiles('apps/desktop/firefox/mozconfig') }}
+          restore-keys: |
+            mozbuild-${{ runner.os }}-
+
+      - name: Install MozillaBuild
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'C:\mozilla-build\msys2\usr\bin\bash.exe')) {
+            choco install -y mozilla-build
+          }
+
+      - name: Bootstrap Firefox source and verify patches
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1

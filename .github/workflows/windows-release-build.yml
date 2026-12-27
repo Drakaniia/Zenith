@@ -1,0 +1,84 @@
+name: Windows Release Build
+
+permissions:
+  contents: read
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Git tag to build"
+        required: true
+        type: string
+      firefox-branch:
+        description: "mozilla-firefox/firefox branch to clone"
+        required: false
+        type: string
+        default: "release"
+
+jobs:
+  build-windows:
+    name: Windows Firefox Release Build (x64)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/companion -> target
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Firefox engine source
+        uses: actions/cache@v4
+        with:
+          path: apps/desktop/engine
+          key: firefox-engine-${{ runner.os }}-${{ inputs.firefox-branch }}-${{ hashFiles('apps/desktop/firefox/mozconfig') }}
+
+      - name: Cache mozbuild toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.mozbuild
+          key: mozbuild-${{ runner.os }}-${{ hashFiles('apps/desktop/firefox/mozconfig') }}
+          restore-keys: |
+            mozbuild-${{ runner.os }}-
+
+      - name: Install MozillaBuild
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'C:\mozilla-build\msys2\usr\bin\bash.exe')) {
+            choco install -y mozilla-build
+          }
+
+      - name: Bootstrap Firefox source and overlay
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 -Branch '${{ inputs.firefox-branch }}'
+
+      - name: Build and package Zenith Firefox
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1
+
+      - name: Upload packaged release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenith-windows-x64
+          path: |
+            apps/desktop/engine/obj-zenith/dist/*.exe
+            apps/desktop/engine/obj-zenith/dist/*.zip
+            apps/desktop/engine/obj-zenith/dist/*.xpi
+          if-no-files-found: error

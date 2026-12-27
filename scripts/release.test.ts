@@ -25,14 +25,8 @@ test("versions bump and compare like semver", () => {
 });
 
 test("only the app version is rewritten in each file", () => {
-  const [pkg, cargo, lock] = FILES.map(
+  const [cargo, lock] = FILES.map(
     (f: { pattern: RegExp }) => f.pattern,
-  );
-  const pkgText =
-    '{\n  "name": "zenith",\n  "version": "0.1.0",\n  "dependencies": { "x": { "version": "9.9.9" } }\n}\n';
-  assert.equal(
-    setVersion(pkgText, pkg, "0.2.0"),
-    pkgText.replace('"0.1.0"', '"0.2.0"'),
   );
   const cargoText =
     '[package]\nname = "zenith"\nversion = "0.1.0"\n\n[dependencies]\nserde = { version = "1" }\n';
@@ -51,7 +45,7 @@ test("only the app version is rewritten in each file", () => {
     "other packages untouched",
   );
   assert.ok(lockOut.includes('name = "zenith"\nversion = "0.2.0"'));
-  assert.throws(() => setVersion("{}", pkg, "1.0.0"), /could not find/);
+  assert.throws(() => setVersion("", cargo, "1.0.0"), /could not find/);
 });
 
 test("the repository files agree on one version", () => {

@@ -1,0 +1,32 @@
+name: Check Firefox Candidate Release
+
+on:
+  schedule:
+    - cron: "59 4 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check_candidates:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - name: Fetch latest Firefox version
+        id: check
+        run: |
+          ver=$(curl -sf https://product-details.mozilla.org/1.0/firefox_versions.json | jq -r '.LATEST_FIREFOX_VERSION')
+          echo "Latest Firefox release: $ver"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+
+  sync-upstream:
+    name: Verify overlay against upstream Firefox
+    uses: ./.github/workflows/sync-upstream.yml
+    permissions:
+      contents: write
+      issues: write
+    needs: [check_candidates]
+    with:
+      release_candidate: true

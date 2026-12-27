@@ -1,0 +1,42 @@
+name: Bug Report
+description: Report a bug in Zenith
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows (x64)
+        - Windows (ARM64)
+        - Linux
+        - macOS
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Area
+      options:
+        - Firefox Overlay / UI
+        - Workspaces
+        - Media / Companion
+        - Packaging / Installer
+        - Docs
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Zenith version
+      placeholder: e.g. 0.7.5
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description and steps to reproduce.
+    validations:
+      required: true

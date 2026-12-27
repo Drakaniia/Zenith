@@ -1,0 +1,89 @@
+name: PR title
+
+on:
+  pull_request_target:
+    types: [opened, reopened, edited, labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number || 'manual' }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Validate PR title and link issue
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Check title and link issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PR:-}" ]; then
+            echo "No PR number in event payload."
+            exit 0
+          fi
+
+          pr=$(gh api "repos/$REPO/pulls/$PR")
+          TITLE=$(jq -r '.title' <<< "$pr")
+          BODY=$(jq -r '.body // ""' <<< "$pr")
+          AUTHOR=$(jq -r '.user.login' <<< "$pr")
+          AUTHOR_TYPE=$(jq -r '.user.type' <<< "$pr")
+          LABELS=$(jq -c '[.labels[].name]' <<< "$pr")
+
+          if [ "$AUTHOR_TYPE" = "Bot" ]; then
+            echo "Opened by a bot; skipping title check."
+            exit 0
+          fi
+
+          if printf '%s' "$LABELS" | grep -q '"skip-title-check"'; then
+            echo "Labelled skip-title-check; skipping."
+            exit 0
+          fi
+
+          linked=$(gh api graphql -f owner="${REPO%/*}" -f name="${REPO#*/}" -F pr="$PR" -f query='
+            query ($owner: String!, $name: String!, $pr: Int!) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pr) {
+                  closingIssuesReferences(first: 10) { nodes { number } }
+                }
+              }
+            }' --jq '[.data.repository.pullRequest.closingIssuesReferences.nodes[].number] | join(" ")')
+
+          issue=$(printf '%s' "$TITLE" | sed -nE 's/^[[:space:]]*gh-([0-9]+)[[:space:]]*:.*/\1/p')
+
+          if [ -n "$issue" ]; then
+            if gh issue view "$issue" --repo "$REPO" --json number >/dev/null 2>&1; then
+              assignees=$(gh api "repos/$REPO/issues/$issue" --jq '.assignees | length')
+              if [ "$assignees" = 0 ]; then
+                gh api -X POST "repos/$REPO/issues/$issue/assignees" -f "assignees[]=$AUTHOR" >/dev/null 2>&1 \
+                  || echo "::warning::Could not assign #$issue to $AUTHOR."
+              fi
+              if ! printf ' %s ' "$linked" | grep -q " $issue "; then
+                printf '%s\n\nCloses #%s\n' "$BODY" "$issue" \
+                  | gh pr edit "$PR" --repo "$REPO" --body-file -
+                echo "Linked #$PR to issue #$issue."
+              fi
+              exit 0
+            fi
+            reason="its title points at #$issue, which is not an issue in this repository"
+          elif [ -n "$linked" ]; then
+            echo "PR already links closing issue(s): $linked"
+            exit 0
+          else
+            reason='its title does not begin with `gh-<number>:`'
+          fi
+
+          gh pr comment "$PR" --repo "$REPO" --body "PR title check failed: $reason.
+
+          Use \`gh-<number>: short description\` for PR titles (or link a closing issue in the body). Maintainers can add the \`skip-title-check\` label when no issue applies."
+          echo "::error::PR #$PR failed title check: $reason."
+          exit 1

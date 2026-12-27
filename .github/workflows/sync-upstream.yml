@@ -1,0 +1,71 @@
+name: Sync Upstream Firefox Releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_candidate:
+        description: "Check against Firefox beta/RC branch instead of release"
+        required: false
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      release_candidate:
+        description: "Check against Firefox beta/RC branch instead of release"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  check_upstream:
+    name: Check overlay against upstream Firefox
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve target Firefox branch and version
+        id: target
+        shell: pwsh
+        run: |
+          $versions = Invoke-RestMethod -Uri 'https://product-details.mozilla.org/1.0/firefox_versions.json'
+          $isRc = '${{ inputs.release_candidate }}' -eq 'true'
+          $branch = if ($isRc) { 'beta' } else { 'release' }
+          $version = if ($isRc) { $versions.LATEST_FIREFOX_RELEASED_DEVEL_VERSION } else { $versions.LATEST_FIREFOX_VERSION }
+          "branch=$branch" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          Write-Output "Checking Zenith overlay against Firefox $branch ($version)"
+
+      - name: Shallow clone upstream Firefox
+        shell: pwsh
+        run: |
+          git clone --branch '${{ steps.target.outputs.branch }}' --depth 1 --single-branch https://github.com/mozilla-firefox/firefox.git apps/desktop/engine
+
+      - name: Verify Zenith overlay and patches
+        id: sync
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/sync-overlay.ps1
+
+      - name: Open or update tracking issue if patches fail
+        if: steps.sync.outcome == 'failure'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ steps.target.outputs.branch }}
+          VERSION: ${{ steps.target.outputs.version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          $title = "Firefox $env:VERSION ($env:BRANCH): overlay patch sync needed"
+          $existing = gh issue list --repo $env:REPO --state open --search "$title in:title" --json number --jq '.[0].number'
+          if (-not $existing) {
+            gh issue create --repo $env:REPO --title $title --body "Zenith overlay/patches failed to apply cleanly against Firefox ``$env:BRANCH`` ($env:VERSION). See workflow run: $env:RUN_URL"
+          } else {
+            gh issue comment $existing --repo $env:REPO --body "Still failing against Firefox ``$env:BRANCH`` ($env:VERSION). See workflow run: $env:RUN_URL"
+          }

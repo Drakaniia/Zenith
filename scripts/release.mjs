@@ -60,8 +60,6 @@ function replaceOnce(text, pattern, version, what) {
   );
 }
 
-// The first `"version"` in package.json is the top-level one.
-const JSON_VERSION = /("version"\s*:\s*")([^"]*)(")/;
 // The `version` line of the [package] table (the first table in Cargo.toml).
 const CARGO_VERSION = /(\[package\][^[]*?\nversion\s*=\s*")([^"]*)(")/;
 // The app's own entry in Cargo.lock (cargo would rewrite it on the next build anyway).
@@ -69,7 +67,6 @@ const LOCK_VERSION =
   /(\[\[package\]\]\r?\nname = "zenith"\r?\nversion = ")([^"]*)(")/;
 
 export const FILES = [
-  { path: "apps/desktop/package.json", pattern: JSON_VERSION },
   { path: "apps/desktop/src-tauri/Cargo.toml", pattern: CARGO_VERSION },
   { path: "apps/desktop/src-tauri/Cargo.lock", pattern: LOCK_VERSION },
 ];
