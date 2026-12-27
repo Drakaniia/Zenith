@@ -7,3 +7,4 @@ ac_add_options --disable-crashreporter
 ac_add_options --disable-updater
 
 mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-zenith
+mk_add_options AUTOCLOBBER=1
