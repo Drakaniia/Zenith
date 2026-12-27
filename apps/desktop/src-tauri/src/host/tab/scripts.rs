@@ -103,21 +103,18 @@ pub const PAGE_SCRIPT: &str = r#"(() => {
     if (e.defaultPrevented || e.button !== 1 || !e.isTrusted) return;
     route(e, '_zenith_bg');
   });
-  // shortcut: per-frame audio tracking via media/AudioContext hooks because CEF 156 has no
-  // non-muting OnAudioStateChanged callback; replace with a CEF patch in Phase 4.
+  // shortcut: per-frame audio tracking uses capture-phase DOM events (no prototype patching, so
+  // detached `new Audio()` and Web Audio are missed); replace with CEF's OnAudioStateChanged patch.
   const media = new Set();
-  const ctxs = new Set();
-  let lastAudio = false;
   const syncAudio = () => {
     for (const m of media) if (m.paused || m.ended || m.muted || m.volume === 0) media.delete(m);
-    for (const c of ctxs) if (c.state === 'closed') ctxs.delete(c);
-    let playing = media.size > 0;
-    if (!playing) for (const c of ctxs) if (c.state === 'running') { playing = true; break; }
+    const playing = media.size > 0;
     if (playing !== lastAudio) {
       lastAudio = playing;
       open('about:blank#' + (playing ? '1' : '0'), '_zenith_audio');
     }
   };
+  let lastAudio = false;
   const trackMedia = (el) => {
     if (!(el instanceof HTMLMediaElement)) return;
     if (!el.paused && !el.ended && !el.muted && el.volume > 0) media.add(el);
@@ -126,33 +123,6 @@ pub const PAGE_SCRIPT: &str = r#"(() => {
   };
   for (const ev of ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied']) {
     addEventListener(ev, (e) => trackMedia(e.target), true);
-  }
-  if (typeof HTMLMediaElement !== 'undefined' && HTMLMediaElement.prototype.play) {
-    const origPlay = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function (...a) {
-      const p = origPlay.apply(this, a);
-      const watch = () => trackMedia(this);
-      this.addEventListener('pause', watch);
-      this.addEventListener('ended', watch);
-      this.addEventListener('volumechange', watch);
-      if (p && typeof p.then === 'function') p.then(watch, () => {});
-      else watch();
-      return p;
-    };
-  }
-  for (const key of ['AudioContext', 'webkitAudioContext']) {
-    const Orig = globalThis[key];
-    if (typeof Orig !== 'function') continue;
-    globalThis[key] = new Proxy(Orig, {
-      construct(T, args, nt) {
-        const ctx = Reflect.construct(T, args, nt);
-        ctxs.add(ctx);
-        ctx.addEventListener('statechange', syncAudio);
-        syncAudio();
-        setTimeout(syncAudio, 60);
-        return ctx;
-      },
-    });
   }
 })();"#;
 

@@ -348,7 +348,7 @@ wrap_render_process_handler! {
                 eval_v8(context, &js, "zenith://internal/triggers.js");
             }
             eval_v8(context, crate::host::tab::PAGE_SCRIPT, "zenith://internal/page.js");
-            if url.starts_with("http://") || url.starts_with("https://") {
+            if should_install_mse_hook(&url, page.media_button) {
                 install_mse_hook(id, frame, context);
             }
             if page.media_button {
@@ -452,4 +452,40 @@ fn eval_v8(context: &mut V8Context, script: &str, name: &str) {
         Some(&mut rv),
         Some(&mut exc),
     );
+}
+
+/// Skip patching MediaSource/SourceBuffer/setMediaKeys when the media button is off or on
+/// Google search/accounts/captcha origins that do not use Zenith's MSE capture.
+fn should_install_mse_hook(url: &str, media_button: bool) -> bool {
+    if !media_button || !(url.starts_with("http://") || url.starts_with("https://")) {
+        return false;
+    }
+    let Some(host) = crate::platform::urls::host_of(url) else {
+        return false;
+    };
+    !matches!(
+        host.to_ascii_lowercase().as_str(),
+        "google.com"
+            | "www.google.com"
+            | "accounts.google.com"
+            | "www.gstatic.com"
+            | "recaptcha.net"
+            | "www.recaptcha.net"
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::should_install_mse_hook;
+
+    #[test]
+    fn mse_hook_skips_when_disabled_or_on_google_captcha_hosts() {
+        assert!(!should_install_mse_hook("https://www.youtube.com/watch?v=1", false));
+        assert!(should_install_mse_hook("https://www.youtube.com/watch?v=1", true));
+        assert!(!should_install_mse_hook("https://www.google.com/search?q=gg", true));
+        assert!(!should_install_mse_hook("https://accounts.google.com/", true));
+        assert!(!should_install_mse_hook("https://www.gstatic.com/recaptcha/api.js", true));
+        assert!(!should_install_mse_hook("https://www.recaptcha.net/recaptcha/api2/anchor", true));
+        assert!(!should_install_mse_hook("zenith://newtab", true));
+    }
 }
