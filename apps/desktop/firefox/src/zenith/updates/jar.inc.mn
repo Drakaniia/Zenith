@@ -1,0 +1,7 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+  content/zenith/updates/ZenithUpdateService.sys.mjs (../../../../zenith/updates/ZenithUpdateService.sys.mjs)
+  content/zenith/updates/zenith-updates.js           (../../../../zenith/updates/zenith-updates.js)
+  content/zenith/updates/zenith-updates.css          (../../../../zenith/updates/zenith-updates.css)

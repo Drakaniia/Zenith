@@ -113,12 +113,39 @@ try {
         filter.value = "widevine";
         filter.dispatchEvent(new sw.Event("input"));
         const mediaVisible = !sw.document.getElementById("zenith-settings-pane-media").hidden;
+        filter.value = "";
+        filter.dispatchEvent(new sw.Event("input"));
+        ctrl.showPane("advanced");
+        const { ZenithUpdateService } = ChromeUtils.importESModule(
+          "resource://zenith/updates/ZenithUpdateService.sys.mjs"
+        );
+        const updateBtn = sw.document.getElementById("zenith-settings-update-btn");
+        const buildInfo = sw.document.getElementById("zenith-settings-build-info").textContent;
+        const updateStatus = sw.document.getElementById("zenith-settings-update-status").textContent;
         sw.close();
-        return { activePane, before, after, mediaVisible };
+        return {
+          activePane,
+          before,
+          after,
+          mediaVisible,
+          updateVersion: ZenithUpdateService.currentVersion,
+          hasUpdateBtn: !!updateBtn,
+          buildInfoHasZenith: buildInfo.startsWith("Zenith " + ZenithUpdateService.currentVersion),
+          hasUpdateStatus: updateStatus.includes(ZenithUpdateService.currentVersion),
+        };
       })();
     `);
-    assert.deepEqual(state, { activePane: "workspaces", before: false, after: true, mediaVisible: true });
-    console.log("PASS Zenith Settings window, pane switching, pref toggle, and search filter");
+    assert.deepEqual(state, {
+      activePane: "workspaces",
+      before: false,
+      after: true,
+      mediaVisible: true,
+      updateVersion: "0.8.1",
+      hasUpdateBtn: true,
+      buildInfoHasZenith: true,
+      hasUpdateStatus: true,
+    });
+    console.log("PASS Zenith Settings window, pane switching, pref toggle, search filter, and Updates card");
   });
 } finally {
   await rm(profile, { recursive: true, force: true, maxRetries: 5 });

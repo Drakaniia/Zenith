@@ -6,5 +6,6 @@ DIRS += [
     "common",
     "media",
     "settings",
+    "updates",
     "workspaces",
 ]

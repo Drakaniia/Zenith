@@ -1,0 +1,84 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* Blue dot indicator on the app menu button when an update is ready. */
+#PanelUI-menu-button[zenith-update-status="ready"] > .toolbarbutton-badge-stack > .toolbarbutton-badge {
+  display: block;
+  width: 9px;
+  height: 9px;
+  min-width: 9px;
+  min-height: 9px;
+  border-radius: 999px;
+  background: #1a73e8;
+  border: none;
+  box-shadow: 0 0 0 2px var(--toolbar-bgcolor, #2b2a33);
+  margin: -3px -2px 0 0 !important;
+}
+
+/* App menu restart banner shown at the top of #appMenu-mainView. */
+#zenith-update-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 4px 8px 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.08));
+  border: 1px solid light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.09));
+}
+
+#zenith-update-banner[hidden] {
+  display: none !important;
+}
+
+.zenith-update-banner-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  border-radius: 999px;
+  background: #1a73e8;
+  color: #ffffff;
+}
+
+.zenith-update-banner-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.zenith-update-banner-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.38;
+  color: var(--arrowpanel-color, inherit);
+}
+
+.zenith-update-banner-btn {
+  appearance: none;
+  border: 1px solid light-dark(rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.18));
+  border-radius: 8px;
+  padding: 6px 14px;
+  background: light-dark(#ffffff, #e8e8ec);
+  color: #16161a;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.zenith-update-banner-btn:hover:not(:disabled) {
+  background: light-dark(#f2f2f5, #ffffff);
+}
+
+.zenith-update-banner-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

@@ -235,6 +235,12 @@
     } catch (err) {
       console.error("[zenith] media header init failed:", err);
     }
+    try {
+      Services.scriptloader.loadSubScript("chrome://zenith/content/updates/zenith-updates.js", window);
+      window.ZenithInitUpdates?.();
+    } catch (err) {
+      console.error("[zenith] updates init failed:", err);
+    }
     applySearchDefaults().catch(err => {
       console.error("[zenith] search defaults failed:", err);
     });

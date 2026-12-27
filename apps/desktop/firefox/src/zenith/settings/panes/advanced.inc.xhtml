@@ -4,6 +4,26 @@
 
         <html:section id="zenith-settings-pane-advanced" class="zenith-settings-pane" data-pane="advanced" hidden="hidden">
           <html:div class="zenith-settings-group">
+            <html:h2>Updates</html:h2>
+            <html:div class="zenith-settings-card">
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Check for updates automatically</html:span>
+                  <html:span class="zenith-settings-row-desc">Download stable Zenith releases from GitHub in the background.</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="zenith.updates.enabled"/>
+              </html:div>
+              <html:div class="zenith-settings-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span id="zenith-settings-update-title" class="zenith-settings-row-title">Zenith updates</html:span>
+                  <html:span id="zenith-settings-update-status" class="zenith-settings-row-desc"></html:span>
+                </html:div>
+                <html:button id="zenith-settings-update-btn" class="zenith-settings-button" data-action="zenith-update-action">Check for updates</html:button>
+              </html:div>
+            </html:div>
+          </html:div>
+
+          <html:div class="zenith-settings-group">
             <html:h2>Performance &amp; Developer</html:h2>
             <html:div class="zenith-settings-card">
               <html:div class="zenith-settings-row zenith-settings-toggle-row">

@@ -26,4 +26,5 @@ browser.jar:
 #include ../../../../zenith/common/jar.inc.mn
 #include ../../../../zenith/workspaces/jar.inc.mn
 #include ../../../../zenith/media/jar.inc.mn
+#include ../../../../zenith/updates/jar.inc.mn
 #include ../../../../zenith/settings/jar.inc.mn

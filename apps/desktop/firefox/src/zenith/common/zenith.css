@@ -3,6 +3,7 @@
 @import url("chrome://zenith/content/workspaces/zenith-workspaces.css");
 @import url("chrome://zenith/content/workspaces/zenith-workspace-design.css");
 @import url("chrome://zenith/content/media/zenith-media.css");
+@import url("chrome://zenith/content/updates/zenith-updates.css");
 
 :root {
   --zenith-content-radius: 10px;

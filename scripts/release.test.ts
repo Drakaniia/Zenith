@@ -25,7 +25,7 @@ test("versions bump and compare like semver", () => {
 });
 
 test("only the app version is rewritten in each file", () => {
-  const [cargo, lock] = FILES.map(
+  const [cargo, lock, branding] = FILES.map(
     (f: { pattern: RegExp }) => f.pattern,
   );
   const cargoText =
@@ -45,6 +45,11 @@ test("only the app version is rewritten in each file", () => {
     "other packages untouched",
   );
   assert.ok(lockOut.includes('name = "zenith"\nversion = "0.2.0"'));
+  const brandingText =
+    'pref("zenith.app.version", "0.1.0");\npref("app.update.interval", 86400);\n';
+  const brandingOut = setVersion(brandingText, branding, "0.2.0");
+  assert.equal(readVersion(brandingOut, branding), "0.2.0");
+  assert.ok(brandingOut.includes('pref("app.update.interval", 86400);'));
   assert.throws(() => setVersion("", cargo, "1.0.0"), /could not find/);
 });
 

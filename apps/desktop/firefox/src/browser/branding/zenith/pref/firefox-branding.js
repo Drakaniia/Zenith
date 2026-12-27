@@ -28,6 +28,12 @@ pref("media.eme.enabled", true);
 // Zenith Video Downloader: docked above-video pill enabled by default, per-site overrides in JSON.
 pref("zenith.media.aboveVideoEnabled", true);
 pref("zenith.media.hiddenHosts", "[]");
+pref("zenith.media.downloadDir", "");
+pref("zenith.media.maxConcurrent", 2);
+pref("zenith.media.preferredQuality", "best");
+pref("zenith.media.preferredContainer", "auto");
+pref("zenith.media.autoSubtitles", false);
+pref("zenith.media.panelTheme", "auto");
 
 // Privacy & clean new tab defaults (no Mozilla telemetry or sponsored clutter).
 pref("browser.preferences.moreFromMozilla", false);
@@ -74,6 +80,11 @@ pref("extensions.ml.enabled", false);
 // Allow userChrome.css customizations for power users.
 pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 
+pref("zenith.app.version", "0.8.1");
+pref("zenith.updates.enabled", true);
+pref("zenith.updates.checkIntervalSec", 21600);
+pref("zenith.updates.apiUrl", "https://api.github.com/repos/Drakaniia/Zenith/releases/latest");
+pref("zenith.updates.releasesUrl", "https://github.com/Drakaniia/Zenith/releases");
 pref("app.update.interval", 86400);
 pref("app.update.promptWaitTime", 86400);
 pref("app.update.badgeWaitTime", 0);
