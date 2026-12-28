@@ -1,0 +1,72 @@
+diff --git a/browser/components/urlbar/content/UrlbarInputBase.mjs b/browser/components/urlbar/content/UrlbarInputBase.mjs
+--- a/browser/components/urlbar/content/UrlbarInputBase.mjs
++++ b/browser/components/urlbar/content/UrlbarInputBase.mjs
+@@ -3204,15 +3204,68 @@
+     return state;
+   }
+ 
++  get #shouldFloatPopover() {
++    if (!this.#isAddressbar) {
++      return false;
++    }
++    let mode =
++      globalThis.Services?.prefs?.getStringPref(
++        "zenith.urlbar.floating",
++        "always"
++      ) ?? "always";
++    if (mode === "off") {
++      return false;
++    }
++    if (mode === "on-type") {
++      return this.hasAttribute("usertyping") || Boolean(this.valueIsTyped);
++    }
++    return true;
++  }
++
+   #openPopover() {
++    if (this.#shouldFloatPopover) {
++      if (this.panel.matches(":popover-open")) {
++        this.panel.hidePopover();
++      }
++      this.panel.removeAttribute("popover");
++      this.toggleAttribute("zenith-floating", true);
++      this.toggleAttribute("zen-floating-urlbar", true);
++      if (this.isConnected && !this.matches(":popover-open")) {
++        this.setAttribute("popover", "manual");
++        this.showPopover();
++      }
++      return;
++    }
++    if (this.matches(":popover-open")) {
++      this.hidePopover();
++    }
++    if (this.#isAddressbar) {
++      this.removeAttribute("popover");
++      this.removeAttribute("zenith-floating");
++      this.removeAttribute("zen-floating-urlbar");
++      if (!this.panel.hasAttribute("popover")) {
++        this.panel.setAttribute("popover", "manual");
++      }
++    }
+     if (this.panel.matches(":popover-open")) {
+       return;
+     }
+ 
+     this.panel.showPopover();
+   }
+ 
+   #closePopover() {
++    if (this.matches(":popover-open")) {
++      this.hidePopover();
++    }
++    if (this.#isAddressbar) {
++      this.removeAttribute("popover");
++      this.removeAttribute("zenith-floating");
++      this.removeAttribute("zen-floating-urlbar");
++      if (!this.panel.hasAttribute("popover")) {
++        this.panel.setAttribute("popover", "manual");
++      }
++    }
+     if (!this.panel.matches(":popover-open")) {
+       return;
+     }

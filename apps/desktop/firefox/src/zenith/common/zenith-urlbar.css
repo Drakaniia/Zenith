@@ -22,7 +22,7 @@
 
 /* Streamlined inline URL bar pill */
 #urlbar-container {
-  min-height: 34px;
+  min-height: var(--urlbar-height, 34px);
 }
 
 #urlbar:not([open]):not([breakout-extend]) .urlbar-background {
@@ -41,29 +41,57 @@
   border-color: color-mix(in srgb, var(--zenith-primary-color) 55%, transparent) !important;
 }
 
-/* Centered Floating URL Bar Overlay (#urlbar[open]) */
+/* Centered Floating URL Bar Overlay (#urlbar promoted to top layer via popover="manual") */
 #urlbar[open][zenith-floating="true"],
 #urlbar[open][zen-floating-urlbar="true"] {
   position: fixed !important;
-  top: clamp(72px, 16vh, 170px) !important;
+  inset: auto !important;
+  top: var(--zen-urlbar-top, 18vh) !important;
   left: 50% !important;
   right: auto !important;
-  transform: translateX(-50%) !important;
-  width: var(--zenith-urlbar-floating-width) !important;
+  translate: -50% 0% !important;
+  transform: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  box-sizing: border-box !important;
+  width: var(--zen-urlbar-width, var(--zenith-urlbar-floating-width)) !important;
   min-width: min(88vw, 520px) !important;
-  max-width: 740px !important;
+  max-width: 750px !important;
+  height: auto !important;
+  max-height: calc(100vh - 32px) !important;
   z-index: 120 !important;
   margin: 0 !important;
-  padding: 6px !important;
-  font-size: 1.08em !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  overflow: visible !important;
+  color: var(--toolbar-field-text-color-focus, inherit) !important;
+  font-size: 1.15em !important;
+  --urlbar-container-height: 62px !important;
+  --urlbar-margin-inline: 12px !important;
+  --urlbarview-row-min-height: 45px;
+  --urlbarview-results-padding: 12px;
+  --urlbarview-separator-color: color-mix(in srgb, currentColor, transparent 90%);
+  --urlbarview-background-color-hover: color-mix(in srgb, currentColor 7%, transparent);
 }
 
+@media (-moz-platform: macos) {
+  #urlbar[open][zenith-floating="true"],
+  #urlbar[open][zen-floating-urlbar="true"] {
+    font-size: 1.5em !important;
+  }
+}
+
+/* Override Firefox 162's split-surface clip-path so one unified rounded card wraps input + results */
 #urlbar[open][zenith-floating="true"] > .urlbar-background,
 #urlbar[open][zen-floating-urlbar="true"] > .urlbar-background {
+  position: absolute !important;
+  inset: 0 !important;
+  clip-path: none !important;
   background-color: var(--zenith-urlbar-bg) !important;
   border: none !important;
   outline: 1px solid var(--zenith-urlbar-floating-outline) !important;
-  border-radius: 16px !important;
+  border-radius: var(--zen-border-radius-15, 15px) !important;
   box-shadow: var(--zenith-urlbar-floating-shadow) !important;
 }
 
@@ -75,25 +103,112 @@
   }
 }
 
-#urlbar[open][zenith-floating="true"] .urlbar-input-container,
-#urlbar[open][zen-floating-urlbar="true"] .urlbar-input-container {
-  min-height: 44px;
-  padding-inline: 8px;
+#urlbar[open][zenith-floating="true"] > .urlbar-input-container,
+#urlbar[open][zen-floating-urlbar="true"] > .urlbar-input-container {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  height: 62px !important;
+  min-height: 62px !important;
+  margin: 0 !important;
+  padding-block: 0 !important;
+  padding-inline: 14px !important;
+  border: none !important;
+  outline: none !important;
+  border-radius: var(--zen-border-radius-15, 15px) !important;
+  box-sizing: border-box !important;
 }
 
-#urlbar[open][zenith-floating="true"] .urlbarView,
-#urlbar[open][zen-floating-urlbar="true"] .urlbarView {
-  margin-inline: 0 !important;
+#urlbar[open][zenith-floating="true"] > .urlbar-input-container #identity-icon-box,
+#urlbar[open][zen-floating-urlbar="true"] > .urlbar-input-container #identity-icon-box {
+  margin-inline: 2px 6px;
+}
+
+/* Display .urlbarView inline inside the promoted #urlbar top-layer box */
+#urlbar[open][zenith-floating="true"] > .urlbarView,
+#urlbar[open][zen-floating-urlbar="true"] > .urlbarView {
+  display: flex !important;
+  flex-direction: column !important;
+  position: relative !important;
+  inset: auto !important;
+  flex: 0 1 auto !important;
   width: 100% !important;
-  border-top: 1px solid var(--zenith-colors-border-contrast);
-  padding-top: 4px;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  background: transparent !important;
+}
+
+#urlbar[open][zenith-floating="true"][noresults] > .urlbarView,
+#urlbar[open][zen-floating-urlbar="true"][noresults] > .urlbarView {
+  display: none !important;
+}
+
+#urlbar[open][zenith-floating="true"] > .urlbarView > .urlbarView-background,
+#urlbar[open][zen-floating-urlbar="true"] > .urlbarView > .urlbarView-background {
+  display: none !important;
+}
+
+#urlbar[open][zenith-floating="true"] > .urlbarView > .urlbarView-results,
+#urlbar[open][zen-floating-urlbar="true"] > .urlbarView > .urlbarView-results {
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 6px 10px 10px !important;
+  box-sizing: border-box !important;
+  border-top: 1px solid var(--zenith-colors-border-contrast) !important;
+  max-height: min(50vh, 420px) !important;
+  overflow-y: auto !important;
+  scrollbar-width: none !important;
+}
+
+#urlbar[open][zenith-floating="true"] .urlbarView-row,
+#urlbar[open][zen-floating-urlbar="true"] .urlbarView-row {
+  border-block: 2px solid transparent !important;
+  border-inline: none !important;
+  border-radius: 8px !important;
+  background-clip: padding-box !important;
+}
+
+#urlbar[open][zenith-floating="true"] .urlbarView-row[selected],
+#urlbar[open][zen-floating-urlbar="true"] .urlbarView-row[selected] {
+  --zen-selected-bg: color-mix(
+    in srgb,
+    light-dark(
+      color-mix(in srgb, black 22%, var(--zenith-primary-color)),
+      color-mix(in srgb, #14141a 38%, var(--zenith-primary-color))
+    ) 92%,
+    transparent
+  );
+  background-color: var(--zen-selected-bg) !important;
+  color: white !important;
+}
+
+#urlbar[open][zenith-floating="true"] .urlbarView-row[selected] *,
+#urlbar[open][zen-floating-urlbar="true"] .urlbarView-row[selected] * {
+  color: white !important;
 }
 
 #urlbar[open][zenith-floating="true"] .urlbarView-row-inner,
 #urlbar[open][zen-floating-urlbar="true"] .urlbarView-row-inner {
-  border-radius: 9px;
-  padding-block: 7px;
+  border-radius: 8px;
+  padding-block: 8px;
   padding-inline: 10px;
+}
+
+#urlbar[open][zenith-floating="true"] .urlbarView-favicon,
+#urlbar[open][zen-floating-urlbar="true"] .urlbarView-favicon {
+  margin-inline: 0 12px;
+  padding: 4px;
+  border-radius: 4px;
+}
+
+#urlbar[open][zenith-floating="true"] #star-button-box,
+#urlbar[open][zen-floating-urlbar="true"] #star-button-box,
+#urlbar[open][zenith-floating="true"] #identity-icon-box #identity-icon-label,
+#urlbar[open][zen-floating-urlbar="true"] #identity-icon-box #identity-icon-label,
+#urlbar[open][zenith-floating="true"] #urlbar-zoom-button,
+#urlbar[open][zen-floating-urlbar="true"] #urlbar-zoom-button {
+  display: none !important;
 }
 
 /* Compact Copy URL page-action button */

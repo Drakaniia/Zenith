@@ -12,6 +12,9 @@
   const urlbar = document.getElementById("urlbar");
   if (!urlbar) return;
 
+  const FLOATING_MIN_HEIGHT = 333;
+  const FLOATING_MAX_WIDTH = 750;
+
   let scrim = document.getElementById("zenith-urlbar-scrim");
   if (!scrim) {
     scrim = document.createElementNS(XHTML_NS, "div");
@@ -37,9 +40,24 @@
     if (mode === "off") return false;
     if (!urlbar.hasAttribute("open")) return false;
     if (mode === "on-type") {
-      return urlbar.hasAttribute("usertyping") || Boolean(window.gURLBar?.value?.trim());
+      return (
+        urlbar.hasAttribute("usertyping") ||
+        Boolean(window.gURLBar?.valueIsTyped)
+      );
     }
     return true;
+  }
+
+  // Matches Zen Browser's ZenUIManager.updateTabsToolbar geometry: centered on
+  // the window horizontally (via CSS left: 50%; translate: -50% 0) and centered
+  // vertically against at least FLOATING_MIN_HEIGHT so the input stays stable.
+  function updateGeometry() {
+    const width = Math.round(Math.min(window.innerWidth / 1.5, FLOATING_MAX_WIDTH));
+    const rect = urlbar.getBoundingClientRect();
+    const height = Math.max(FLOATING_MIN_HEIGHT, rect.height || 0);
+    const top = Math.max(16, Math.round(window.innerHeight / 2 - height / 2));
+    urlbar.style.setProperty("--zen-urlbar-width", `${width}px`);
+    urlbar.style.setProperty("--zen-urlbar-top", `${top}px`);
   }
 
   function syncState() {
@@ -47,11 +65,21 @@
     if (floating) {
       urlbar.setAttribute("zenith-floating", "true");
       urlbar.setAttribute("zen-floating-urlbar", "true");
+      updateGeometry();
       scrim.setAttribute("active", "true");
+      if (urlbar.hasAttribute("open") && !urlbar.matches(":popover-open")) {
+        window.gURLBar?.updatePopover?.();
+      }
+      requestAnimationFrame(() => {
+        if (shouldFloat()) updateGeometry();
+      });
     } else {
       urlbar.removeAttribute("zenith-floating");
       urlbar.removeAttribute("zen-floating-urlbar");
       scrim.removeAttribute("active");
+      if (urlbar.hasAttribute("open") && urlbar.matches(":popover-open")) {
+        window.gURLBar?.updatePopover?.();
+      }
     }
 
     // Mirror acrylic preference for Zen Mods
@@ -129,6 +157,10 @@
   attrObserver.observe(urlbar, {
     attributes: true,
     attributeFilter: ["open", "breakout-extend", "usertyping", "focused"],
+  });
+
+  window.addEventListener("resize", () => {
+    if (urlbar.hasAttribute("zenith-floating")) updateGeometry();
   });
 
   const prefObserver = { observe: () => syncState() };

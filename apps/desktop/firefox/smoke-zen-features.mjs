@@ -164,6 +164,88 @@ try {
       hasCopyBtn: true,
     });
 
+    // Regression: floating URL bar must promote #urlbar itself to the top layer,
+    // center on the window, stack .urlbarView below the input, and render one
+    // unified 15px rounded card (no split-popover square top corners).
+    const floatingUrlbar = await evaluate(`
+      return (async () => {
+        const urlbar = w.gURLBar;
+        const input = urlbar.querySelector(".urlbar-input-container");
+        const view = urlbar.querySelector(".urlbarView");
+        const bg = urlbar.querySelector(".urlbar-background");
+        const viewBg = urlbar.querySelector(".urlbarView-background");
+        const scrim = w.document.getElementById("zenith-urlbar-scrim");
+
+        urlbar.focus();
+        urlbar.value = "zen";
+        urlbar.startQuery({ allowAutofill: false });
+        for (let i = 0; i < 40 && !urlbar.hasAttribute("open"); i++) {
+          await new Promise(r => w.setTimeout(r, 50));
+        }
+        await new Promise(r => w.requestAnimationFrame(() => w.requestAnimationFrame(r)));
+        w.ZenithUrlbar.refresh();
+        await new Promise(r => w.requestAnimationFrame(() => w.requestAnimationFrame(r)));
+
+        const rect = urlbar.getBoundingClientRect();
+        const inputRect = input.getBoundingClientRect();
+        const viewRect = view.getBoundingClientRect();
+        const bgStyle = w.getComputedStyle(bg);
+        const viewBgStyle = w.getComputedStyle(viewBg);
+        const viewVisible = w.getComputedStyle(view).display !== "none" && !urlbar.hasAttribute("noresults");
+
+        const openState = {
+          isOpen: urlbar.hasAttribute("open"),
+          isFloating: urlbar.getAttribute("zenith-floating") === "true",
+          urlbarInTopLayer: urlbar.matches(":popover-open"),
+          viewNotSplitPopover: !view.hasAttribute("popover"),
+          scrimActive: scrim.getAttribute("active") === "true",
+          centeredOnWindow: Math.abs((rect.left + rect.width / 2) - w.innerWidth / 2) <= 3,
+          inputVisibleAndTall: inputRect.height >= 58,
+          viewStackedBelowInput: !viewVisible || viewRect.top >= inputRect.bottom - 1,
+          bgNoClip: bgStyle.clipPath === "none",
+          bgTopRadius: bgStyle.borderTopLeftRadius,
+          bgBottomRadius: bgStyle.borderBottomLeftRadius,
+          splitViewBgHidden: viewBgStyle.display === "none",
+        };
+
+        urlbar.view.close();
+        urlbar.blur();
+        await new Promise(r => w.requestAnimationFrame(r));
+        const closedState = {
+          urlbarClosed: !urlbar.matches(":popover-open"),
+          urlbarPopoverRemoved: !urlbar.hasAttribute("popover"),
+          viewPopoverRestored: view.getAttribute("popover") === "manual",
+          scrimInactive: !scrim.hasAttribute("active"),
+        };
+
+        return { openState, closedState, debug: { rect: { left: rect.left, width: rect.width, top: rect.top }, winW: w.innerWidth, inputH: inputRect.height, viewTop: viewRect.top, inputBottom: inputRect.bottom } };
+      })();
+    `);
+    assert.deepEqual(
+      floatingUrlbar.openState,
+      {
+        isOpen: true,
+        isFloating: true,
+        urlbarInTopLayer: true,
+        viewNotSplitPopover: true,
+        scrimActive: true,
+        centeredOnWindow: true,
+        inputVisibleAndTall: true,
+        viewStackedBelowInput: true,
+        bgNoClip: true,
+        bgTopRadius: "15px",
+        bgBottomRadius: "15px",
+        splitViewBgHidden: true,
+      },
+      JSON.stringify(floatingUrlbar.debug)
+    );
+    assert.deepEqual(floatingUrlbar.closedState, {
+      urlbarClosed: true,
+      urlbarPopoverRemoved: true,
+      viewPopoverRestored: true,
+      scrimInactive: true,
+    });
+
     // Regression: fresh-profile vertical sidebar must actually collapse in width
     // (no inline width stuck on <sidebar-main>) and re-expand cleanly.
     const sidebarCollapse = await evaluate(`
