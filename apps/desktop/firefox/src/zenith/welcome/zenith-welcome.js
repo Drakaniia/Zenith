@@ -86,6 +86,9 @@
     if (url) {
       icon.src = url;
       backdrop.src = url;
+    } else {
+      icon.hidden = true;
+      backdrop.hidden = true;
     }
     wrap.append(backdrop, icon);
     return wrap;
@@ -867,7 +870,10 @@
                 .getIconURL?.(96)
                 ?.then(url => {
                   if (!url) return;
-                  for (const img of iconWrap.children) img.src = url;
+                  for (const img of iconWrap.children) {
+                    img.src = url;
+                    img.hidden = false;
+                  }
                 })
                 .catch(() => {});
               const option = createOption({
