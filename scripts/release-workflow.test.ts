@@ -23,18 +23,19 @@ test('releases build the Windows Firefox package on GitHub-hosted runners only',
   assert.match(releaseWorkflow, /gh "\$\{args\[@\]\}"/);
 });
 
-test('Firefox package bundles zenith-helper and pinned media tools instead of shipping a loose helper', () => {
+test('Firefox package bundles zenith-helper and downloads media tools on demand', () => {
   const companionBuildIdx = packageScript.indexOf('apps\\companion\\Cargo.toml');
   const firefoxBuildIdx = packageScript.indexOf("'build.ps1'");
-  const stageMediaIdx = packageScript.indexOf('apps\\desktop\\scripts\\media-tools\\stage.ps1');
   const machPackageIdx = packageScript.indexOf("'run-mach.ps1') package");
 
   assert.ok(companionBuildIdx !== -1 && companionBuildIdx < firefoxBuildIdx);
-  assert.ok(firefoxBuildIdx < stageMediaIdx && stageMediaIdx < machPackageIdx);
+  assert.ok(firefoxBuildIdx < machPackageIdx);
   assert.doesNotMatch(packageScript, /Copy-Item[^\n]*zenith-helper\.exe/);
+  assert.doesNotMatch(packageScript, /media-tools\\stage\.ps1/);
   assert.match(packageManifestPatch, /@BINPATH@\/zenith-helper@BIN_SUFFIX@/);
-  assert.match(packageManifestPatch, /@RESPATH@\/media-tools\/\*/);
+  assert.doesNotMatch(packageManifestPatch, /@RESPATH@\/media-tools\/\*/);
   assert.match(mediaToolsStageScript, /windows-x64\.json/);
+  assert.match(releaseWorkflow, /full-build:\s*true/);
 });
 
 test('upstream Firefox sync pins a release tag, invalidates CI cache, and auto-releases on merge', () => {

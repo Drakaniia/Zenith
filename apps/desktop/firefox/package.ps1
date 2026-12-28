@@ -1,4 +1,4 @@
-# Packages Zenith Firefox (artifact or full -Release) with bundled zenith-helper and pinned media tools.
+# Packages Zenith Firefox (artifact or full -Release) with bundled zenith-helper (media tools download on demand).
 #   powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1 [-Release]
 param(
   [switch]$Release
@@ -11,8 +11,14 @@ $repoRoot = Resolve-Path (Join-Path $firefoxDir '..\..\..')
 
 & node (Join-Path $repoRoot 'apps/companion/prepare-engine.mjs')
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& cargo build --release --manifest-path (Join-Path $repoRoot 'apps\companion\Cargo.toml')
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$prevRustFlags = $env:RUSTFLAGS
+$env:RUSTFLAGS = '-Zunstable-options -Cpanic=immediate-abort -Zlocation-detail=none'
+try {
+  & cargo +nightly-2026-12-28 build --release --manifest-path (Join-Path $repoRoot 'apps\companion\Cargo.toml') --target x86_64-pc-windows-msvc -Z build-std=std,panic_abort -Z build-std-features=optimize_for_size
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+} finally {
+  $env:RUSTFLAGS = $prevRustFlags
+}
 
 & (Join-Path $firefoxDir 'build.ps1') -Release:$Release
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -23,8 +29,6 @@ $stagedHelper = Join-Path $distBin 'zenith-helper.exe'
 if (-not (Test-Path -LiteralPath $stagedHelper -PathType Leaf)) {
   throw "Missing staged helper at $stagedHelper"
 }
-
-& (Join-Path $repoRoot 'apps\desktop\scripts\media-tools\stage.ps1') -StageRoot $distBin
 
 if ($Release) {
   & (Join-Path $firefoxDir 'run-mach.ps1') -Release package
@@ -54,11 +58,7 @@ $pkgZip = if (Test-Path -LiteralPath $pkgNameFile -PathType Leaf) {
 if (-not $pkgZip) { throw "Packaged Firefox archive not found in $distDir" }
 
 $requiredSuffixes = @(
-  '/zenith-helper.exe',
-  '/media-tools/yt-dlp.exe',
-  '/media-tools/ffmpeg.exe',
-  '/media-tools/notices/yt-dlp-LICENSE.txt',
-  '/media-tools/notices/ffmpeg-LICENSE.txt'
+  '/zenith-helper.exe'
 )
 $archive = [IO.Compression.ZipFile]::OpenRead($pkgZip.FullName)
 try {
@@ -79,5 +79,5 @@ Remove-Item -LiteralPath $xpiZip, $xpiOut -Force -ErrorAction SilentlyContinue
 Compress-Archive -Path (Join-Path $extSrc '*') -DestinationPath $xpiZip -Force
 Move-Item -LiteralPath $xpiZip -Destination $xpiOut -Force
 
-Write-Output "Packaged Zenith Firefox (with bundled zenith-helper + media-tools) + companion XPI in $distDir"
+Write-Output "Packaged Zenith Firefox (with bundled zenith-helper) + companion XPI in $distDir"
 Get-ChildItem -LiteralPath $distDir -File | Select-Object Name, @{N='MB';E={[math]::Round($_.Length/1MB,1)}}

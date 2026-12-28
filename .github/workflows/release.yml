@@ -38,6 +38,7 @@ jobs:
     uses: ./.github/workflows/windows-release-build.yml
     with:
       tag: ${{ github.event.inputs.tag || github.ref_name }}
+      full-build: true
 
   publish:
     needs: windows-build

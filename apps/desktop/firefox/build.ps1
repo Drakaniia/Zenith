@@ -15,7 +15,10 @@ if (-not $Release) {
   & (Join-Path $firefoxDir 'patch-icons.ps1')
 }
 
-$helperBin = Join-Path $firefoxDir '..\..\companion\target\release\zenith-helper.exe'
+$helperBin = Join-Path $firefoxDir '..\..\companion\target\x86_64-pc-windows-msvc\release\zenith-helper.exe'
+if (-not (Test-Path -LiteralPath $helperBin)) {
+  $helperBin = Join-Path $firefoxDir '..\..\companion\target\release\zenith-helper.exe'
+}
 $distBin = Join-Path $firefoxDir '..\engine\obj-zenith\dist\bin'
 if ((Test-Path -LiteralPath $helperBin) -and (Test-Path -LiteralPath $distBin)) {
   $installedHelper = Join-Path $distBin 'zenith-helper.exe'

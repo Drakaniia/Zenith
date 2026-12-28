@@ -1,16 +1,15 @@
 diff --git a/browser/installer/package-manifest.in b/browser/installer/package-manifest.in
 --- a/browser/installer/package-manifest.in
 +++ b/browser/installer/package-manifest.in
-@@ -418,6 +418,13 @@
+@@ -418,6 +418,12 @@
  #if defined(XP_WIN) || defined(XP_MACOSX)
  @BINPATH@/nmhproxy@BIN_SUFFIX@
  #endif
 +
-+; [ Zenith Companion Helper & Media Tools ]
++; [ Zenith Companion Helper ]
 +;
 +#ifdef XP_WIN
 +@BINPATH@/zenith-helper@BIN_SUFFIX@
-+@RESPATH@/media-tools/*
 +#endif
  
  ; [ Notification COM Server ]

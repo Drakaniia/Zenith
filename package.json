@@ -15,7 +15,7 @@
     "firefox:package": "powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1",
     "companion:interop": "node apps/companion/prepare-engine.mjs && cargo build --locked --manifest-path apps/companion/Cargo.toml --example zenith-torrent-interop && uv run --python 3.11 --with libtorrent==2.1.3 apps/companion/tests/interop/run.py",
     "companion:test": "node apps/companion/prepare-engine.mjs && cargo test --manifest-path apps/companion/Cargo.toml",
-    "companion:build": "node apps/companion/prepare-engine.mjs && cargo build --release --manifest-path apps/companion/Cargo.toml",
+    "companion:build": "node apps/companion/prepare-engine.mjs && powershell -NoProfile -ExecutionPolicy Bypass -Command \"$env:RUSTFLAGS='-Zunstable-options -Cpanic=immediate-abort -Zlocation-detail=none'; cargo +nightly-2026-12-28 build --release --manifest-path apps/companion/Cargo.toml --target x86_64-pc-windows-msvc -Z build-std=std,panic_abort -Z build-std-features=optimize_for_size; exit $LASTEXITCODE\"",
     "release": "node scripts/release.mjs"
   },
   "packageManager": "pnpm@12.3.4"

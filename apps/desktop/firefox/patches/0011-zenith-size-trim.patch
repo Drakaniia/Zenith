@@ -1,0 +1,61 @@
+diff --git a/browser/installer/package-manifest.in b/browser/installer/package-manifest.in
+--- a/browser/installer/package-manifest.in
++++ b/browser/installer/package-manifest.in
+@@ -178,7 +178,6 @@
+ @BINPATH@/@DLL_PREFIX@gkcodecs@DLL_SUFFIX@
+ @BINPATH@/@DLL_PREFIX@mozavutil@DLL_SUFFIX@
+ @BINPATH@/@DLL_PREFIX@mozavcodec@DLL_SUFFIX@
+-@BINPATH@/@DLL_PREFIX@mozinference@DLL_SUFFIX@
+ 
+ ; [Components]
+ #ifdef ACCESSIBILITY
+diff --git a/browser/moz.configure b/browser/moz.configure
+--- a/browser/moz.configure
++++ b/browser/moz.configure
+@@ -3,11 +3,11 @@
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+ imply_option("MOZ_PLACES", True)
+-imply_option("MOZ_SERVICES_HEALTHREPORT", True)
++imply_option("MOZ_SERVICES_HEALTHREPORT", False)
+ imply_option("MOZ_SERVICES_SYNC", True)
+ imply_option("MOZ_DEDICATED_PROFILES", True)
+ imply_option("MOZ_BLOCK_PROFILE_DOWNGRADE", True)
+-imply_option("MOZ_NORMANDY", True)
++imply_option("MOZ_NORMANDY", False)
+ imply_option("MOZ_PROFILE_MIGRATOR", True)
+ 
+ 
+diff --git a/python/mozbuild/mozbuild/action/exe_7z_archive.py b/python/mozbuild/mozbuild/action/exe_7z_archive.py
+--- a/python/mozbuild/mozbuild/action/exe_7z_archive.py
++++ b/python/mozbuild/mozbuild/action/exe_7z_archive.py
+@@ -54,8 +54,8 @@
+                 "-r",
+                 "-t7z",
+                 mozpath.join(tmpdir, "app.7z"),
+-                "-mx",
++                "-mx9",
+                 "-m0=BCJ2",
+-                "-m1=LZMA:d25",
++                "-m1=LZMA:d26:fb64",
+                 "-m2=LZMA:d19",
+                 "-m3=LZMA:d19",
+                 "-mb0:1",
+diff --git a/toolkit/moz.configure b/toolkit/moz.configure
+--- a/toolkit/moz.configure
++++ b/toolkit/moz.configure
+@@ -2721,9 +2721,11 @@
+ # ==============================================================
+ 
+ with only_when(target_is_windows):
++    option("--disable-dxcompiler", help="Disable dxcompiler.dll / WebGPU shader compiler")
++
+     # We only produce dxc builds for x86_64 and aarch64.
+-    @depends(target)
+-    def dxc_supports_target(target):
+-        return target.cpu in ("x86_64", "aarch64")
++    @depends(target, "--enable-dxcompiler")
++    def dxc_supports_target(target, enable_dxc):
++        return bool(enable_dxc) and target.cpu in ("x86_64", "aarch64")
+ 
+     @depends(

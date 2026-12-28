@@ -15,6 +15,11 @@ on:
         required: false
         type: string
         default: ""
+      full-build:
+        description: "Build trimmed full C++/Rust Firefox instead of artifact build"
+        required: false
+        type: boolean
+        default: false
       signed-mar:
         description: "Build full C++ Firefox and sign a MAR update archive"
         required: false
@@ -40,6 +45,11 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-12-28
+          components: rust-src
+
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: apps/companion -> target
@@ -63,13 +73,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: apps/desktop/engine
-          key: firefox-engine-${{ runner.os }}-${{ steps.upstream.outputs.ref }}-${{ inputs.signed-mar && 'release' || 'artifact' }}-${{ hashFiles('apps/desktop/firefox/mozconfig*') }}
+          key: firefox-engine-${{ runner.os }}-${{ steps.upstream.outputs.ref }}-${{ (inputs.full-build || inputs.signed-mar) && 'release' || 'artifact' }}-${{ hashFiles('apps/desktop/firefox/mozconfig*') }}
 
       - name: Cache mozbuild toolchain
         uses: actions/cache@v4
         with:
           path: ~/.mozbuild
-          key: mozbuild-${{ runner.os }}-${{ inputs.signed-mar && 'release' || 'artifact' }}-${{ hashFiles('apps/desktop/firefox/mozconfig*') }}
+          key: mozbuild-${{ runner.os }}-${{ (inputs.full-build || inputs.signed-mar) && 'release' || 'artifact' }}-${{ hashFiles('apps/desktop/firefox/mozconfig*') }}
           restore-keys: |
             mozbuild-${{ runner.os }}-
 
@@ -89,7 +99,7 @@ jobs:
       - name: Bootstrap Firefox source and overlay
         shell: pwsh
         run: |
-          if ('${{ inputs.signed-mar }}' -eq 'true') {
+          if ('${{ inputs.full-build }}' -eq 'true' -or '${{ inputs.signed-mar }}' -eq 'true') {
             powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 -Branch '${{ steps.upstream.outputs.ref }}' -Release
           } else {
             powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 -Branch '${{ steps.upstream.outputs.ref }}'
@@ -102,7 +112,7 @@ jobs:
           MOZ_MAKE_FLAGS: -j2
           CARGO_BUILD_JOBS: 2
         run: |
-          if ('${{ inputs.signed-mar }}' -eq 'true') {
+          if ('${{ inputs.full-build }}' -eq 'true' -or '${{ inputs.signed-mar }}' -eq 'true') {
             powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1 -Release
           } else {
             powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1
