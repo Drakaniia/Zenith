@@ -38,7 +38,7 @@ export default [
     },
   },
   {
-    files: ["scripts/**/*.{js,mjs}", "apps/desktop/firefox/smoke-*.mjs"],
+    files: ["scripts/**/*.{js,mjs}"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",

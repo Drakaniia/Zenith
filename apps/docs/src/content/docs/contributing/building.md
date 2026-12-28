@@ -31,8 +31,6 @@ Also from the repository root:
 ```powershell
 pnpm test            # workspace and release-script tests
 pnpm companion:test  # companion Rust unit tests
-pnpm firefox:smoke   # headless H.264/AAC MP4 playback check
-pnpm firefox:smoke:workspaces  # test the sidebar and restart with a temporary profile
 ```
 
 The companion Rust tests cover HLS and DASH parsing, MP4 merging, and downloads against a local server.
