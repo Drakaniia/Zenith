@@ -15,6 +15,11 @@ on:
         required: false
         type: string
         default: "release"
+      signed-mar:
+        description: "Build full C++ Firefox and sign a MAR update archive"
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   build-windows:
@@ -46,13 +51,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: apps/desktop/engine
-          key: firefox-engine-${{ runner.os }}-${{ inputs.firefox-branch }}-${{ hashFiles('apps/desktop/firefox/mozconfig.release') }}
+          key: firefox-engine-${{ runner.os }}-${{ inputs.firefox-branch }}-${{ inputs.signed-mar && 'release' || 'artifact' }}-${{ hashFiles('apps/desktop/firefox/mozconfig*') }}
 
       - name: Cache mozbuild toolchain
         uses: actions/cache@v4
         with:
           path: ~/.mozbuild
-          key: mozbuild-${{ runner.os }}-${{ hashFiles('apps/desktop/firefox/mozconfig.release') }}
+          key: mozbuild-${{ runner.os }}-${{ inputs.signed-mar && 'release' || 'artifact' }}-${{ hashFiles('apps/desktop/firefox/mozconfig*') }}
           restore-keys: |
             mozbuild-${{ runner.os }}-
 
@@ -69,10 +74,14 @@ jobs:
             throw 'MozillaBuild installation failed: C:\mozilla-build\msys2\usr\bin\bash.exe not found'
           }
 
-      - name: Bootstrap Firefox source and overlay (full C++ release build)
+      - name: Bootstrap Firefox source and overlay
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 -Branch '${{ inputs.firefox-branch }}' -Release
+          if ('${{ inputs.signed-mar }}' -eq 'true') {
+            powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 -Branch '${{ inputs.firefox-branch }}' -Release
+          } else {
+            powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 -Branch '${{ inputs.firefox-branch }}'
+          }
 
       - name: Build and package Zenith Firefox
         shell: pwsh
@@ -81,10 +90,14 @@ jobs:
           MOZ_MAKE_FLAGS: -j2
           CARGO_BUILD_JOBS: 2
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1 -Release
+          if ('${{ inputs.signed-mar }}' -eq 'true') {
+            powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1 -Release
+          } else {
+            powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1
+          }
 
       - name: Build, sign, and verify MAR archive (stable releases)
-        if: ${{ !contains(inputs.tag, '-') }}
+        if: ${{ inputs.signed-mar && !contains(inputs.tag, '-') }}
         shell: pwsh
         env:
           MAR_SIGNING_KEY_DB_B64: ${{ secrets.MAR_SIGNING_KEY_DB_B64 }}
