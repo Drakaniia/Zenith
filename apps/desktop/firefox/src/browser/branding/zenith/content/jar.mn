@@ -31,3 +31,4 @@ browser.jar:
 #include ../../../../zenith/media/jar.inc.mn
 #include ../../../../zenith/updates/jar.inc.mn
 #include ../../../../zenith/settings/jar.inc.mn
+#include ../../../../zenith/welcome/jar.inc.mn

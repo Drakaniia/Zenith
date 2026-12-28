@@ -200,16 +200,19 @@
 
   async function applySearchDefaults() {
     if (Services.prefs.getIntPref(SEARCH_DEFAULTS_PREF, 0) >= SEARCH_DEFAULTS_VERSION) return;
-    await Services.search.init();
+    const { SearchService } = ChromeUtils.importESModule(
+      "moz-src:///toolkit/components/search/SearchService.sys.mjs"
+    );
+    await SearchService.init();
     for (const name of REMOVED_SEARCH_ENGINES) {
-      const engine = Services.search.getEngineByName(name);
+      const engine = SearchService.getEngineByName(name);
       if (engine) {
-        await Services.search.removeEngine(engine, Services.search.CHANGE_REASON.USER);
+        await SearchService.removeEngine(engine, SearchService.CHANGE_REASON.USER);
       }
     }
     for (const spec of ADDED_SEARCH_ENGINES) {
-      if (!Services.search.getEngineByName(spec.name)) {
-        await Services.search.addUserEngine(spec);
+      if (!SearchService.getEngineByName(spec.name)) {
+        await SearchService.addUserEngine(spec);
       }
     }
     Services.prefs.setIntPref(SEARCH_DEFAULTS_PREF, SEARCH_DEFAULTS_VERSION);
@@ -281,9 +284,16 @@
     } catch (err) {
       console.error("[zenith] updates init failed:", err);
     }
-    applySearchDefaults().catch(err => {
+    window.ZenithSearchDefaultsReady = applySearchDefaults().catch(err => {
       console.error("[zenith] search defaults failed:", err);
     });
+    try {
+      Services.scriptloader.loadSubScript("chrome://zenith/content/welcome/zenith-welcome-copy.js", window);
+      Services.scriptloader.loadSubScript("chrome://zenith/content/welcome/zenith-welcome.js", window);
+      window.ZenithWelcome?.maybeStartFirstRun?.();
+    } catch (err) {
+      console.error("[zenith] welcome init failed:", err);
+    }
   }
 
   window.addEventListener("load", async () => {

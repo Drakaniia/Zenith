@@ -89,6 +89,7 @@ try {
     'user_pref("browser.newtabpage.enabled", false);',
     'user_pref("extensions.enabledScopes", 1);',
     'user_pref("browser.newtabpage.disableNewTabAsAddon", true);',
+    'user_pref("zenith.welcome.seen", true);',
   ].join("\n"));
 
   await run(async evaluate => {

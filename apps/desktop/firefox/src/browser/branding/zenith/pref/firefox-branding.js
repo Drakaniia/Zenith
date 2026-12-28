@@ -9,6 +9,7 @@ pref("startup.homepage_override_url", "");
 pref("startup.homepage_welcome_url", "");
 pref("startup.homepage_welcome_url.additional", "");
 pref("browser.aboutwelcome.enabled", false);
+pref("zenith.welcome.seen", false);
 
 // Zenith workspace layout: vertical sidebar, native split view, tab groups, containers.
 pref("sidebar.revamp", true);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import { join } from "node:path";
 const bin = process.env.ZENITH_FIREFOX_BIN || "apps/desktop/engine/obj-zenith/dist/bin/firefox.exe";
 const mp4 = readFileSync("apps/desktop/firefox/fixtures/inline.mp4");
 const profile = mkdtempSync(join(tmpdir(), "zenith-ff-smoke-"));
+writeFileSync(join(profile, "user.js"), 'user_pref("zenith.welcome.seen", true);\n');
 
 let proc;
 let done = false;

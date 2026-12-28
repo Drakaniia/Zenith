@@ -7,6 +7,14 @@ export class ZenithSettingsGeneral {
 
   constructor(settingsWindow) {
     this.#win = settingsWindow;
+    this.actions = {
+      "replay-welcome": () => {
+        const win = Services.wm.getMostRecentWindow("navigator:browser");
+        win?.ZenithWelcome?.start({ replay: true });
+        win?.focus();
+        window.close();
+      },
+    };
   }
 
   init() {

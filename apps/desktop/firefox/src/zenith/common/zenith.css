@@ -13,6 +13,7 @@
 @import url("chrome://zenith/content/workspaces/zenith-workspace-design.css");
 @import url("chrome://zenith/content/media/zenith-media.css");
 @import url("chrome://zenith/content/updates/zenith-updates.css");
+@import url("chrome://zenith/content/welcome/zenith-welcome.css");
 
 /* Clean vertical sidebar pinned container spacing. */
 #pinned-tabs-container[orient="vertical"] {
