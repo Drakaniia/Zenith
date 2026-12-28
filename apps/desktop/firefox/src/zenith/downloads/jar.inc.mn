@@ -4,3 +4,7 @@
 
   content/zenith/downloads/zenith-downloads.css   (../../../../zenith/downloads/zenith-downloads.css)
   content/zenith/downloads/zenith-downloads.js    (../../../../zenith/downloads/zenith-downloads.js)
+  content/zenith/downloads/ZenithTorrents.sys.mjs (../../../../zenith/downloads/ZenithTorrents.sys.mjs)
+  content/zenith/downloads/zenith-torrents.js (../../../../zenith/downloads/zenith-torrents.js)
+  content/zenith/downloads/ZenithTorrentChild.sys.mjs (../../../../zenith/downloads/ZenithTorrentChild.sys.mjs)
+  content/zenith/downloads/ZenithTorrentParent.sys.mjs (../../../../zenith/downloads/ZenithTorrentParent.sys.mjs)

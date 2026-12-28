@@ -21,6 +21,8 @@
     { id: "active", label: "Active" },
     { id: "completed", label: "Completed" },
     { id: "failed", label: "Failed" },
+    { id: "torrents", label: "Torrents" },
+    { id: "seeding", label: "Seeding" },
   ];
 
   const ACTIVE_STATES = new Set([
@@ -95,7 +97,7 @@
     if (filterId === "failed") {
       return FAILED_STATES.has(state);
     }
-    return true;
+    return false;
   }
 
   function init() {
@@ -239,6 +241,8 @@
     // Insert before #downloadsListBox and after #downloadsListEmptyDescription
     // so Firefox's native parentNode/sibling invariants remain untouched.
     root.insertBefore(chrome, listBox);
+    Services.scriptloader.loadSubScript("chrome://zenith/content/downloads/zenith-torrents.js", window);
+    const torrents = window.zenithTorrentView({ root, listBox, h, isPrivate, scheduleFilter });
     root.append(noMatch);
 
     function applyFilters() {
@@ -251,8 +255,7 @@
         view._searchTerm = query;
       }
 
-      let total = 0;
-      let visible = 0;
+      let { total, visible } = torrents.filter(activeFilter, query);
       for (const item of listBox.childNodes) {
         if (!item._shell) {
           continue;
@@ -283,7 +286,7 @@
 
       if (view) {
         view._ensureVisibleElementsAreActive?.(false);
-        clearBtn.disabled = !view.canClearDownloads(listBox);
+        clearBtn.disabled = !torrents.canClear() && !view.canClearDownloads(listBox);
       } else {
         clearBtn.disabled = true;
       }
@@ -311,6 +314,7 @@
     });
 
     clearBtn.addEventListener("click", () => {
+      if (!torrents.clear()) return;
       listBox._placesView?.downloadsCmd_clearDownloads();
       scheduleFilter();
     });
@@ -382,7 +386,7 @@
     if (downloadCommands) {
       downloadCommands.addEventListener("commandupdate", () => {
         if (listBox._placesView) {
-          clearBtn.disabled = !listBox._placesView.canClearDownloads(listBox);
+          clearBtn.disabled = !torrents.canClear() && !listBox._placesView.canClearDownloads(listBox);
         }
       });
     }

@@ -25,8 +25,9 @@ const MAX_READ_BYTES = 8 * 1024 * 1024;
 const MAX_STREAMS_PER_TAB = 24;
 const MAX_SUBS_PER_TAB = 8;
 
-class HelperClient {
-  constructor(onEvent, getConfig) {
+export class HelperClient {
+  constructor(onEvent, getConfig, torrentWorker = false) {
+    this.torrentWorker = torrentWorker;
     this.onEvent = onEvent;
     this.getConfig = getConfig;
     this.proc = null;
@@ -100,7 +101,7 @@ class HelperClient {
       try {
         const proc = await Subprocess.call({
           command: bin,
-          arguments: [],
+          arguments: this.torrentWorker ? ["--torrents"] : [],
           workdir: PathUtils.parent(bin),
           stderr: "pipe",
         });
@@ -108,6 +109,7 @@ class HelperClient {
         this.status.connected = true;
         this._readLoop(proc);
         this._drainStderr(proc);
+        if (this.torrentWorker) return proc;
         const sub = await this._sendRaw({ cmd: "subscribe" });
         if (sub?.ok) {
           this.status.yt_dlp = Boolean(sub.yt_dlp);
@@ -145,7 +147,7 @@ class HelperClient {
     try {
       while (this.proc === proc) {
         const len = await proc.stdout.readUint32();
-        if (!len || len > MAX_READ_BYTES) {
+        if (!len || len > (this.torrentWorker ? 32 * 1024 * 1024 : MAX_READ_BYTES)) {
           throw new Error(`Invalid helper frame size: ${len}`);
         }
         const msg = await proc.stdout.readJSON(len);

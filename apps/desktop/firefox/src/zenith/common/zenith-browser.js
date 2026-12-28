@@ -301,6 +301,11 @@
       console.error("[zenith] workspace init failed:", err);
     }
     try {
+      ChromeUtils.importESModule("resource://zenith/downloads/ZenithTorrents.sys.mjs").initTorrents(window);
+    } catch (err) {
+      console.error("[zenith] torrent initialization failed", err);
+    }
+    try {
       Services.scriptloader.loadSubScript("chrome://zenith/content/media/zenith-media-header.js", window);
       window.ZenithInitMediaHeader?.();
     } catch (err) {

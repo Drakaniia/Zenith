@@ -10,6 +10,7 @@
   content/zenith/settings/sections/ZenithSettingsFilter.mjs        (../../../../zenith/settings/sections/ZenithSettingsFilter.mjs)
   content/zenith/settings/sections/ZenithSettingsGeneral.mjs       (../../../../zenith/settings/sections/ZenithSettingsGeneral.mjs)
   content/zenith/settings/sections/ZenithSettingsMedia.mjs         (../../../../zenith/settings/sections/ZenithSettingsMedia.mjs)
+  content/zenith/settings/sections/ZenithSettingsTorrents.mjs      (../../../../zenith/settings/sections/ZenithSettingsTorrents.mjs)
   content/zenith/settings/sections/ZenithSettingsMods.mjs          (../../../../zenith/settings/sections/ZenithSettingsMods.mjs)
   content/zenith/settings/sections/ZenithSettingsWorkspaces.mjs    (../../../../zenith/settings/sections/ZenithSettingsWorkspaces.mjs)
   content/zenith/settings/zenith-settings-window.css               (../../../../zenith/settings/zenith-settings-window.css)

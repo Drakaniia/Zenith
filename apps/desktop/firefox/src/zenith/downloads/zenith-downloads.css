@@ -417,3 +417,68 @@
     flex-basis: 100%;
   }
 }
+
+.zenith-dl-actions, .zenith-dl-header, .zenith-dl-toolbar {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.zt-board {
+  max-height: 46vh;
+  overflow: auto;
+  min-height: 0;
+}
+.zt-only .zt-board { max-height: none; flex: 1; }
+.zt-only #downloadsListBox,
+#contentAreaDownloadsView:has(.zt-board:not([hidden])) #downloadsListEmptyDescription,
+.zt-error:empty, .zt-line[hidden], .zt-item[hidden], .zt-board[hidden] { display: none !important; }
+.zt-dialog {
+  box-sizing: border-box;
+  width: min(680px, 94vw);
+  max-height: 90vh;
+  padding: 22px;
+  color: var(--zenith-dl-text);
+  background: var(--zenith-dl-bg);
+  border: 1px solid var(--zenith-dl-border);
+  border-radius: 18px;
+  box-shadow: 0 18px 65px #0003;
+}
+.zt-dialog::backdrop { background: #0c111a66; }
+.zt-dialog h2 { margin: 0; font-size: 19px; }
+.zt-body, .zt-field, .zt-review, .zt-panel:not([hidden]) { display: grid; gap: 10px; min-width: 0; }
+.zt-body, .zt-panel { margin-top: 14px; }
+.zt-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.zt-field, .zt-line > span, .zt-line > strong { flex: 1; min-width: 90px; overflow-wrap: anywhere; }
+.zt-line > .zt-line { justify-content: flex-start; }
+.zt-item {
+  background: var(--zenith-dl-surface);
+  border: 1px solid var(--zenith-dl-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.zt-item progress { width: 100%; height: 6px; margin: 9px 0; accent-color: var(--zenith-dl-accent); }
+.zt-item details, .zt-item summary { margin-top: 10px; }
+.zt-item summary { cursor: pointer; }
+.zt-status, .zt-field, .zt-files, .zt-dialog p { font-size: 13px; color: var(--zenith-dl-muted); }
+.zt-files { max-height: 240px; overflow: auto; margin-top: 6px; }
+.zt-files .zt-line { border-top: 1px solid var(--zenith-dl-border); padding-block: 5px; }
+.zt-panel p { white-space: pre-wrap; }
+.zt-error { color: light-dark(#ab2424,#ffaaaa); padding: 8px 0; }
+.zenith-dl-btn.zt-primary { background: var(--zenith-dl-accent); color: white; }
+:is(.zt-dialog,.zt-board) :is(select,input:not([type=checkbox]),textarea) {
+  font: inherit;
+  box-sizing: border-box;
+  min-width: 0;
+  color: var(--zenith-dl-text);
+  background: var(--zenith-dl-surface);
+  border: 1px solid var(--zenith-dl-border);
+  border-radius: 7px;
+  padding: 7px;
+}

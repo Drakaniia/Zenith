@@ -9,6 +9,7 @@ import { ZenithSettingsAppearance } from "./sections/ZenithSettingsAppearance.mj
 import { ZenithSettingsFilter } from "./sections/ZenithSettingsFilter.mjs";
 import { ZenithSettingsGeneral } from "./sections/ZenithSettingsGeneral.mjs";
 import { ZenithSettingsMedia } from "./sections/ZenithSettingsMedia.mjs";
+import { ZenithSettingsTorrents } from "./sections/ZenithSettingsTorrents.mjs";
 import { ZenithSettingsMods } from "./sections/ZenithSettingsMods.mjs";
 import { ZenithSettingsWorkspaces } from "./sections/ZenithSettingsWorkspaces.mjs";
 
@@ -115,6 +116,7 @@ class ZenithSettingsWindow {
       workspaces: new ZenithSettingsWorkspaces(this),
       mods: new ZenithSettingsMods(this),
       media: new ZenithSettingsMedia(this),
+      torrents: new ZenithSettingsTorrents(),
       advanced: new ZenithSettingsAdvanced(this),
     };
 
