@@ -1,6 +1,8 @@
 name: Sync Upstream Firefox Releases
 
 on:
+  schedule:
+    - cron: "0 5 * * *"
   workflow_dispatch:
     inputs:
       release_candidate:
@@ -19,6 +21,7 @@ on:
 permissions:
   contents: write
   issues: write
+  pull-requests: write
 
 jobs:
   check_upstream:
@@ -28,29 +31,100 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Resolve target Firefox branch and version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Resolve target Firefox ref and version
         id: target
         shell: pwsh
         run: |
           $versions = Invoke-RestMethod -Uri 'https://product-details.mozilla.org/1.0/firefox_versions.json'
           $isRc = '${{ inputs.release_candidate }}' -eq 'true'
-          $branch = if ($isRc) { 'beta' } else { 'release' }
-          $version = if ($isRc) { $versions.LATEST_FIREFOX_RELEASED_DEVEL_VERSION } else { $versions.LATEST_FIREFOX_VERSION }
+          $upstream = Get-Content -LiteralPath 'apps/desktop/firefox/upstream.json' -Raw | ConvertFrom-Json
+          if ($isRc) {
+            $branch = 'beta'
+            $version = $versions.LATEST_FIREFOX_RELEASED_DEVEL_VERSION
+            $ref = 'beta'
+            $isNewer = $true
+          } else {
+            $branch = 'release'
+            $version = $versions.LATEST_FIREFOX_VERSION
+            $tag = 'FIREFOX_' + ($version -replace '\.', '_') + '_RELEASE'
+            $ref = $tag
+            $isNewer = $version -ne $upstream.version
+          }
           "branch=$branch" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
-          Write-Output "Checking Zenith overlay against Firefox $branch ($version)"
+          "ref=$ref" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          "current=$($upstream.version)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          "is_newer=$($isNewer.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          "is_rc=$($isRc.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          Write-Output "Target Firefox $branch ($version, ref=$ref); pinned=$($upstream.version); is_newer=$isNewer"
 
       - name: Shallow clone upstream Firefox
+        if: steps.target.outputs.is_newer == 'true' || github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
-          git clone --branch '${{ steps.target.outputs.branch }}' --depth 1 --single-branch https://github.com/mozilla-firefox/firefox.git apps/desktop/engine
+          git clone --branch '${{ steps.target.outputs.ref }}' --depth 1 --single-branch https://github.com/mozilla-firefox/firefox.git apps/desktop/engine
 
       - name: Verify Zenith overlay and patches
         id: sync
+        if: steps.target.outputs.is_newer == 'true' || github.event_name == 'workflow_dispatch'
         shell: pwsh
         continue-on-error: true
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/sync-overlay.ps1
+          $logFile = Join-Path $env:RUNNER_TEMP 'sync-overlay.log'
+          powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/sync-overlay.ps1 2>&1 | Tee-Object -FilePath $logFile
+          exit $LASTEXITCODE
+
+      - name: Open or update bump PR when release patches apply cleanly
+        if: steps.sync.outcome == 'success' && steps.target.outputs.is_rc == 'false' && steps.target.outputs.is_newer == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ steps.target.outputs.version }}
+          TAG: ${{ steps.target.outputs.ref }}
+          CURRENT_VERSION: ${{ steps.target.outputs.current }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $branchName = "chore/firefox-$env:VERSION"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -B $branchName
+
+          $upstreamObj = [ordered]@{
+            version = $env:VERSION
+            tag = $env:TAG
+          }
+          ($upstreamObj | ConvertTo-Json) + "`n" | Set-Content -LiteralPath 'apps/desktop/firefox/upstream.json' -Encoding UTF8 -NoNewline
+
+          $nextZenith = node --input-type=module -e "
+            import { readFileSync, writeFileSync } from 'node:fs';
+            import { FILES, nextVersion, readVersion, setVersion } from './scripts/release.mjs';
+            const f = FILES[0];
+            const text = readFileSync(f.path, 'utf8');
+            const current = readVersion(text, f.pattern, f.path);
+            const next = nextVersion(current, 'patch');
+            writeFileSync(f.path, setVersion(text, f.pattern, next, f.path));
+            console.log(next);
+          "
+          if ($LASTEXITCODE -ne 0) { throw "Failed to bump Zenith patch version" }
+          $nextZenith = $nextZenith.Trim()
+
+          git add apps/desktop/firefox/upstream.json apps/desktop/firefox/src/browser/branding/zenith/pref/firefox-branding.js
+          git commit -m "chore(firefox): bump upstream to $env:VERSION (Zenith v$nextZenith)"
+          git push --force origin $branchName
+
+          $title = "chore(firefox): update upstream Firefox to $env:VERSION (v$nextZenith)"
+          $body = "Automated upstream sync bumped Firefox from ``$env:CURRENT_VERSION`` to ``$env:VERSION`` (``$env:TAG``) and Zenith to ``v$nextZenith``. All overlay patches applied cleanly."
+          $existing = gh pr list --repo $env:REPO --state open --head $branchName --json number --jq '.[0].number'
+          if (-not $existing) {
+            gh pr create --repo $env:REPO --base main --head $branchName --title $title --body $body
+          } else {
+            gh pr edit $existing --repo $env:REPO --title $title --body $body
+          }
 
       - name: Open or update tracking issue if patches fail
         if: steps.sync.outcome == 'failure'
@@ -62,10 +136,24 @@ jobs:
           VERSION: ${{ steps.target.outputs.version }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          $logFile = Join-Path $env:RUNNER_TEMP 'sync-overlay.log'
+          $details = if (Test-Path -LiteralPath $logFile) {
+            (Get-Content -LiteralPath $logFile -Tail 40) -join "`n"
+          } else {
+            'No log output captured.'
+          }
           $title = "Firefox $env:VERSION ($env:BRANCH): overlay patch sync needed"
+          $body = @"
+          Zenith overlay/patches failed to apply cleanly against Firefox ``$env:BRANCH`` ($env:VERSION).
+          See workflow run: $RUN_URL
+
+          ``````text
+          $details
+          ``````
+          "@
           $existing = gh issue list --repo $env:REPO --state open --search "$title in:title" --json number --jq '.[0].number'
           if (-not $existing) {
-            gh issue create --repo $env:REPO --title $title --body "Zenith overlay/patches failed to apply cleanly against Firefox ``$env:BRANCH`` ($env:VERSION). See workflow run: $env:RUN_URL"
+            gh issue create --repo $env:REPO --title $title --body $body
           } else {
-            gh issue comment $existing --repo $env:REPO --body "Still failing against Firefox ``$env:BRANCH`` ($env:VERSION). See workflow run: $env:RUN_URL"
+            gh issue comment $existing --repo $env:REPO --body $body
           }

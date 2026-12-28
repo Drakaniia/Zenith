@@ -36,3 +36,27 @@ test('Firefox package bundles zenith-helper and pinned media tools instead of sh
   assert.match(packageManifestPatch, /@RESPATH@\/media-tools\/\*/);
   assert.match(mediaToolsStageScript, /windows-x64\.json/);
 });
+
+test('upstream Firefox sync pins a release tag, invalidates CI cache, and auto-releases on merge', () => {
+  const upstream = JSON.parse(
+    readFileSync(new URL('../apps/desktop/firefox/upstream.json', import.meta.url), 'utf8'),
+  ) as { version: string; tag: string };
+  const bootstrapScript = readFileSync(new URL('../apps/desktop/firefox/bootstrap.ps1', import.meta.url), 'utf8');
+  const syncWorkflow = readFileSync(new URL('../.github/workflows/sync-upstream.yml', import.meta.url), 'utf8');
+  const autoReleaseWorkflow = readFileSync(
+    new URL('../.github/workflows/auto-release-upstream.yml', import.meta.url),
+    'utf8',
+  );
+
+  assert.equal(upstream.tag, `FIREFOX_${upstream.version.replaceAll('.', '_')}_RELEASE`);
+  assert.match(bootstrapScript, /upstream\.json/);
+  assert.match(windowsBuildWorkflow, /upstream\.json/);
+  assert.match(windowsBuildWorkflow, /key: firefox-engine-\$\{\{ runner\.os \}\}-\$\{\{ steps\.upstream\.outputs\.ref \}\}/);
+  assert.match(syncWorkflow, /cron:\s*"0 5 \* \* \*"/);
+  assert.match(syncWorkflow, /pull-requests:\s*write/);
+  assert.match(syncWorkflow, /gh pr create/);
+  assert.match(syncWorkflow, /gh issue create/);
+  assert.match(autoReleaseWorkflow, /apps\/desktop\/firefox\/upstream\.json/);
+  assert.match(autoReleaseWorkflow, /node scripts\/release\.mjs --check/);
+  assert.match(autoReleaseWorkflow, /gh workflow run release\.yml/);
+});

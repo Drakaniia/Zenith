@@ -11,10 +11,10 @@ on:
         required: true
         type: string
       firefox-branch:
-        description: "mozilla-firefox/firefox branch to clone"
+        description: "Optional override for mozilla-firefox/firefox tag or branch (defaults to apps/desktop/firefox/upstream.json)"
         required: false
         type: string
-        default: "release"
+        default: ""
       signed-mar:
         description: "Build full C++ Firefox and sign a MAR update archive"
         required: false
@@ -47,11 +47,23 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Resolve pinned Firefox upstream ref
+        id: upstream
+        shell: pwsh
+        run: |
+          $ref = '${{ inputs.firefox-branch }}'
+          if (-not $ref) {
+            $upstream = Get-Content -LiteralPath 'apps/desktop/firefox/upstream.json' -Raw | ConvertFrom-Json
+            $ref = $upstream.tag
+          }
+          "ref=$ref" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          Write-Output "Using Firefox upstream ref: $ref"
+
       - name: Cache Firefox engine source
         uses: actions/cache@v4
         with:
           path: apps/desktop/engine
-          key: firefox-engine-${{ runner.os }}-${{ inputs.firefox-branch }}-${{ inputs.signed-mar && 'release' || 'artifact' }}-${{ hashFiles('apps/desktop/firefox/mozconfig*') }}
+          key: firefox-engine-${{ runner.os }}-${{ steps.upstream.outputs.ref }}-${{ inputs.signed-mar && 'release' || 'artifact' }}-${{ hashFiles('apps/desktop/firefox/mozconfig*') }}
 
       - name: Cache mozbuild toolchain
         uses: actions/cache@v4
@@ -78,9 +90,9 @@ jobs:
         shell: pwsh
         run: |
           if ('${{ inputs.signed-mar }}' -eq 'true') {
-            powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 -Branch '${{ inputs.firefox-branch }}' -Release
+            powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 -Branch '${{ steps.upstream.outputs.ref }}' -Release
           } else {
-            powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 -Branch '${{ inputs.firefox-branch }}'
+            powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 -Branch '${{ steps.upstream.outputs.ref }}'
           }
 
       - name: Build and package Zenith Firefox

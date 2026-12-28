@@ -1,7 +1,7 @@
 # Clones pinned Mozilla Firefox release source (shallow) and syncs Zenith's overlay.
-#   powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 [-Branch release] [-Release]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 [-Branch <tag-or-branch>] [-Release]
 param(
-  [string]$Branch = 'release',
+  [string]$Branch = '',
   [switch]$Release
 )
 $ErrorActionPreference = 'Stop'
@@ -9,6 +9,12 @@ $ErrorActionPreference = 'Stop'
 $firefoxDir = $PSScriptRoot
 $desktopDir = Resolve-Path (Join-Path $firefoxDir '..')
 $engineDir = Join-Path $desktopDir 'engine'
+
+if (-not $Branch) {
+  $upstreamFile = Join-Path $firefoxDir 'upstream.json'
+  $upstream = Get-Content -LiteralPath $upstreamFile -Raw | ConvertFrom-Json
+  $Branch = $upstream.tag
+}
 
 if (-not (Test-Path -LiteralPath (Join-Path $engineDir 'mach'))) {
   Write-Output "Cloning mozilla-firefox/firefox ($Branch, depth=50) into $engineDir..."
