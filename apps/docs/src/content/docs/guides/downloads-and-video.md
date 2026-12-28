@@ -7,7 +7,7 @@ description: Manage downloads, download torrents and magnet links, and save vide
 
 Zenith leaves the site's player and controls in place. The floating download button and stream capture are off by default, including when you upgrade from a version that combined them.
 
-If Play opens a video file or the player stays blank, check that **Settings › Privacy › Data saver** is off. Data saver stops video and audio requests. If the site offers several formats, try WebM. Builds with stock CEF cannot decode H.264 video or AAC audio, which are common in MP4 files. The download helpers do not change playback support.
+If Play opens a video file or the player stays blank, check that **Settings › Privacy › Data saver** is off. Data saver stops video and audio requests. If the site offers several formats, try WebM. The download helpers do not change playback support.
 
 ## Downloads
 

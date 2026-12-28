@@ -49,6 +49,6 @@ These are for development and testing, not everyday use.
 | Variable | Effect |
 | --- | --- |
 | `ZENITH_PROFILE_DIR` | An absolute path. Zenith keeps all of its data inside that folder instead of `%APPDATA%` and `%LOCALAPPDATA%`, and the instance doesn't hand off to an already running Zenith. The test scripts use this. |
-| `ZENITH_PERF` | Writes `perf.json` with the startup time. Used by the [measurement scripts](../../contributing/measurements/). |
+| `ZENITH_PERF` | Writes `perf.json` with the startup time. |
 | `ZENITH_REMOTE_DEBUG_PORT` | Debug builds only: opens a DevTools remote-debugging port, used by the end-to-end tests. |
 | `ZENITH_UPDATE_ENDPOINT` | Debug builds only: reads update information from this address instead of GitHub. See [Releasing](../../contributing/releasing/). |

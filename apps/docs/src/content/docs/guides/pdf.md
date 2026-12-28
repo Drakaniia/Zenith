@@ -63,5 +63,5 @@ Open **Pages**. Under each thumbnail you can rotate the page left or right, move
 - PDFs that need a password ask for it when they open.
 - Scripts inside PDFs don't run.
 - Text that is already in the PDF can't be changed; add a text box over it instead.
-- A PDF inside part of a page (an embedded viewer) still opens in Chromium's built-in viewer. Open it in its own tab to edit it.
+- A PDF inside part of a page (an embedded viewer) still opens in Firefox's built-in viewer. Open it in its own tab to edit it.
 - After a restart, a PDF from the web is downloaded again; a PDF from your computer has to be opened again from its folder.

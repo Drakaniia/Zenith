@@ -114,7 +114,7 @@ Every action and its keys, with a recorder and conflict detection. See [Keyboard
 
 ## About
 
-Shows the Zenith version, the WebView2 runtime version and your profile folder.
+Shows the Zenith version, the Firefox/Gecko engine version and your profile folder.
 
 | Setting | What it does | Default |
 | --- | --- | --- |

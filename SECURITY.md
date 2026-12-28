@@ -11,4 +11,4 @@ Please do not open a public issue for security vulnerabilities.
 Report vulnerabilities privately through GitHub Security Advisories:
 https://github.com/Drakaniia/Zenith/security/advisories/new
 
-Include reproduction steps, affected component (`apps/desktop/firefox`, `apps/companion`, or `apps/desktop/src-tauri`), and impact.
+Include reproduction steps, affected component (`apps/desktop/firefox` or `apps/companion`), and impact.

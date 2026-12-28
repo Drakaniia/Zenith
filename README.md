@@ -22,7 +22,6 @@ apps/
         browser/          Branding overlay (browser/branding/zenith)
         zenith/           Feature-first modules (common, media, settings, workspaces)
       patches/            Ordered Firefox source patches (LF)
-    src-tauri/            Legacy/shared Rust domain modules
   companion/              Native Rust companion helper (zenith-helper) + WebExtension
   docs/                   Astro Starlight documentation site
 packages/
@@ -49,7 +48,6 @@ pnpm firefox:run                # Launch Zenith
 ```powershell
 pnpm test
 pnpm companion:test
-pnpm test:rust
 pnpm firefox:smoke
 pnpm firefox:smoke:workspaces
 pnpm firefox:smoke:settings

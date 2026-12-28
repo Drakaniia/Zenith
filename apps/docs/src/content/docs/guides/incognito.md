@@ -16,7 +16,7 @@ Incognito windows open quickly because they run in the Zenith process that's alr
 
 ## What incognito keeps and what it doesn't
 
-Pages in incognito windows run in WebView2's InPrivate mode:
+Pages in incognito windows run in Firefox Private Browsing mode:
 
 - Cookies, cache and site storage stay in memory. All open incognito windows share them, and they're discarded when the last incognito tab closes.
 - History and downloads aren't recorded, and the session (open tabs) isn't saved.

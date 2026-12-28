@@ -1,21 +1,19 @@
 ---
 title: Extensions
-description: Install Chrome extensions from the Chrome Web Store or from files, and manage them in Zenith.
+description: Install Firefox add-ons from addons.mozilla.org or from files, and manage them in Zenith.
 ---
 
-Zenith runs Chrome extensions through the WebView2 engine. WebView2 supports a subset of what Chrome does, so many extensions work and some don't. Dark Reader and uBlock Origin Lite, for example, were tested and work.
+Zenith runs Firefox WebExtensions on its Gecko engine, so standard Firefox add-ons (such as uBlock Origin and Dark Reader) work as expected.
 
 ## Install an extension
 
-Open the **Extensions** page with `Ctrl+Shift+A`, from the app menu, or with **Manage** in the extensions menu. Then use one of:
+Open the **Add-ons and themes** page (`about:addons`) with `Ctrl+Shift+A`, from the app menu, or with **Manage extensions** in the extensions menu. From there you can:
 
-- **Chrome Web Store**: paste a store link (`https://chromewebstore.google.com/detail/…`) or the 32-letter extension ID. Zenith downloads the extension from Google and installs it.
-- **A `.crx` file**: a packaged extension.
-- **An unpacked folder**: a folder with a `manifest.json`, for extension development.
+- **Firefox Add-ons (AMO)**: browse [addons.mozilla.org](https://addons.mozilla.org/) and click **Add to Firefox** to install an extension directly.
+- **Install Add-on From File…**: choose a packaged `.xpi` file from your computer via the gear menu on `about:addons`.
+- **Temporary add-on**: load an unpacked `manifest.json` for extension development via `about:debugging`.
 
-**Extension catalogue** in the extensions menu opens the Chrome Web Store so you can find extensions.
-
-Installing isn't available in an [incognito window](../incognito/).
+Installing isn't available in an [incognito window](../incognito/) unless you explicitly allow an installed extension to run in private windows.
 
 ## Use extensions
 
@@ -25,16 +23,11 @@ Pages an extension opens on its own, such as a welcome page, open as normal tabs
 
 ## Manage extensions
 
-On the Extensions page you can enable, disable or remove each extension, and open its **Options** if it has them.
+On `about:addons` you can enable, disable, remove, or configure permissions for each extension, and open its **Options** if it has them.
 
-Zenith checks the Chrome Web Store for updates to store extensions when it starts. Turn that off with **Check the Chrome Web Store for extension updates when Zenith starts**, check by hand with **Check for updates**, and install them with **Update all** or the button on each extension.
-
-**Built into WebView2** lists the components that come with the engine, such as the PDF viewer. They can't be disabled or removed.
+Zenith checks Mozilla's add-on service for updates to installed extensions automatically, or you can check manually from the gear menu on `about:addons`.
 
 ## Known limitations
 
-- Extension IDs differ from the Web Store's for unpacked extensions. Websites or native apps that talk to an extension by its fixed ID may not work with it.
-- Extensions that manage tabs (tab managers, session savers) don't see Zenith's tabs, spaces or folders.
-- Which other extension APIs work is decided by WebView2. If an extension misbehaves, open developer tools on its page and check its console.
-
-Technical details and test results are in [Extension support](../../contributing/extensions/).
+- Extensions that manage tabs (tab managers, session savers) may not reflect Zenith's custom workspaces or split-view layout.
+- If an extension misbehaves, open `about:debugging` and inspect its background console.

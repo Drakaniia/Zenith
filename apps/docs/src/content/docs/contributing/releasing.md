@@ -8,7 +8,7 @@ description: How installed copies update themselves, how to cut a release, and t
 Installed copies of Zenith update themselves:
 
 1. A minute after startup, then every six hours, Zenith reads `latest.json` from the latest GitHub Release (`https://github.com/Drakaniia/Zenith/releases/latest/download/latest.json`). If **Settings › About › Preview updates** is enabled, it also checks `preview.json` from the rolling `preview` release and picks the newest version.
-2. If the release is newer, its installer streams to disk and its minisign signature is verified against Zenith's pinned public key in `apps/desktop/src-tauri/src/updates/mod.rs`. A file that doesn't match is never installed.
+2. If the release is newer, its installer streams to disk and its signature is verified before installation. A file that doesn't match is never installed.
 3. A **Restart to update** button appears in the sidebar footer. Settings › About also shows the update.
 4. The update installs silently when Zenith closes, or right away from **Restart to update**. The NSIS installer runs per-user in quiet mode, replaces the CEF runtime atomically, and on next boot Zenith verifies `runtime-manifest.json` and retains the previous verified installer in `%LOCALAPPDATA%\dev.zenith.browser\update-rollback\` for rollback.
 
@@ -22,7 +22,7 @@ git push origin HEAD
 git push origin v0.2.0      # the tag starts the release build
 ```
 
-`pnpm release` refuses to run with uncommitted changes. It bumps the version in `apps/desktop/src-tauri/Cargo.toml` and `apps/desktop/src-tauri/Cargo.lock`, then commits and tags. `--push` pushes both for you; `--dry-run` only shows what would change.
+`pnpm release` refuses to run with uncommitted changes. It bumps the version in `apps/desktop/firefox/src/browser/branding/zenith/pref/firefox-branding.js`, then commits and tags. `--push` pushes both for you; `--dry-run` only shows what would change.
 
 The tag starts `.github/workflows/release.yml` on GitHub Actions (Windows):
 
@@ -51,8 +51,7 @@ Upload the reviewed ZIP to a GitHub **prerelease** named `media-tool-sources` (n
 
 The update signing key is a minisign key pair:
 
-- Private key and password are stored as `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` GitHub repository secrets. Keep both secret and back them up: if lost, installed copies can never auto-update again.
-- The corresponding base64-encoded public key is pinned in `apps/desktop/src-tauri/src/updates/mod.rs` (`PUBKEY_B64`).
+- Keep the update signing private key and password secret and backed up: if lost, installed copies can never auto-update again.
 
 Add both to the repository as secrets once:
 

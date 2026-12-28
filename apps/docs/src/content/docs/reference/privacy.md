@@ -10,7 +10,7 @@ Zenith has no telemetry and no accounts. **Settings › About** says so too: "No
 Apart from the pages you visit, Zenith only makes network requests for these:
 
 - **Search suggestions**, if you turn them on in **Settings › General**. They are off by default. When on, what you type in the address bar is sent to your search engine.
-- **Chrome Web Store installs**: when you install an extension from the store, Zenith downloads it from Google's update service.
+- **Firefox Add-ons (AMO)**: when you install or update an extension from addons.mozilla.org, Zenith downloads it from Mozilla's add-on service.
 - **Video helpers**: on the first normal launch, Zenith downloads and verifies enabled copies of FFmpeg and yt-dlp on an unmetered connection. It waits while offline, while network cost is unknown, or while **Data saver** is on. A working custom executable needs no automatic download. Turn either helper off under **Settings › Downloads › Video downloader › Advanced**.
 - **Updates**: a minute after startup and then every six hours, Zenith checks GitHub Releases for a newer version. You can turn this off with **Settings › About › Update automatically**.
 

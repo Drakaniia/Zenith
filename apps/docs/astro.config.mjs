@@ -18,7 +18,7 @@ export default defineConfig({
 		starlight({
 			title: 'Zenith',
 			description:
-				'Documentation for Zenith, a lightweight Zen-style web browser for Windows powered by a bundled Chromium (CEF) runtime.',
+				'Documentation for Zenith, a lightweight Zen-style web browser for Windows built on Mozilla Firefox.',
 			// Shared with the desktop app through the workspace package.
 			logo: { src: '@zenith/brand/logo.svg', alt: 'Zenith' },
 			social: [

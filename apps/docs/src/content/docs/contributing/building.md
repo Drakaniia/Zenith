@@ -3,7 +3,7 @@ title: Building from source
 description: Build Zenith, run the checks and unit tests, and drive the end-to-end suite against an isolated test instance.
 ---
 
-Zenith is a pnpm monorepo. The browser lives in `apps/desktop` (Firefox overlay in `firefox`, Rust in `src-tauri`), this website in `apps/docs`, and shared brand assets in `packages/brand`.
+Zenith is a pnpm monorepo. The browser lives in `apps/desktop` (Firefox overlay in `firefox`), the native companion in `apps/companion`, this website in `apps/docs`, and shared brand assets in `packages/brand`.
 
 ## Prerequisites
 
@@ -30,12 +30,12 @@ Also from the repository root:
 
 ```powershell
 pnpm test            # workspace and release-script tests
-pnpm test:rust       # Rust unit tests
+pnpm companion:test  # companion Rust unit tests
 pnpm firefox:smoke   # headless H.264/AAC MP4 playback check
 pnpm firefox:smoke:workspaces  # test the sidebar and restart with a temporary profile
 ```
 
-The Rust tests cover URL validation, storage, shortcuts, extensions and the video downloader (HLS and DASH parsing, MP4 merging, downloads against a local server).
+The companion Rust tests cover HLS and DASH parsing, MP4 merging, and downloads against a local server.
 
 ## This website
 
@@ -50,4 +50,3 @@ Pages are Markdown files under `apps/docs/src/content/docs`. The sidebar is gene
 
 - [Architecture](../architecture/) explains how the pieces fit together.
 - [Releasing and updates](../releasing/) covers cutting a release.
-- [Measurements](../measurements/) lists size, startup and memory numbers and how to re-run them.
