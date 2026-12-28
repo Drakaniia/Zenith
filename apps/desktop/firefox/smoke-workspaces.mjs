@@ -96,14 +96,19 @@ try {
     // Tab extension can block headless shutdown during its first startup.
     'user_pref("extensions.enabledScopes", 1);',
     'user_pref("browser.newtabpage.disableNewTabAsAddon", true);',
+    'user_pref("zenith.welcome.seen", true);',
   ].join("\n"));
   await run(async evaluate => {
     assert.deepEqual(await evaluate(`
       const add = w.document.querySelector(".zw-plus");
       const visible = add?.getBoundingClientRect().width > 0;
+      const iconRect = w.document.querySelector(".zw-header .zw-mark .zw-glyph:first-child").getBoundingClientRect();
+      const nameEl = w.document.querySelector(".zw-header .zw-name");
+      const nameRect = nameEl.getBoundingClientRect();
+      const aligned = Math.abs((iconRect.y + iconRect.height / 2) - (nameRect.y + nameRect.height / 2)) <= 1;
       add.click();
-      return [ws.active.name, ws.spaces.length, visible, w.document.querySelector(".zw-header .zw-name")?.textContent];
-    `), ["Default", 1, true, "Default"]);
+      return [ws.active.name, ws.spaces.length, visible, aligned, nameEl.textContent];
+    `), ["Default", 1, true, true, "Default"]);
     await wait(300);
     assert.equal(await evaluate(`
       const panel = w.document.querySelector(".zw-editor");

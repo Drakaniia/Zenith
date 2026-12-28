@@ -93,6 +93,11 @@ sidebar-main[zw-editing] { min-width: 226px; }
   &:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
   &:disabled { opacity: .55; cursor: default; }
 }
+:is(.zw-title button, .zw-editor .zw-icon, .zw-picker .zw-icons button, .zw-theme-link) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 .zw-editor .zw-icon { width: 34px; flex: none; }
 .zw-editor .zw-name { box-sizing: border-box; }
 .zw-editor .zw-colors button { min-height: 18px; width: 18px; height: 18px; padding: 0; }
