@@ -90,6 +90,7 @@
 }
 
 sidebar-main {
+  box-sizing: border-box;
   padding-inline: 5px;
   background-color: transparent !important;
 }

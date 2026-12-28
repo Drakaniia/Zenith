@@ -47,6 +47,7 @@
   let sidebarOpenPopups = 0;
   let toolbarOpenPopups = 0;
   let wasExpandedBeforeHover = false;
+  let expandedObserver = null;
   let widthObserver = null;
   let compactButton = null;
 
@@ -155,6 +156,7 @@
     } catch {}
 
     root.style.setProperty("--zenith-sidebar-expanded-width", `${pinnedWidth}px`);
+    root.style.setProperty("--sidebar-expanded-launcher-width", `${pinnedWidth}px`);
     root.style.setProperty("--zenith-frame-gap", `${frameGap}px`);
     root.style.setProperty("--zenith-content-radius", `${contentRadius}px`);
 
@@ -175,16 +177,26 @@
     window.dispatchEvent(new CustomEvent("ZenithCompactModeChange", { detail: { compact } }));
   }
 
-  function applyPinnedWidth() {
-    if (!sidebarMain || !sidebarMain.hasAttribute("expanded")) return;
-    const pinnedWidth = Math.max(160, Math.min(460, Services.prefs.getIntPref(PREF_PINNED_WIDTH, 240)));
-    if (!sidebarMain.style.width) {
-      sidebarMain.style.width = `${pinnedWidth}px`;
+  function syncExpandedState() {
+    if (!sidebarMain) return;
+    // Firefox's SidebarState controls width on #sidebar-container and clears it
+    // on collapse; never leave an inline width pinned on <sidebar-main>.
+    if (sidebarMain.style.width) {
+      sidebarMain.style.removeProperty("width");
     }
+    const expanded = sidebarMain.hasAttribute("expanded");
+    setBoolAttr(root, "zenith-sidebar-expanded", expanded);
+    setBoolAttr(root, "zen-sidebar-expanded", expanded);
   }
 
   function setupHoverExpand() {
     if (!sidebarContainer || !sidebarMain) return;
+    expandedObserver = new MutationObserver(() => syncExpandedState());
+    expandedObserver.observe(sidebarMain, {
+      attributes: true,
+      attributeFilter: ["expanded"],
+    });
+
     sidebarContainer.addEventListener("mouseenter", () => {
       if (
         Services.prefs.getBoolPref(PREF_COMPACT, false) ||
@@ -197,7 +209,7 @@
       if (!wasExpandedBeforeHover) {
         setBoolAttr(sidebarContainer, "zenith-hover-expanded", true);
         sidebarMain.setAttribute("expanded", "");
-        window.SidebarController?._state?.updateState?.({ revamping: false });
+        window.gBrowser?.tabContainer?.setAttribute("expanded", "");
       }
     });
 
@@ -213,8 +225,9 @@
           return;
         }
         setBoolAttr(sidebarContainer, "zenith-hover-expanded", false);
-        if (!wasExpandedBeforeHover) {
+        if (!wasExpandedBeforeHover && !window.SidebarController?._state?.launcherExpanded) {
           sidebarMain.removeAttribute("expanded");
+          window.gBrowser?.tabContainer?.removeAttribute("expanded");
         }
       }, 220);
     });
@@ -223,12 +236,13 @@
       widthObserver = new ResizeObserver(() => {
         if (
           !sidebarMain.hasAttribute("expanded") ||
+          !sidebarMain.hasAttribute("customWidth") ||
           sidebarContainer.hasAttribute("zenith-hover-expanded") ||
           Services.prefs.getBoolPref(PREF_COMPACT, false)
         ) {
           return;
         }
-        const width = Math.round(sidebarMain.getBoundingClientRect().width);
+        const width = Math.round(sidebarContainer.getBoundingClientRect().width);
         if (width >= 160 && width <= 460) {
           const prev = Services.prefs.getIntPref(PREF_PINNED_WIDTH, 240);
           if (Math.abs(width - prev) >= 4) {
@@ -236,7 +250,7 @@
           }
         }
       });
-      widthObserver.observe(sidebarMain);
+      widthObserver.observe(sidebarContainer);
     }
   }
 
@@ -368,6 +382,7 @@
       clearTimeout(sidebarHideTimer);
       clearTimeout(toolbarHideTimer);
       clearTimeout(hoverExpandTimer);
+      expandedObserver?.disconnect();
       widthObserver?.disconnect();
       for (const pref of WATCHED_PREFS) {
         try {
@@ -381,7 +396,7 @@
   ensureToolbarButton();
   setupCompactHoverHandlers();
   setupHoverExpand();
-  applyPinnedWidth();
+  syncExpandedState();
   syncPrefs();
 
   window.ZenithCompactMode = {

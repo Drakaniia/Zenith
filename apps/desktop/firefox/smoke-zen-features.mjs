@@ -131,6 +131,7 @@ try {
       'user_pref("browser.newtabpage.enabled", false);',
       'user_pref("extensions.enabledScopes", 1);',
       'user_pref("browser.newtabpage.disableNewTabAsAddon", true);',
+      'user_pref("zenith.welcome.seen", true);',
     ].join("\n")
   );
 
@@ -162,7 +163,49 @@ try {
       hasUrlbarScrim: true,
       hasCopyBtn: true,
     });
-    console.log("PASS Milestone 1: tokens/aliases, Compact Mode, right-side sidebar, floating URL bar chrome");
+
+    // Regression: fresh-profile vertical sidebar must actually collapse in width
+    // (no inline width stuck on <sidebar-main>) and re-expand cleanly.
+    const sidebarCollapse = await evaluate(`
+      return (async () => {
+        const root = w.document.documentElement;
+        const sc = w.document.getElementById("sidebar-container");
+        const sm = sc.querySelector("sidebar-main");
+        const initialExpanded = sm.hasAttribute("expanded") && root.getAttribute("zen-sidebar-expanded") === "true";
+        const initialWidth = Math.round(sc.getBoundingClientRect().width);
+        await w.SidebarController.handleToolbarButtonClick();
+        await w.SidebarController.waitUntilStable();
+        const collapsedExpandedAttr = sm.hasAttribute("expanded");
+        const collapsedRootAttr = root.hasAttribute("zen-sidebar-expanded");
+        const collapsedInlineWidth = sm.style.width;
+        const collapsedWidth = Math.round(sc.getBoundingClientRect().width);
+        await w.SidebarController.handleToolbarButtonClick();
+        await w.SidebarController.waitUntilStable();
+        const reexpanded = sm.hasAttribute("expanded") && root.getAttribute("zen-sidebar-expanded") === "true";
+        const reexpandedWidth = Math.round(sc.getBoundingClientRect().width);
+        return {
+          initialExpanded,
+          initialWidthOk: initialWidth >= 200,
+          collapsedExpandedAttr,
+          collapsedRootAttr,
+          collapsedInlineWidth,
+          collapsedWidthOk: collapsedWidth > 0 && collapsedWidth < 110,
+          reexpanded,
+          reexpandedWidthOk: reexpandedWidth >= 200,
+        };
+      })();
+    `);
+    assert.deepEqual(sidebarCollapse, {
+      initialExpanded: true,
+      initialWidthOk: true,
+      collapsedExpandedAttr: false,
+      collapsedRootAttr: false,
+      collapsedInlineWidth: "",
+      collapsedWidthOk: true,
+      reexpanded: true,
+      reexpandedWidthOk: true,
+    });
+    console.log("PASS Milestone 1: tokens/aliases, Compact Mode, sidebar collapse/expand, right-side sidebar, floating URL bar chrome");
 
     // 2. Milestone 2: <zen-folder>, 4-pane Split View, Glance, Tab Unloader
     await evaluate(`

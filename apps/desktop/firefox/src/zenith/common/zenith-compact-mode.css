@@ -60,7 +60,6 @@
     bottom: calc(var(--zenith-frame-gap) + 2px);
     left: var(--zenith-frame-gap);
     z-index: 50;
-    min-width: var(--zenith-sidebar-expanded-width);
     max-width: min(360px, 42vw);
     border-radius: calc(var(--zenith-content-radius) + 2px);
     overflow: hidden;
@@ -74,6 +73,10 @@
     transition:
       transform var(--zenith-spring-transition),
       opacity 0.16s ease;
+  }
+
+  #sidebar-container[sidebar-launcher-expanded] {
+    min-width: var(--zenith-sidebar-expanded-width);
   }
 
   &[zenith-right-side="true"] #sidebar-container {
