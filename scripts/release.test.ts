@@ -25,32 +25,13 @@ test("versions bump and compare like semver", () => {
 });
 
 test("only the app version is rewritten in each file", () => {
-  const [cargo, lock, branding] = FILES.map(
-    (f: { pattern: RegExp }) => f.pattern,
-  );
-  const cargoText =
-    '[package]\nname = "zenith"\nversion = "0.1.0"\n\n[dependencies]\nserde = { version = "1" }\n';
-  assert.equal(
-    readVersion(setVersion(cargoText, cargo, "0.2.0"), cargo),
-    "0.2.0",
-  );
-  assert.ok(
-    setVersion(cargoText, cargo, "0.2.0").includes('serde = { version = "1" }'),
-  );
-  const lockText =
-    '[[package]]\nname = "zip"\nversion = "9.4.1"\n\n[[package]]\nname = "zenith"\nversion = "0.1.0"\ndependencies = []\n';
-  const lockOut = setVersion(lockText, lock, "0.2.0");
-  assert.ok(
-    lockOut.includes('name = "zip"\nversion = "9.4.1"'),
-    "other packages untouched",
-  );
-  assert.ok(lockOut.includes('name = "zenith"\nversion = "0.2.0"'));
+  const [branding] = FILES.map((f: { pattern: RegExp }) => f.pattern);
   const brandingText =
     'pref("zenith.app.version", "0.1.0");\npref("app.update.interval", 86400);\n';
   const brandingOut = setVersion(brandingText, branding, "0.2.0");
   assert.equal(readVersion(brandingOut, branding), "0.2.0");
   assert.ok(brandingOut.includes('pref("app.update.interval", 86400);'));
-  assert.throws(() => setVersion("", cargo, "1.0.0"), /could not find/);
+  assert.throws(() => setVersion("", branding, "1.0.0"), /could not find/);
 });
 
 test("the repository files agree on one version", () => {

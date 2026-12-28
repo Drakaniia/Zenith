@@ -22,7 +22,6 @@ export default [
       "node_modules/**",
       "dist/**",
       "apps/desktop/engine/**",
-      "apps/desktop/src-tauri/target/**",
       "apps/companion/target/**",
     ],
   },

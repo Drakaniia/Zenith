@@ -23,10 +23,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with:
-          workspaces: apps/desktop/src-tauri -> target
+          workspaces: apps/companion -> target
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Test scripts
         run: pnpm test
-      - name: Test backend
-        run: pnpm test:rust
+      - name: Test companion
+        run: pnpm companion:test

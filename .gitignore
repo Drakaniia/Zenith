@@ -6,9 +6,7 @@ coverage/
 .astro/
 
 # Rust / Cargo targets
-**/src-tauri/target/
 **/stub-installer/target/
-**/src-tauri/gen/schemas/
 apps/companion/target/
 
 # Firefox engine checkout & objdirs

@@ -60,17 +60,10 @@ function replaceOnce(text, pattern, version, what) {
   );
 }
 
-// The `version` line of the [package] table (the first table in Cargo.toml).
-const CARGO_VERSION = /(\[package\][^[]*?\nversion\s*=\s*")([^"]*)(")/;
-// The app's own entry in Cargo.lock (cargo would rewrite it on the next build anyway).
-const LOCK_VERSION =
-  /(\[\[package\]\]\r?\nname = "zenith"\r?\nversion = ")([^"]*)(")/;
 // Zenith version exposed inside the Firefox overlay for update checks and Settings.
 const BRANDING_VERSION = /(pref\("zenith\.app\.version",\s*")([^"]*)("\);)/;
 
 export const FILES = [
-  { path: "apps/desktop/src-tauri/Cargo.toml", pattern: CARGO_VERSION },
-  { path: "apps/desktop/src-tauri/Cargo.lock", pattern: LOCK_VERSION },
   {
     path: "apps/desktop/firefox/src/browser/branding/zenith/pref/firefox-branding.js",
     pattern: BRANDING_VERSION,
