@@ -1,3 +1,770 @@
+diff --git a/src/bittorrent/torrent_create.rs b/src/bittorrent/torrent_create.rs
+index fd5f94c..cc5cbf9 100644
+--- a/src/bittorrent/torrent_create.rs
++++ b/src/bittorrent/torrent_create.rs
+@@ -545,7 +545,12 @@ pub fn build(input: &CreateInput) -> Result<Vec<u8>> {
+     root.push((b"created by".to_vec(), Ben::s(&input.created_by)));
+     root.push((
+         b"creation date".to_vec(),
+-        Ben::Int(chrono::Utc::now().timestamp()),
++        Ben::Int(
++            std::time::SystemTime::now()
++                .duration_since(std::time::UNIX_EPOCH)
++                .unwrap_or_default()
++                .as_secs() as i64,
++        ),
+     ));
+     root.push((b"info".to_vec(), info));
+     // Only ever present alongside a file tree; `want_v2` already gates that,
+diff --git a/vendor/librqbit-tracker-comms/Cargo.toml b/vendor/librqbit-tracker-comms/Cargo.toml
+index 83d8b42..b65da62 100644
+--- a/vendor/librqbit-tracker-comms/Cargo.toml
++++ b/vendor/librqbit-tracker-comms/Cargo.toml
+@@ -39,6 +39,9 @@ version = "0.3"
+ [dependencies.backon]
+ version = "1.5"
+ 
++[dependencies.base64]
++version = "0.23"
++
+ [dependencies.bencode]
+ version = "9.1.0"
+ default-features = false
+@@ -74,6 +77,13 @@ version = "0.10"
+ version = "0.13"
+ features = ["json"]
+ default-features = false
++optional = true
++
++[target.'cfg(windows)'.dependencies.schannel]
++version = "0.1"
++
++[dependencies.socket2]
++version = "0.6"
+ 
+ [dependencies.serde]
+ version = "1"
+diff --git a/vendor/librqbit-tracker-comms/src/http.rs b/vendor/librqbit-tracker-comms/src/http.rs
+new file mode 100644
+index 0000000..afa40c3
+--- /dev/null
++++ b/vendor/librqbit-tracker-comms/src/http.rs
+@@ -0,0 +1,506 @@
++//! Minimal async HTTP/1.1 client over Windows Schannel TLS for tracker announces, torrent URL
++//! fetches, IP lists, and local UPnP calls. Supports HTTP/SOCKS5/SOCKS5h proxies and local IP
++//! binding without pulling in reqwest, hyper, tower, rustls, aws-lc-rs, or encoding_rs.
++
++use std::io::{BufRead, BufReader, Read, Write};
++use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
++use std::time::Duration;
++
++use anyhow::{Context, Result, bail};
++use base64::Engine;
++use socket2::{Domain, Protocol, Socket, Type};
++use url::Url;
++
++const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
++const IO_TIMEOUT: Duration = Duration::from_secs(30);
++const MAX_REDIRECTS: usize = 10;
++const MAX_HEADER_BYTES: usize = 64 * 1024;
++const MAX_BODY_BYTES: usize = 32 * 1024 * 1024;
++
++#[derive(Clone, Debug, PartialEq, Eq)]
++enum ProxyKind {
++    Http,
++    Socks5 { remote_dns: bool },
++}
++
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct Proxy {
++    host: String,
++    port: u16,
++    kind: ProxyKind,
++    auth: Option<(String, String)>,
++}
++
++impl Proxy {
++    pub fn parse(raw: &str, force_remote_dns: bool) -> Result<Self> {
++        let u = Url::parse(raw).context("invalid proxy URL")?;
++        let kind = match u.scheme() {
++            "http" => ProxyKind::Http,
++            "socks5" => ProxyKind::Socks5 { remote_dns: force_remote_dns },
++            "socks5h" => ProxyKind::Socks5 { remote_dns: true },
++            other => bail!("unsupported proxy scheme \"{other}\""),
++        };
++        let host = u.host_str().context("missing proxy host")?.trim_matches(['[', ']']).to_owned();
++        let port = u.port_or_known_default().context("missing proxy port")?;
++        let auth = if u.username().is_empty() && u.password().is_none() {
++            None
++        } else {
++            Some((
++                urlencoding::decode(u.username())?.into_owned(),
++                urlencoding::decode(u.password().unwrap_or_default())?.into_owned(),
++            ))
++        };
++        Ok(Self { host, port, kind, auth })
++    }
++
++    fn basic_auth_header(&self) -> Option<String> {
++        self.auth.as_ref().map(|(u, p)| {
++            let tok = base64::engine::general_purpose::STANDARD.encode(format!("{u}:{p}"));
++            format!("Proxy-Authorization: Basic {tok}\r\n")
++        })
++    }
++}
++
++#[derive(Clone, Debug)]
++pub struct Client {
++    proxy: Option<Proxy>,
++    local_ip: Option<IpAddr>,
++    user_agent: String,
++}
++
++pub struct Response {
++    pub status: u16,
++    pub body: Vec<u8>,
++}
++
++impl Response {
++    pub fn is_success(&self) -> bool {
++        (200..300).contains(&self.status)
++    }
++}
++
++impl Client {
++    pub fn new(proxy: Option<Proxy>, local_ip: Option<IpAddr>, user_agent: impl Into<String>) -> Self {
++        Self { proxy, local_ip, user_agent: user_agent.into() }
++    }
++
++    pub async fn get(&self, url: &Url) -> Result<Response> {
++        self.request("GET", url, &[], None).await
++    }
++
++    pub async fn request(
++        &self,
++        method: &str,
++        url: &Url,
++        extra_headers: &[(&str, &str)],
++        body: Option<&[u8]>,
++    ) -> Result<Response> {
++        let client = self.clone();
++        let method = method.to_owned();
++        let url = url.clone();
++        let headers: Vec<(String, String)> = extra_headers
++            .iter()
++            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
++            .collect();
++        let body = body.map(|b| b.to_vec());
++        tokio::task::spawn_blocking(move || client.request_blocking(&method, &url, &headers, body.as_deref()))
++            .await
++            .context("HTTP worker panicked")?
++    }
++
++    fn request_blocking(
++        &self,
++        method: &str,
++        url: &Url,
++        extra_headers: &[(String, String)],
++        body: Option<&[u8]>,
++    ) -> Result<Response> {
++        let mut current = url.clone();
++        let mut cur_method = method;
++        let mut cur_body = body;
++        for _ in 0..=MAX_REDIRECTS {
++            let (status, location, resp_body) = self.single_request(cur_method, &current, extra_headers, cur_body)?;
++            if matches!(status, 301 | 302 | 303 | 307 | 308) {
++                if let Some(loc) = location.filter(|s| !s.trim().is_empty()) {
++                    let next = current.join(loc.trim()).context("invalid redirect URL")?;
++                    if current.scheme() == "https" && next.scheme() != "https" {
++                        bail!("refusing insecure redirect from HTTPS to {}", next.scheme());
++                    }
++                    if status == 303 {
++                        cur_method = "GET";
++                        cur_body = None;
++                    }
++                    current = next;
++                    continue;
++                }
++            }
++            return Ok(Response { status, body: resp_body });
++        }
++        bail!("too many redirects")
++    }
++
++    fn single_request(
++        &self,
++        method: &str,
++        url: &Url,
++        extra_headers: &[(String, String)],
++        body: Option<&[u8]>,
++    ) -> Result<(u16, Option<String>, Vec<u8>)> {
++        let secure = match url.scheme() {
++            "https" => true,
++            "http" => false,
++            other => bail!("unsupported URL scheme \"{other}\""),
++        };
++        let host = url.host_str().context("missing host")?.trim_matches(['[', ']']);
++        let port = url.port_or_known_default().unwrap_or(if secure { 443 } else { 80 });
++        let use_http_proxy_uri = !secure && matches!(self.proxy.as_ref().map(|p| &p.kind), Some(ProxyKind::Http));
++        let tcp = open_stream(host, port, secure, self.local_ip, self.proxy.as_ref())?;
++
++        let target = if use_http_proxy_uri {
++            url.as_str().to_owned()
++        } else {
++            match url.query() {
++                Some(q) => format!("{}?{q}", url.path()),
++                None => url.path().to_owned(),
++            }
++        };
++        let host_header = if url.port().is_some() {
++            format!("{}:{port}", format_host(host))
++        } else {
++            format_host(host)
++        };
++        let mut req = format!(
++            "{method} {target} HTTP/1.1\r\nHost: {host_header}\r\nUser-Agent: {}\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n",
++            clean_header(&self.user_agent)
++        );
++        if use_http_proxy_uri {
++            if let Some(auth) = self.proxy.as_ref().and_then(Proxy::basic_auth_header) {
++                req.push_str(&auth);
++            }
++        }
++        for (k, v) in extra_headers {
++            req.push_str(&format!("{}: {}\r\n", clean_header(k), clean_header(v)));
++        }
++        if let Some(b) = body {
++            req.push_str(&format!("Content-Length: {}\r\n", b.len()));
++        }
++        req.push_str("\r\n");
++
++        if secure {
++            #[cfg(windows)]
++            {
++                let cred = schannel::schannel_cred::SchannelCred::builder()
++                    .acquire(schannel::schannel_cred::Direction::Outbound)
++                    .context("TLS cred init failed")?;
++                let mut tls = schannel::tls_stream::Builder::new()
++                    .domain(host)
++                    .connect(cred, tcp)
++                    .context("TLS handshake failed")?;
++                tls.write_all(req.as_bytes())?;
++                if let Some(b) = body {
++                    tls.write_all(b)?;
++                }
++                tls.flush()?;
++                read_response(tls)
++            }
++            #[cfg(not(windows))]
++            {
++                let _ = (tcp, req, body);
++                bail!("HTTPS requires Windows Schannel")
++            }
++        } else {
++            let mut tcp = tcp;
++            tcp.write_all(req.as_bytes())?;
++            if let Some(b) = body {
++                tcp.write_all(b)?;
++            }
++            tcp.flush()?;
++            read_response(tcp)
++        }
++    }
++}
++
++fn clean_header(s: &str) -> String {
++    s.chars().filter(|c| *c != '\r' && *c != '\n' && *c != '\0').collect()
++}
++
++fn format_host(host: &str) -> String {
++    if host.contains(':') { format!("[{host}]") } else { host.to_owned() }
++}
++
++fn connect_tcp(host: &str, port: u16, local_ip: Option<IpAddr>) -> Result<TcpStream> {
++    let mut last_err = None;
++    for addr in (host, port).to_socket_addrs().with_context(|| format!("DNS lookup failed for {host}"))? {
++        if let Some(lip) = local_ip {
++            if lip.is_ipv4() != addr.is_ipv4() {
++                continue;
++            }
++        }
++        let domain = Domain::for_address(addr);
++        let sock = Socket::new(domain, Type::STREAM, Some(Protocol::TCP))?;
++        if let Some(lip) = local_ip {
++            sock.bind(&SocketAddr::new(lip, 0).into())?;
++        }
++        match sock.connect_timeout(&addr.into(), CONNECT_TIMEOUT) {
++            Ok(()) => {
++                let stream: TcpStream = sock.into();
++                stream.set_read_timeout(Some(IO_TIMEOUT))?;
++                stream.set_write_timeout(Some(IO_TIMEOUT))?;
++                return Ok(stream);
++            }
++            Err(e) => last_err = Some(e),
++        }
++    }
++    Err(last_err
++        .map(anyhow::Error::from)
++        .unwrap_or_else(|| anyhow::anyhow!("no suitable address found for {host}:{port}")))
++}
++
++fn open_stream(
++    host: &str,
++    port: u16,
++    secure: bool,
++    local_ip: Option<IpAddr>,
++    proxy: Option<&Proxy>,
++) -> Result<TcpStream> {
++    let Some(proxy) = proxy else {
++        return connect_tcp(host, port, local_ip);
++    };
++    let mut stream = connect_tcp(&proxy.host, proxy.port, local_ip)?;
++    match &proxy.kind {
++        ProxyKind::Http if secure => http_connect_tunnel(&mut stream, host, port, proxy)?,
++        ProxyKind::Http => {}
++        ProxyKind::Socks5 { remote_dns } => socks5_handshake(&mut stream, host, port, *remote_dns, proxy.auth.as_ref())?,
++    }
++    Ok(stream)
++}
++
++fn http_connect_tunnel(stream: &mut TcpStream, host: &str, port: u16, proxy: &Proxy) -> Result<()> {
++    let authority = format!("{}:{port}", format_host(host));
++    let mut req = format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n");
++    if let Some(auth) = proxy.basic_auth_header() {
++        req.push_str(&auth);
++    }
++    req.push_str("\r\n");
++    stream.write_all(req.as_bytes())?;
++    stream.flush()?;
++    let mut head = Vec::new();
++    let mut byte = [0u8; 1];
++    while !head.ends_with(b"\r\n\r\n") {
++        if head.len() >= MAX_HEADER_BYTES {
++            bail!("proxy response too large");
++        }
++        stream.read_exact(&mut byte)?;
++        head.push(byte[0]);
++    }
++    let line = head.split(|b| *b == b'\r').next().unwrap_or_default();
++    let mut fields = line.split(|b| *b == b' ');
++    if !matches!(fields.next(), Some(b"HTTP/1.1" | b"HTTP/1.0")) || fields.next() != Some(b"200") {
++        bail!("proxy refused CONNECT");
++    }
++    Ok(())
++}
++
++fn socks5_handshake(
++    stream: &mut TcpStream,
++    host: &str,
++    port: u16,
++    remote_dns: bool,
++    auth: Option<&(String, String)>,
++) -> Result<()> {
++    if auth.is_some() {
++        stream.write_all(&[0x05, 0x02, 0x00, 0x02])?;
++    } else {
++        stream.write_all(&[0x05, 0x01, 0x00])?;
++    }
++    let mut reply = [0u8; 2];
++    stream.read_exact(&mut reply)?;
++    if reply[0] != 0x05 {
++        bail!("invalid SOCKS5 greeting");
++    }
++    match reply[1] {
++        0x00 => {}
++        0x02 => {
++            let (u, p) = auth.context("SOCKS5 proxy requires credentials")?;
++            if u.len() > 255 || p.len() > 255 {
++                bail!("SOCKS5 credentials too long");
++            }
++            let mut buf = Vec::with_capacity(3 + u.len() + p.len());
++            buf.extend_from_slice(&[0x01, u.len() as u8]);
++            buf.extend_from_slice(u.as_bytes());
++            buf.push(p.len() as u8);
++            buf.extend_from_slice(p.as_bytes());
++            stream.write_all(&buf)?;
++            stream.read_exact(&mut reply)?;
++            if reply[1] != 0x00 {
++                bail!("SOCKS5 authentication failed");
++            }
++        }
++        _ => bail!("SOCKS5 auth method rejected"),
++    }
++
++    let mut req = vec![0x05, 0x01, 0x00];
++    if let Ok(v4) = host.parse::<std::net::Ipv4Addr>() {
++        req.push(0x01);
++        req.extend_from_slice(&v4.octets());
++    } else if let Ok(v6) = host.parse::<std::net::Ipv6Addr>() {
++        req.push(0x04);
++        req.extend_from_slice(&v6.octets());
++    } else if remote_dns {
++        if host.len() > 255 {
++            bail!("hostname too long for SOCKS5");
++        }
++        req.push(0x03);
++        req.push(host.len() as u8);
++        req.extend_from_slice(host.as_bytes());
++    } else {
++        match (host, port).to_socket_addrs()?.next().context("DNS lookup failed")? {
++            SocketAddr::V4(a) => {
++                req.push(0x01);
++                req.extend_from_slice(&a.ip().octets());
++            }
++            SocketAddr::V6(a) => {
++                req.push(0x04);
++                req.extend_from_slice(&a.ip().octets());
++            }
++        }
++    }
++    req.extend_from_slice(&port.to_be_bytes());
++    stream.write_all(&req)?;
++
++    let mut resp = [0u8; 4];
++    stream.read_exact(&mut resp)?;
++    if resp[0] != 0x05 || resp[1] != 0x00 {
++        bail!("SOCKS5 CONNECT failed (code {})", resp[1]);
++    }
++    let skip = match resp[3] {
++        0x01 => 6,
++        0x04 => 18,
++        0x03 => {
++            let mut len = [0u8; 1];
++            stream.read_exact(&mut len)?;
++            len[0] as usize + 2
++        }
++        _ => bail!("invalid SOCKS5 address type"),
++    };
++    let mut drain = vec![0u8; skip];
++    stream.read_exact(&mut drain)?;
++    Ok(())
++}
++
++fn read_response<R: Read>(stream: R) -> Result<(u16, Option<String>, Vec<u8>)> {
++    let mut reader = BufReader::new(stream);
++    let mut head = Vec::new();
++    loop {
++        let mut line = Vec::new();
++        let n = reader.read_until(b'\n', &mut line)?;
++        if n == 0 {
++            bail!("connection closed before response headers");
++        }
++        if head.len() + n > MAX_HEADER_BYTES {
++            bail!("response headers too large");
++        }
++        if line == b"\r\n" || line == b"\n" {
++            break;
++        }
++        head.extend_from_slice(&line);
++    }
++    let head_str = String::from_utf8_lossy(&head);
++    let mut lines = head_str.lines();
++    let status_line = lines.next().context("missing status line")?;
++    let status: u16 = status_line
++        .split_whitespace()
++        .nth(1)
++        .context("malformed status line")?
++        .parse()
++        .context("invalid HTTP status code")?;
++
++    let mut location = None;
++    let mut content_length: Option<usize> = None;
++    let mut chunked = false;
++    for line in lines {
++        let Some((k, v)) = line.split_once(':') else { continue };
++        let val = v.trim();
++        if k.eq_ignore_ascii_case("location") {
++            location = Some(val.to_owned());
++        } else if k.eq_ignore_ascii_case("content-length") {
++            content_length = val.parse().ok();
++        } else if k.eq_ignore_ascii_case("transfer-encoding") && val.to_ascii_lowercase().contains("chunked") {
++            chunked = true;
++        }
++    }
++
++    let body = if chunked {
++        read_chunked(&mut reader)?
++    } else if let Some(len) = content_length {
++        if len > MAX_BODY_BYTES {
++            bail!("response body too large");
++        }
++        let mut buf = vec![0u8; len];
++        reader.read_exact(&mut buf)?;
++        buf
++    } else {
++        let mut buf = Vec::new();
++        reader.take(MAX_BODY_BYTES as u64 + 1).read_to_end(&mut buf)?;
++        if buf.len() > MAX_BODY_BYTES {
++            bail!("response body too large");
++        }
++        buf
++    };
++    Ok((status, location, body))
++}
++
++fn read_chunked<R: BufRead>(reader: &mut R) -> Result<Vec<u8>> {
++    let mut out = Vec::new();
++    let mut line = String::new();
++    loop {
++        line.clear();
++        if reader.read_line(&mut line)? == 0 {
++            bail!("unexpected EOF in chunked response");
++        }
++        let size_hex = line.trim().split(';').next().unwrap_or("").trim();
++        let size = usize::from_str_radix(size_hex, 16).context("invalid chunk size")?;
++        if size == 0 {
++            break;
++        }
++        if out.len().saturating_add(size) > MAX_BODY_BYTES {
++            bail!("chunked response body too large");
++        }
++        let start = out.len();
++        out.resize(start + size, 0);
++        reader.read_exact(&mut out[start..])?;
++        line.clear();
++        let _ = reader.read_line(&mut line)?;
++    }
++    Ok(out)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::io::Cursor;
++
++    #[test]
++    fn parses_http_and_socks_proxies() {
++        let p = Proxy::parse("http://u%401:p%3A2@127.0.0.1:8080", false).unwrap();
++        assert_eq!(p.kind, ProxyKind::Http);
++        assert_eq!(p.auth, Some(("u@1".into(), "p:2".into())));
++        let s = Proxy::parse("socks5://127.0.0.1:1080", true).unwrap();
++        assert_eq!(s.kind, ProxyKind::Socks5 { remote_dns: true });
++    }
++
++    #[test]
++    fn decodes_chunked_and_content_length_responses() {
++        let raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5;ext=1\r\nhello\r\n6\r\n world\r\n0\r\n\r\n";
++        let (st, loc, body) = read_response(Cursor::new(&raw[..])).unwrap();
++        assert_eq!(st, 200);
++        assert!(loc.is_none());
++        assert_eq!(body, b"hello world");
++
++        let raw2 = b"HTTP/1.1 302 Found\r\nLocation: /next\r\nContent-Length: 2\r\n\r\nok";
++        let (st2, loc2, body2) = read_response(Cursor::new(&raw2[..])).unwrap();
++        assert_eq!(st2, 302);
++        assert_eq!(loc2.as_deref(), Some("/next"));
++        assert_eq!(body2, b"ok");
++    }
++}
+diff --git a/vendor/librqbit-tracker-comms/src/lib.rs b/vendor/librqbit-tracker-comms/src/lib.rs
+index cdae214..6414366 100644
+--- a/vendor/librqbit-tracker-comms/src/lib.rs
++++ b/vendor/librqbit-tracker-comms/src/lib.rs
+@@ -1,3 +1,4 @@
++pub mod http;
+ mod tracker_comms;
+ mod tracker_comms_http;
+ mod tracker_comms_udp;
+diff --git a/vendor/librqbit-tracker-comms/src/tracker_comms.rs b/vendor/librqbit-tracker-comms/src/tracker_comms.rs
+index 2c60df7..f2bcb7e 100644
+--- a/vendor/librqbit-tracker-comms/src/tracker_comms.rs
++++ b/vendor/librqbit-tracker-comms/src/tracker_comms.rs
+@@ -34,7 +34,7 @@ pub struct TrackerComms {
+     tx: Sender,
+     // This MUST be set as trackers don't work with 0 port.
+     announce_port: u16,
+-    reqwest_client: reqwest::Client,
++    http_client: crate::http::Client,
+     key: u32,
+     // NanoTorrent addition: per-tracker announce stats, keyed by tracker URL.
+     tracker_stats: SharedTrackerStats,
+@@ -361,7 +361,7 @@ impl TrackerComms {
+         stats: Box<dyn TorrentStatsProvider>,
+         force_interval: Option<Duration>,
+         announce_port: u16,
+-        reqwest_client: reqwest::Client,
++        http_client: crate::http::Client,
+         udp_client: UdpTrackerClient,
+         tracker_stats: SharedTrackerStats,
+     ) -> Option<BoxStream<'static, SocketAddr>> {
+@@ -399,7 +399,7 @@ impl TrackerComms {
+                 force_tracker_interval: force_interval,
+                 tx,
+                 announce_port,
+-                reqwest_client,
++                http_client,
+                 key: rand::random(),
+                 tracker_stats,
+             });
+@@ -598,11 +598,11 @@ impl TrackerComms {
+         }
+         url.set_query(Some(&queries));
+ 
+-        let response: reqwest::Response = self.reqwest_client.get(url).send().await?;
+-        if !response.status().is_success() {
+-            anyhow::bail!("tracker responded with {:?}", response.status());
++        let response = self.http_client.get(&url).await?;
++        if !response.is_success() {
++            anyhow::bail!("tracker responded with HTTP {}", response.status);
+         }
+-        let bytes = response.bytes().await?;
++        let bytes = response.body;
+         if let Ok((error, _)) =
+             bencode::from_bytes_with_rest::<tracker_comms_http::TrackerError>(&bytes)
+         {
+diff --git a/vendor/librqbit/Cargo.toml b/vendor/librqbit/Cargo.toml
+index a7ff29a..9b4009a 100644
+--- a/vendor/librqbit/Cargo.toml
++++ b/vendor/librqbit/Cargo.toml
+@@ -36,7 +36,6 @@ default = [
+     "http-api-client",
+ ]
+ default-tls = [
+-    "reqwest/default-tls",
+     "sha1w/sha1-crypto-hash",
+     "librqbit-core/sha1-crypto-hash",
+ ]
+@@ -48,8 +47,10 @@ http-api = [
+     "axum-extra",
+     "librqbit-dualstack-sockets/axum",
+     "tower-http",
++    "regex",
++    "mime_guess",
+ ]
+-http-api-client = []
++http-api-client = ["reqwest"]
+ miri = []
+ postgres = [
+     "sqlx",
+@@ -207,8 +208,8 @@ version = "0.7"
+ version = "9.1.0"
+ default-features = false
+ 
+-[dependencies.librqbit-upnp]
+-version = "9.1.0"
++[dependencies.network-interface]
++version = "2"
+ 
+ [dependencies.librqbit-utp]
+ version = "0.7"
+@@ -229,6 +230,7 @@ default-features = false
+ [dependencies.mime_guess]
+ version = "2"
+ default-features = false
++optional = true
+ 
+ [dependencies.nix]
+ version = "0.30"
+@@ -251,6 +253,7 @@ version = "0.10"
+ 
+ [dependencies.regex]
+ version = "1"
++optional = true
+ 
+ [dependencies.reqwest]
+ version = "0.13"
+@@ -260,6 +263,7 @@ features = [
+     "stream",
+ ]
+ default-features = false
++optional = true
+ 
+ [dependencies.rlimit]
+ version = "0.11"
+diff --git a/vendor/librqbit/src/api.rs b/vendor/librqbit/src/api.rs
+index f795c1f..87e2820 100644
+--- a/vendor/librqbit/src/api.rs
++++ b/vendor/librqbit/src/api.rs
+@@ -611,7 +611,17 @@ fn torrent_file_mime_type(
+             d.filename
+                 .iter_components()
+                 .last()
+-                .and_then(|s| mime_guess::from_path(&*s).first_raw())
++                .and_then(|s| {
++                    #[cfg(feature = "http-api")]
++                    {
++                        mime_guess::from_path(&*s).first_raw()
++                    }
++                    #[cfg(not(feature = "http-api"))]
++                    {
++                        let _ = s;
++                        Some("application/octet-stream")
++                    }
++                })
+         })
+         .ok_or((
+             StatusCode::INTERNAL_SERVER_ERROR,
+diff --git a/vendor/librqbit/src/ip_ranges.rs b/vendor/librqbit/src/ip_ranges.rs
+index e5b9860..dae95f1 100644
+--- a/vendor/librqbit/src/ip_ranges.rs
++++ b/vendor/librqbit/src/ip_ranges.rs
+@@ -1,7 +1,7 @@
+ use anyhow::{Context, Result};
+ use async_compression::tokio::bufread::GzipDecoder;
+-use futures::TryStreamExt;
+ use intervaltree::IntervalTree;
++use std::io::Cursor;
+ use std::iter::empty;
+ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+ use std::ops::Range;
+@@ -9,7 +9,6 @@ use std::path::Path;
+ use std::str::FromStr;
+ use tokio::io::{AsyncBufRead, AsyncRead};
+ use tokio::{io::AsyncBufReadExt, io::BufReader};
+-use tokio_util::io::StreamReader;
+ use tracing::trace;
+ use url::Url;
+ 
+@@ -58,7 +57,7 @@ impl IpRanges {
+         self.v4.len + self.v6.len
+     }
+ 
+-    pub async fn load_from_url(client: &reqwest::Client, url: &str) -> Result<Self> {
++    pub async fn load_from_url(client: &tracker_comms::http::Client, url: &str) -> Result<Self> {
+         let parsed_url = Url::parse(url).context("failed to parse URL")?;
+ 
+         if parsed_url.scheme() == "file" {
+@@ -70,15 +69,14 @@ impl IpRanges {
+         }
+ 
+         let response = client
+-            .get(parsed_url)
+-            .send()
++            .get(&parsed_url)
+             .await
+             .context("error fetching list")?;
+-        if !response.status().is_success() {
+-            anyhow::bail!("error fetching list: HTTP {}", response.status());
++        if !response.is_success() {
++            anyhow::bail!("error fetching list: HTTP {}", response.status);
+         }
+ 
+-        let mut reader = StreamReader::new(response.bytes_stream().map_err(std::io::Error::other));
++        let mut reader = Cursor::new(response.body);
+         let bl = Self::create_from_stream(&mut reader).await?;
+         Ok(bl)
+     }
+@@ -275,7 +273,7 @@ mod tests {
+     #[tokio::test]
+     async fn test_list_real_url() {
+         setup_test_logging();
+-        let client = reqwest::Client::new();
++        let client = tracker_comms::http::Client::new(None, None, "rqbit");
+         let _ = IpRanges::load_from_url(&client, "https://raw.githubusercontent.com/Naunter/BT_BlockLists/refs/heads/master/bt_blocklists.gz")
+             .await
+             .unwrap();
+diff --git a/vendor/librqbit/src/lib.rs b/vendor/librqbit/src/lib.rs
+index 9789f5c..bbef69b 100644
+--- a/vendor/librqbit/src/lib.rs
++++ b/vendor/librqbit/src/lib.rs
+@@ -77,6 +77,7 @@ mod torrent_state;
+ #[cfg(feature = "tracing-subscriber-utils")]
+ pub mod tracing_subscriber_config_utils;
+ mod type_aliases;
++mod upnp;
+ #[cfg(all(feature = "http-api", feature = "upnp-serve-adapter"))]
+ pub mod upnp_server_adapter;
+ mod vectored_traits;
 diff --git a/vendor/librqbit/src/peer_connection.rs b/vendor/librqbit/src/peer_connection.rs
 index affc15b..93b60db 100644
 --- a/vendor/librqbit/src/peer_connection.rs
@@ -44,18 +811,87 @@ index affc15b..93b60db 100644
              }
  
 diff --git a/vendor/librqbit/src/session.rs b/vendor/librqbit/src/session.rs
-index 526be8b..79defb5 100644
+index 526be8b..e8e0132 100644
 --- a/vendor/librqbit/src/session.rs
 +++ b/vendor/librqbit/src/session.rs
-@@ -125,6 +125,7 @@ pub struct Session {
-     reqwest_client: reqwest::Client,
+@@ -122,9 +122,10 @@ pub struct Session {
+     // NanoTorrent seam (see IncomingStreamTransform): wraps accepted streams
+     // before the handshake is read. None = upstream behavior.
+     incoming_transform: Option<Arc<dyn IncomingStreamTransform>>,
+-    reqwest_client: reqwest::Client,
++    http_client: tracker_comms::http::Client,
      udp_tracker_client: UdpTrackerClient,
      disable_trackers: bool,
 +    proxied: bool,
  
      // Lifecycle management
      cancellation_token: CancellationToken,
-@@ -741,6 +742,14 @@ impl Session {
+@@ -179,40 +180,44 @@ fn is_bare_info_hash(s: &str) -> bool {
+ }
+ 
+ async fn torrent_from_url(
+-    reqwest_client: &reqwest::Client,
++    http_client: &tracker_comms::http::Client,
+     url: &str,
+ ) -> anyhow::Result<ParsedTorrentFile> {
+-    let response = reqwest_client
+-        .get(url)
+-        .send()
++    let parsed = url::Url::parse(url).context("invalid torrent URL")?;
++    let response = http_client
++        .get(&parsed)
+         .await
+         .context("error downloading torrent metadata")?;
+-    if !response.status().is_success() {
+-        bail!("GET {} returned {}", url, response.status())
++    if !response.is_success() {
++        bail!("GET {} returned HTTP {}", url, response.status)
+     }
+-    let b = response
+-        .bytes()
+-        .await
+-        .with_context(|| format!("error reading response body from {url}"))?;
+-    torrent_from_bytes(b).context("error decoding torrent")
++    torrent_from_bytes(Bytes::from(response.body)).context("error decoding torrent")
+ }
+ 
+ fn compute_only_files_regex<ByteBuf: AsRef<[u8]>>(
+     torrent: &ValidatedTorrentMetaV1Info<ByteBuf>,
+     filename_re: &str,
+ ) -> anyhow::Result<Vec<usize>> {
+-    let filename_re = regex::Regex::new(filename_re).context("filename regex is incorrect")?;
+-    let mut only_files = Vec::new();
+-    for (idx, fd) in torrent.iter_file_details().enumerate() {
+-        let full_path = fd.filename.to_pathbuf();
+-        if filename_re.is_match(full_path.to_str().unwrap()) {
+-            only_files.push(idx);
++    #[cfg(feature = "http-api")]
++    {
++        let filename_re = regex::Regex::new(filename_re).context("filename regex is incorrect")?;
++        let mut only_files = Vec::new();
++        for (idx, fd) in torrent.iter_file_details().enumerate() {
++            let full_path = fd.filename.to_pathbuf();
++            if filename_re.is_match(full_path.to_str().unwrap()) {
++                only_files.push(idx);
++            }
+         }
++        if only_files.is_empty() {
++            bail!("none of the filenames match the given regex")
++        }
++        return Ok(only_files);
+     }
+-    if only_files.is_empty() {
+-        bail!("none of the filenames match the given regex")
++    #[cfg(not(feature = "http-api"))]
++    {
++        let _ = (torrent, filename_re);
++        bail!("only_files_regex is disabled in this build")
+     }
+-    Ok(only_files)
+ }
+ 
+ fn compute_only_files(
+@@ -741,6 +746,14 @@ impl Session {
                  None => None,
              };
  
@@ -70,7 +906,7 @@ index 526be8b..79defb5 100644
              let listen_result = if let Some(listen_opts) = opts.listen.take() {
                  Some(
                      listen_opts
-@@ -848,7 +857,7 @@ impl Session {
+@@ -848,7 +861,7 @@ impl Session {
              let proxy_config = match proxy_url {
                  Some(pu) if opts.proxy_peers => Some(
                      SocksProxyConfig::parse(pu)
@@ -79,19 +915,85 @@ index 526be8b..79defb5 100644
                  ),
                  _ => None,
              };
-@@ -882,6 +891,11 @@ impl Session {
-                     b
-                 };
+@@ -857,35 +870,25 @@ impl Session {
+                 .client_name_and_version
+                 .unwrap_or_else(|| crate::client_name_and_version().to_owned());
  
+-            let reqwest_client = {
++            let http_client = {
+                 // NanoTorrent: HTTP tracker announces use the proxy only when
+                 // opted in; proxy_hostnames switches to socks5h so the proxy
+                 // resolves tracker DNS rather than this machine.
+-                let builder = if let Some(proxy_url) =
+-                    proxy_url.filter(|_| opts.proxy_trackers)
+-                {
+-                    let proxy_url = if opts.proxy_hostnames {
+-                        proxy_url.replacen("socks5://", "socks5h://", 1)
+-                    } else {
+-                        proxy_url.clone()
+-                    };
+-                    let proxy = reqwest::Proxy::all(&proxy_url)
+-                        .context("error creating socks5 proxy for HTTP")?;
+-                    reqwest::Client::builder().proxy(proxy)
+-                } else {
+-                    #[allow(unused_mut)]
+-                    let mut b = reqwest::Client::builder();
+-                    #[cfg(not(windows))]
+-                    if let Some(bd) = opts.bind_device_name.as_ref() {
+-                        b = b.interface(bd);
+-                    }
+-                    b
++                let http_proxy = match proxy_url.filter(|_| opts.proxy_trackers) {
++                    Some(pu) => Some(
++                        tracker_comms::http::Proxy::parse(pu, opts.proxy_hostnames)
++                            .context("invalid proxy configuration for HTTP")?,
++                    ),
++                    None => None,
+                 };
+-
+-                builder
+-                    .user_agent(&client_name_and_version)
+-                    .build()
+-                    .context("error building HTTP(S) client")?
 +                #[cfg(windows)]
-+                let builder = match bind_device.as_ref() {
-+                    Some(dev) => builder.local_address(dev.bind_ip(false).context("interface lacks IPv4")?),
-+                    None => builder,
++                let local_ip = match bind_device.as_ref() {
++                    Some(dev) => Some(dev.bind_ip(false).context("interface lacks IPv4")?),
++                    None => None,
 +                };
-                 builder
-                     .user_agent(&client_name_and_version)
-                     .build()
-@@ -974,6 +988,7 @@ impl Session {
++                #[cfg(not(windows))]
++                let local_ip = None;
++                tracker_comms::http::Client::new(http_proxy, local_ip, &client_name_and_version)
+             };
+ 
+             let stream_connector = Arc::new(
+@@ -903,7 +906,7 @@ impl Session {
+ 
+             let blocklist = if let Some(blocklist_url) = opts.blocklist_url {
+                 info!(url = blocklist_url, "loading p2p blocklist");
+-                let bl = IpRanges::load_from_url(&reqwest_client, &blocklist_url)
++                let bl = IpRanges::load_from_url(&http_client, &blocklist_url)
+                     .await
+                     .with_context(|| format!("error reading blocklist from {blocklist_url}"))?;
+                 info!(len = bl.len(), "loaded blocklist");
+@@ -914,7 +917,7 @@ impl Session {
+ 
+             let allowlist = if let Some(allowlist_url) = opts.allowlist_url {
+                 info!(url = allowlist_url, "loading p2p allowlist");
+-                let al = IpRanges::load_from_url(&reqwest_client, &allowlist_url)
++                let al = IpRanges::load_from_url(&http_client, &allowlist_url)
+                     .await
+                     .with_context(|| format!("error reading allowlist from {allowlist_url}"))?;
+                 info!(len = al.len(), "loaded allowlist");
+@@ -957,7 +960,7 @@ impl Session {
+                 announce_port: listen_result.as_ref().and_then(|l| l.announce_port),
+                 listen_addr: listen_result.as_ref().map(|l| l.addr),
+                 default_storage_factory: opts.default_storage_factory,
+-                reqwest_client,
++                http_client,
+                 connector: stream_connector,
+                 incoming_transform: opts.incoming_transform,
+                 disable_pex: opts.disable_pex,
+@@ -974,6 +977,7 @@ impl Session {
                  ipv4_only: opts.ipv4_only,
                  trackers: opts.trackers,
                  disable_trackers: opts.disable_trackers,
@@ -99,7 +1001,25 @@ index 526be8b..79defb5 100644
                  peer_limit: opts.peer_limit,
                  client_name_and_version,
                  torrent_bytes_hook: opts.torrent_bytes_hook,
-@@ -2011,13 +2026,16 @@ impl Session {
+@@ -1239,7 +1243,7 @@ impl Session {
+         port: u16,
+         bind_device: Option<BindDevice>,
+     ) -> anyhow::Result<()> {
+-        let pf = librqbit_upnp::UpnpPortForwarder::new(vec![port], None, bind_device)?;
++        let pf = crate::upnp::UpnpPortForwarder::new(vec![port], bind_device)?;
+         pf.run_forever().await
+     }
+ 
+@@ -1349,7 +1353,7 @@ impl Session {
+                         AddTorrent::Url(url)
+                             if url.starts_with("http://") || url.starts_with("https://") =>
+                         {
+-                            torrent_from_url(&self.reqwest_client, &url).await?
++                            torrent_from_url(&self.http_client, &url).await?
+                         }
+                         AddTorrent::Url(url) => {
+                             bail!(
+@@ -2011,13 +2015,16 @@ impl Session {
              trackers.clear();
          }
  
@@ -117,6 +1037,15 @@ index 526be8b..79defb5 100644
              trackers.extend(self.trackers.iter().cloned());
          }
  
+@@ -2060,7 +2067,7 @@ impl Session {
+             Box::new(tracker_rx_stats),
+             force_tracker_interval,
+             self.announce_port().unwrap_or(4240),
+-            self.reqwest_client.clone(),
++            self.http_client.clone(),
+             self.udp_tracker_client.clone(),
+             tracker_stats,
+         )
 diff --git a/vendor/librqbit/src/stream_connect.rs b/vendor/librqbit/src/stream_connect.rs
 index 8bc15ac..caf7ce2 100644
 --- a/vendor/librqbit/src/stream_connect.rs
@@ -279,3 +1208,266 @@ index 991747b..616da3f 100644
  
          if !self
              .state
+diff --git a/vendor/librqbit/src/upnp.rs b/vendor/librqbit/src/upnp.rs
+new file mode 100644
+index 0000000..43291b5
+--- /dev/null
++++ b/vendor/librqbit/src/upnp.rs
+@@ -0,0 +1,257 @@
++//! Lightweight UPnP IGD port forwarder reusing tracker_comms::http (no reqwest/quick-xml/httparse/bstr).
++
++use std::collections::HashSet;
++use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4};
++use std::time::Duration;
++
++use anyhow::{Context, bail};
++use futures::{StreamExt, TryFutureExt, stream::FuturesUnordered};
++use librqbit_dualstack_sockets::{BindDevice, UdpSocket};
++use network_interface::{NetworkInterface, NetworkInterfaceConfig};
++use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
++use tracing::{Instrument, debug, debug_span, warn};
++use url::Url;
++
++const SERVICE_TYPE_WAN_IP: &str = "urn:schemas-upnp-org:service:WANIPConnection:1";
++const SSDP_MULTICAST_IP: SocketAddr =
++    SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::new(239, 255, 255, 250), 1900));
++
++struct DiscoverResponse {
++    received_from: SocketAddr,
++    location: Url,
++}
++
++fn parse_ssdp_response(buf: &[u8], received_from: SocketAddr) -> anyhow::Result<DiscoverResponse> {
++    let text = std::str::from_utf8(buf).context("bad utf-8 in SSDP response")?;
++    let mut lines = text.split("\r\n");
++    let status = lines.next().context("empty SSDP response")?;
++    if status.split_whitespace().nth(1) != Some("200") {
++        bail!("unexpected SSDP status: {status}");
++    }
++    let location = lines
++        .filter_map(|l| l.split_once(':'))
++        .find(|(k, _)| k.trim().eq_ignore_ascii_case("location"))
++        .map(|(_, v)| v.trim())
++        .context("missing location header")?;
++    Ok(DiscoverResponse {
++        received_from,
++        location: Url::parse(location).with_context(|| format!("invalid location {location}"))?,
++    })
++}
++
++fn extract_tag<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
++    let open = format!("<{tag}");
++    let close = format!("</{tag}>");
++    let start = xml.find(&open)?;
++    let after_name = &xml[start + open.len()..];
++    let gt = after_name.find('>')?;
++    let inner = &after_name[gt + 1..];
++    let end = inner.find(&close)?;
++    Some(inner[..end].trim())
++}
++
++fn parse_wan_control_urls(xml: &str, base: &Url) -> Vec<Url> {
++    let mut out = Vec::new();
++    let mut rest = xml;
++    while let Some(pos) = rest.find("<service>") {
++        let block_start = &rest[pos + "<service>".len()..];
++        let Some(end) = block_start.find("</service>") else { break };
++        let block = &block_start[..end];
++        rest = &block_start[end + "</service>".len()..];
++        if extract_tag(block, "serviceType") == Some(SERVICE_TYPE_WAN_IP) {
++            if let Some(ctrl) = extract_tag(block, "controlURL") {
++                if let Ok(url) = base.join(ctrl) {
++                    out.push(url);
++                }
++            }
++        }
++    }
++    out
++}
++
++fn local_ip_for(dest: SocketAddr, interfaces: &[NetworkInterface]) -> anyhow::Result<IpAddr> {
++    let masked_v4 = |ip: Ipv4Addr, m: Ipv4Addr| ip.to_bits() & m.to_bits();
++    let masked_v6 = |ip: Ipv6Addr, m: Ipv6Addr| ip.to_bits() & m.to_bits();
++    for iface in interfaces {
++        for addr in &iface.addr {
++            match (dest, addr.ip(), addr.netmask()) {
++                (l, a, _) if l.ip() == a => return Ok(a),
++                (SocketAddr::V4(l), IpAddr::V4(a), Some(IpAddr::V4(m)))
++                    if masked_v4(*l.ip(), m) == masked_v4(a, m) =>
++                {
++                    return Ok(addr.ip());
++                }
++                (SocketAddr::V6(l), IpAddr::V6(a), _)
++                    if l.ip().is_unicast_link_local()
++                        && l.scope_id() > 0
++                        && a.is_unicast_link_local()
++                        && l.scope_id() == iface.index =>
++                {
++                    return Ok(addr.ip());
++                }
++                (SocketAddr::V6(l), IpAddr::V6(a), Some(IpAddr::V6(m)))
++                    if masked_v6(*l.ip(), m) == masked_v6(a, m) =>
++                {
++                    return Ok(addr.ip());
++                }
++                (SocketAddr::V6(_), IpAddr::V6(_), None) => return Ok(addr.ip()),
++                _ => continue,
++            }
++        }
++    }
++    bail!("couldn't find a local ip address")
++}
++
++async fn forward_port(control_url: Url, local_ip: IpAddr, port: u16, lease: Duration) -> anyhow::Result<()> {
++    let body = format!(
++        "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" \
++        s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>\
++        <u:AddPortMapping xmlns:u=\"{SERVICE_TYPE_WAN_IP}\">\
++        <NewRemoteHost></NewRemoteHost><NewExternalPort>{port}</NewExternalPort>\
++        <NewProtocol>TCP</NewProtocol><NewInternalPort>{port}</NewInternalPort>\
++        <NewInternalClient>{local_ip}</NewInternalClient><NewEnabled>1</NewEnabled>\
++        <NewPortMappingDescription>Zenith UPnP</NewPortMappingDescription>\
++        <NewLeaseDuration>{}</NewLeaseDuration></u:AddPortMapping></s:Body></s:Envelope>",
++        lease.as_secs()
++    );
++    let action = format!("\"{SERVICE_TYPE_WAN_IP}#AddPortMapping\"");
++    let client = tracker_comms::http::Client::new(None, None, "Zenith-UPnP");
++    let resp = client
++        .request("POST", &control_url, &[("Content-Type", "text/xml"), ("SOAPAction", &action)], Some(body.as_bytes()))
++        .await
++        .context("error sending UPnP AddPortMapping")?;
++    if !resp.is_success() {
++        bail!("failed port forwarding: HTTP {}", resp.status);
++    }
++    debug!(%local_ip, port, "successfully port forwarded");
++    Ok(())
++}
++
++pub struct UpnpPortForwarder {
++    ports: Vec<u16>,
++    bind_device: Option<BindDevice>,
++}
++
++impl UpnpPortForwarder {
++    pub fn new(ports: Vec<u16>, bind_device: Option<BindDevice>) -> anyhow::Result<Self> {
++        if ports.is_empty() {
++            bail!("empty ports");
++        }
++        Ok(Self { ports, bind_device })
++    }
++
++    async fn discover_once(&self, tx: &UnboundedSender<DiscoverResponse>) -> anyhow::Result<()> {
++        let socket = UdpSocket::bind_udp(
++            (Ipv4Addr::UNSPECIFIED, 0).into(),
++            librqbit_dualstack_sockets::BindOpts {
++                device: self.bind_device.as_ref(),
++                ..Default::default()
++            },
++        )?;
++        let msg = format!(
++            "M-SEARCH * HTTP/1.1\r\nHost: 239.255.255.250:1900\r\nMan: \"ssdp:discover\"\r\nMX: 3\r\nST: {SERVICE_TYPE_WAN_IP}\r\n\r\n"
++        );
++        socket.send_to(msg.as_bytes(), SSDP_MULTICAST_IP).await?;
++        let mut buf = [0u8; 2048];
++        let timeout = tokio::time::sleep(Duration::from_secs(10));
++        tokio::pin!(timeout);
++        loop {
++            tokio::select! {
++                _ = &mut timeout => break,
++                Ok((len, addr)) = socket.recv_from(&mut buf) => {
++                    if let Ok(r) = parse_ssdp_response(&buf[..len], addr) {
++                        let _ = tx.send(r);
++                    }
++                }
++            }
++        }
++        Ok(())
++    }
++
++    async fn discovery(&self, tx: UnboundedSender<DiscoverResponse>) {
++        let mut interval = tokio::time::interval(Duration::from_secs(60));
++        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
++        loop {
++            interval.tick().await;
++            if let Err(e) = self.discover_once(&tx).await {
++                warn!("failed to run SSDP/UPNP discovery: {e:#}");
++            }
++        }
++    }
++
++    async fn parse_endpoint(r: DiscoverResponse) -> anyhow::Result<(Vec<Url>, IpAddr)> {
++        let client = tracker_comms::http::Client::new(None, None, "Zenith-UPnP");
++        let resp = client.get(&r.location).await.context("failed to fetch UPnP description")?;
++        if !resp.is_success() {
++            bail!("UPnP description returned HTTP {}", resp.status);
++        }
++        let xml = std::str::from_utf8(&resp.body).context("bad utf-8 in UPnP XML")?;
++        let urls = parse_wan_control_urls(xml, &r.location);
++        let nics = NetworkInterface::show().context("error listing network interfaces")?;
++        let ip = local_ip_for(r.received_from, &nics)?;
++        Ok((urls, ip))
++    }
++
++    pub async fn run_forever(self) -> ! {
++        let (tx, mut rx) = unbounded_channel();
++        let discovery = self.discovery(tx);
++        let mut seen = HashSet::<Url>::new();
++        let mut endpoints = FuturesUnordered::new();
++        let mut managers = FuturesUnordered::new();
++        tokio::pin!(discovery);
++        loop {
++            tokio::select! {
++                _ = &mut discovery => {},
++                Some(r) = rx.recv() => {
++                    let loc = r.location.clone();
++                    endpoints.push(
++                        Self::parse_endpoint(r)
++                            .map_err(|e| { debug!("UPnP endpoint error: {e:#}"); e })
++                            .instrument(debug_span!("parse_endpoint", location = %loc)),
++                    );
++                },
++                Some(Ok((urls, ip))) = endpoints.next(), if !endpoints.is_empty() => {
++                    for url in urls {
++                        if seen.insert(url.clone()) {
++                            let ports = self.ports.clone();
++                            managers.push(async move {
++                                futures::future::join_all(
++                                    ports.into_iter().map(|p| manage_port(url.clone(), ip, p))
++                                ).await;
++                            });
++                        }
++                    }
++                },
++                _ = managers.next(), if !managers.is_empty() => {},
++            }
++        }
++    }
++}
++
++async fn manage_port(control_url: Url, local_ip: IpAddr, port: u16) -> ! {
++    let lease = Duration::from_secs(60);
++    let mut interval = tokio::time::interval(lease / 2);
++    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
++    loop {
++        interval.tick().await;
++        if let Err(e) = forward_port(control_url.clone(), local_ip, port, lease).await {
++            warn!("failed to forward port: {e:#}");
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn parses_ssdp_and_wan_control_url() {
++        let raw = b"HTTP/1.1 200 OK\r\nLOCATION: http://192.168.1.1:5000/desc.xml\r\n\r\n";
++        let r = parse_ssdp_response(raw, "192.168.1.1:1900".parse().unwrap()).unwrap();
++        assert_eq!(r.location.as_str(), "http://192.168.1.1:5000/desc.xml");
++        let xml = "<root><service><serviceType>urn:schemas-upnp-org:service:Layer3Forwarding:1</serviceType><controlURL>/other</controlURL></service><service><serviceType>urn:schemas-upnp-org:service:WANIPConnection:1</serviceType><controlURL>/ctl/IPConn</controlURL></service></root>";
++        let urls = parse_wan_control_urls(xml, &r.location);
++        assert_eq!(urls.len(), 1);
++        assert_eq!(urls[0].as_str(), "http://192.168.1.1:5000/ctl/IPConn");
++    }
++}

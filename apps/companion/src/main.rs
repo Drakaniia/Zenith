@@ -33,6 +33,7 @@ struct Envelope {
 enum Request {
     Ping,
     Subscribe,
+    InstallMediaTools,
     ProbeMedia {
         url: String,
         #[serde(default)]
@@ -244,6 +245,15 @@ fn handle(req: Request, jobs: &Arc<JobManager>, default_dir: &Arc<Mutex<PathBuf>
             download_dir: Some(active_dir().display().to_string()),
             jobs: Some(jobs.list()),
             ..Default::default()
+        },
+        Request::InstallMediaTools => match tools::install_media_tools(&|_| {}) {
+            Ok((yt_dlp, ffmpeg)) => Response {
+                ok: true,
+                yt_dlp: Some(yt_dlp),
+                ffmpeg: Some(ffmpeg),
+                ..Default::default()
+            },
+            Err(e) => err_resp(e),
         },
         Request::SetConfig { max_concurrent, download_dir } => {
             if let Some(n) = max_concurrent {
@@ -484,8 +494,38 @@ fn main() -> io::Result<()> {
                         let _ = send_json(&push_writer, &ev);
                     }));
                 }
-                // Run probing on a worker thread when req_id is present so concurrent list/cancel stays snappy.
-                if let (Some(rid), Request::ProbeUrl { .. }) = (&req_id, &env.req) {
+                // Run probing and media-tool downloads on worker threads when req_id is present.
+                if let (Some(rid), Request::InstallMediaTools) = (&req_id, &env.req) {
+                    let rid = rid.clone();
+                    let w = Arc::clone(&writer);
+                    std::thread::spawn(move || {
+                        let pw = Arc::clone(&w);
+                        let resp = match tools::install_media_tools(&|msg| {
+                            let ev = Response {
+                                ok: true,
+                                event: Some("tools_progress"),
+                                message: Some(msg.to_string()),
+                                ..Default::default()
+                            };
+                            let _ = send_json(&pw, &ev);
+                        }) {
+                            Ok((yt_dlp, ffmpeg)) => Response {
+                                ok: true,
+                                req_id: Some(rid),
+                                yt_dlp: Some(yt_dlp),
+                                ffmpeg: Some(ffmpeg),
+                                ..Default::default()
+                            },
+                            Err(e) => Response {
+                                ok: false,
+                                req_id: Some(rid),
+                                error: Some(e),
+                                ..Default::default()
+                            },
+                        };
+                        let _ = send_json(&w, &resp);
+                    });
+                } else if let (Some(rid), Request::ProbeUrl { .. }) = (&req_id, &env.req) {
                     let rid = rid.clone();
                     let w = Arc::clone(&writer);
                     let j = Arc::clone(&jobs);

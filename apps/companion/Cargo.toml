@@ -19,12 +19,11 @@ path = "tests/interop/peer.rs"
 anyhow = "1"
 bytes = "1"
 base64 = "0.23"
-chrono = "0.4"
 librqbit-peer-protocol = { version = "=9.1.0", default-features = false }
 percent-encoding = "2"
 sha1 = "0.11"
 sha2 = "0.11"
-tracing = "0.1"
+tracing = { version = "0.1", features = ["release_max_level_off"] }
 getrandom = "0.2"
 librqbit = { version = "9.1", default-features = false, features = ["default-tls"] }
 serde = { version = "1", features = ["derive"] }
@@ -40,6 +39,13 @@ features = [
   "Win32_Security_Cryptography",
   "Win32_UI_Shell",
 ]
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
 
 [patch.crates-io]
 librqbit = { path = "target/nano/vendor/librqbit" }

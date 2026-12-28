@@ -3,11 +3,43 @@
 
 use std::collections::HashMap;
 use std::ffi::OsStr;
-use std::io::Read;
+use std::fs::{self, File};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime};
+
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+
+use super::http;
+
+const MEDIA_TOOLS_MANIFEST: &str = include_str!("../../../desktop/scripts/media-tools/windows-x64.json");
+const MAX_TOOL_BYTES: u64 = 512 * 1024 * 1024;
+
+#[derive(Deserialize)]
+struct Manifest {
+    artifacts: Vec<Artifact>,
+    notices: HashMap<String, Vec<String>>,
+}
+
+#[derive(Deserialize)]
+struct Artifact {
+    url: String,
+    sha256: String,
+    #[serde(rename = "installAs")]
+    install_as: Option<String>,
+    members: Option<Vec<ArchiveMember>>,
+}
+
+#[derive(Deserialize)]
+struct ArchiveMember {
+    name: String,
+    sha256: String,
+    #[serde(rename = "installAs")]
+    install_as: String,
+}
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -188,9 +220,205 @@ pub fn ffmpeg_input<'a>(path: &'a Path, ext: &str, mp4: bool) -> Vec<&'a OsStr> 
     args
 }
 
+fn sha256_file(path: &Path) -> Result<String, String> {
+    let mut f = File::open(path).map_err(|e| e.to_string())?;
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        let n = f.read(&mut buf).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(hasher.finalize().iter().map(|b| format!("{b:02X}")).collect())
+}
+
+fn download_verified(
+    client: &http::Client,
+    url: &str,
+    expected_sha256: &str,
+    dest: &Path,
+    label: &str,
+    progress: &dyn Fn(&str),
+) -> Result<(), String> {
+    let headers = |_: &str| Vec::new();
+    let mut resp = client.get(url, &headers, None, false).map_err(|e| e.to_string())?;
+    if let Some(len) = resp.content_length {
+        if len > MAX_TOOL_BYTES {
+            return Err(format!("{label} exceeded maximum allowed size"));
+        }
+    }
+    let mut file = File::create(dest).map_err(|e| e.to_string())?;
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 64 * 1024];
+    let mut done = 0u64;
+    let mut last_bucket = 999u64;
+    loop {
+        let n = resp.read(&mut buf).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        done = done.saturating_add(n as u64);
+        if done > MAX_TOOL_BYTES {
+            return Err(format!("{label} exceeded maximum allowed size"));
+        }
+        hasher.update(&buf[..n]);
+        file.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+        if let Some(total) = resp.content_length.filter(|&t| t > 0) {
+            let bucket = (done.saturating_mul(100) / total) / 10;
+            if bucket != last_bucket {
+                last_bucket = bucket;
+                progress(&format!("Downloading {label} ({}%)…", (bucket * 10).min(100)));
+            }
+        }
+    }
+    if let Some(total) = resp.content_length {
+        if done < total {
+            return Err(format!("Download of {label} was truncated"));
+        }
+    }
+    let actual: String = hasher.finalize().iter().map(|b| format!("{b:02X}")).collect();
+    if !actual.eq_ignore_ascii_case(expected_sha256) {
+        return Err(format!("SHA256 mismatch for {label}"));
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn extract_zip_member(zip_path: &Path, member_name: &str, dest: &Path) -> Result<(), String> {
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    // Pass paths through env vars so PowerShell never interpolates untrusted strings as code.
+    let mut cmd = Command::new("powershell.exe");
+    cmd.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Add-Type -AssemblyName System.IO.Compression.FileSystem; $a = [IO.Compression.ZipFile]::OpenRead($env:Z_ZIP); try { $e = $a.GetEntry($env:Z_ENTRY); if (-not $e) { exit 2 }; [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $env:Z_DEST, $true) } finally { $a.Dispose() }",
+    ])
+    .env("Z_ZIP", zip_path)
+    .env("Z_ENTRY", member_name)
+    .env("Z_DEST", dest)
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::null())
+    .creation_flags(CREATE_NO_WINDOW);
+    let st = cmd.status().map_err(|e| format!("Failed to extract archive: {e}"))?;
+    if !st.success() {
+        return Err(format!("Failed to extract {member_name} from archive"));
+    }
+    Ok(())
+}
+
+/// Downloads and SHA256-verifies pinned `yt-dlp.exe`, `ffmpeg.exe`, and license notices into
+/// `%LOCALAPPDATA%\Zenith\media-tools\`.
+pub fn install_media_tools(progress: &dyn Fn(&str)) -> Result<(bool, bool), String> {
+    #[cfg(not(windows))]
+    {
+        let _ = progress;
+        return Err("On-demand media tool installation is only supported on Windows".into());
+    }
+    #[cfg(windows)]
+    {
+        let manifest: Manifest = serde_json::from_str(MEDIA_TOOLS_MANIFEST)
+            .map_err(|e| format!("Invalid media-tools manifest: {e}"))?;
+        let local = std::env::var_os("LOCALAPPDATA")
+            .ok_or_else(|| "LOCALAPPDATA is not set".to_string())?;
+        let target = PathBuf::from(local).join("Zenith").join("media-tools");
+        let work = target.with_extension(format!("{}.tmp", std::process::id()));
+        let old = target.with_extension(format!("{}.old", std::process::id()));
+        let _ = fs::remove_dir_all(&work);
+        let _ = fs::remove_dir_all(&old);
+        fs::create_dir_all(work.join("notices")).map_err(|e| e.to_string())?;
+
+        let result = (|| -> Result<(), String> {
+            let client = http::Client::with_policy(
+                "Zenith",
+                Box::new(|u| u.starts_with("https://")),
+            )
+            .map_err(|e| e.to_string())?;
+
+            for (idx, artifact) in manifest.artifacts.iter().enumerate() {
+                if !artifact.url.starts_with("https://") {
+                    return Err("Refusing non-HTTPS media tool URL".into());
+                }
+                let label = artifact
+                    .install_as
+                    .as_deref()
+                    .or_else(|| artifact.url.rsplit('/').next())
+                    .unwrap_or("media tool");
+                if let Some(members) = &artifact.members {
+                    let archive = work.join(format!("artifact-{idx}.zip"));
+                    progress(&format!("Downloading {label}…"));
+                    download_verified(&client, &artifact.url, &artifact.sha256, &archive, label, progress)?;
+                    progress(&format!("Extracting {label}…"));
+                    for m in members {
+                        let dest = work.join(&m.install_as);
+                        extract_zip_member(&archive, &m.name, &dest)?;
+                        let actual = sha256_file(&dest)?;
+                        if !actual.eq_ignore_ascii_case(&m.sha256) {
+                            return Err(format!("SHA256 mismatch for {}", m.name));
+                        }
+                    }
+                    let _ = fs::remove_file(&archive);
+                } else if let Some(install_as) = &artifact.install_as {
+                    let dest = work.join(install_as);
+                    if let Some(parent) = dest.parent() {
+                        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                    }
+                    progress(&format!("Downloading {label}…"));
+                    download_verified(&client, &artifact.url, &artifact.sha256, &dest, label, progress)?;
+                }
+            }
+
+            for (name, lines) in &manifest.notices {
+                fs::write(work.join("notices").join(name), lines.join("\n") + "\n")
+                    .map_err(|e| e.to_string())?;
+            }
+
+            if target.exists() {
+                fs::rename(&target, &old).map_err(|e| e.to_string())?;
+            }
+            if let Err(e) = fs::rename(&work, &target) {
+                if old.exists() && !target.exists() {
+                    let _ = fs::rename(&old, &target);
+                }
+                return Err(e.to_string());
+            }
+            let _ = fs::remove_dir_all(&old);
+            Ok(())
+        })();
+
+        if result.is_err() {
+            let _ = fs::remove_dir_all(&work);
+        }
+        result?;
+        Ok((find_ytdlp().is_some(), find_ffmpeg().is_some()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn embedded_manifest_has_https_urls_and_sha256() {
+        let m: Manifest = serde_json::from_str(MEDIA_TOOLS_MANIFEST).unwrap();
+        assert!(!m.artifacts.is_empty());
+        for a in &m.artifacts {
+            assert!(a.url.starts_with("https://"));
+            assert_eq!(a.sha256.len(), 64);
+            assert!(a.sha256.bytes().all(|b| b.is_ascii_hexdigit()));
+            if let Some(members) = &a.members {
+                for mem in members {
+                    assert_eq!(mem.sha256.len(), 64);
+                    assert!(!mem.install_as.contains(".."));
+                }
+            }
+        }
+    }
 
     #[test]
     fn is_runnable_rejects_broken_or_missing_binary() {
