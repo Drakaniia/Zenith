@@ -53,6 +53,16 @@
   strip.before(header);
   strip.after(footer);
 
+  // Zen-style sidebar: drop Firefox's built-in tool/settings buttons (they live in
+  // sidebar-main's shadow root, so outer CSS can't reach them).
+  if (sidebar.shadowRoot) {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(".buttons-wrapper, #sidebar-tools-and-extensions-splitter { display: none !important; }");
+    sidebar.shadowRoot.adoptedStyleSheets = [...sidebar.shadowRoot.adoptedStyleSheets, sheet];
+  } else {
+    console.warn("[zenith] sidebar-main has no shadow root; tool buttons stay visible");
+  }
+
   const panel = xul("panel");
   panel.id = "zenith-workspace-panel";
   panel.setAttribute("type", "arrow");
