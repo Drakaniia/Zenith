@@ -1,0 +1,205 @@
+diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
+index cf1a2392c5..be1c111a80 100644
+--- a/browser/app/profile/firefox.js
++++ b/browser/app/profile/firefox.js
+@@ -3060,6 +3060,7 @@ pref("browser.migrate.safari.history.limit", 0);
+ // places.frecency.pages.numSampledVisits.
+ pref("browser.migrate.safari.history.visit.limit", 5);
+ pref("browser.migrate.vivaldi.enabled", true);
++pref("browser.migrate.yandex.enabled", true);
+ 
+ pref("browser.migrate.content-modal.import-all.enabled", true);
+ 
+diff --git a/browser/components/migration/ChromeMigrationUtils.sys.mjs b/browser/components/migration/ChromeMigrationUtils.sys.mjs
+index fcf38f7433..aba23d970f 100644
+--- a/browser/components/migration/ChromeMigrationUtils.sys.mjs
++++ b/browser/components/migration/ChromeMigrationUtils.sys.mjs
+@@ -300,6 +300,7 @@ export var ChromeMigrationUtils = {
+         Opera: [["AppData", "Opera Software", "Opera Stable"]],
+         "Opera GX": [["AppData", "Opera Software", "Opera GX Stable"]],
+         Vivaldi: [["LocalAppData", "Vivaldi", "User Data"]],
++        Yandex: [["LocalAppData", "Yandex", "YandexBrowser", "User Data"]],
+       },
+       macosx: {
+         Arc: [["ULibDir", "Application Support", "Arc", "User Data"]],
+diff --git a/browser/components/migration/ChromeProfileMigrator.sys.mjs b/browser/components/migration/ChromeProfileMigrator.sys.mjs
+index ef33fa08ef..7a3973c5ca 100644
+--- a/browser/components/migration/ChromeProfileMigrator.sys.mjs
++++ b/browser/components/migration/ChromeProfileMigrator.sys.mjs
+@@ -24,6 +24,8 @@ ChromeUtils.defineESModuleGetters(lazy, {
+   PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
+   Qihoo360seMigrationUtils:
+     "moz-src:///browser/components/migration/360seMigrationUtils.sys.mjs",
++  YandexMigrationUtils:
++    "moz-src:///browser/components/migration/YandexMigrationUtils.sys.mjs",
+   MigrationWizardConstants:
+     "chrome://browser/content/migration/migration-wizard-constants.mjs",
+ });
+@@ -1533,3 +1535,98 @@ export class ArcProfileMigrator extends ChromeProfileMigrator {
+     };
+   }
+ }
++
++/**
++ * Yandex Browser migrator (Windows). Imports bookmarks (+ favicons), history,
++ * and saved passwords from `Ya Passman Data` / `Ya Passman Data For Account`.
++ */
++export class YandexProfileMigrator extends ChromeProfileMigrator {
++  static get key() {
++    return "yandex";
++  }
++
++  static get displayNameL10nID() {
++    return "migration-wizard-migrator-display-name-yandex";
++  }
++
++  static get brandImage() {
++    return "chrome://browser/content/migration/brands/yandex.png";
++  }
++
++  _chromeUserDataPathSuffix = "Yandex";
++
++  async getResources(aProfile) {
++    if (!(await this.hasPermissions())) {
++      return [];
++    }
++
++    let chromeUserDataPath = await this._getChromeUserDataPathIfExists();
++    if (!chromeUserDataPath) {
++      return [];
++    }
++    let profileFolder = aProfile
++      ? PathUtils.join(chromeUserDataPath, aProfile.id)
++      : chromeUserDataPath;
++    if (!(await IOUtils.exists(profileFolder))) {
++      return [];
++    }
++
++    let possibleResourcePromises = [
++      GetBookmarksResource(profileFolder, this.constructor.key),
++      GetHistoryResource(profileFolder),
++    ];
++    if (AppConstants.platform == "win") {
++      possibleResourcePromises.push(
++        this._GetPasswordsResource(profileFolder, aProfile?.name)
++      );
++    }
++
++    let possibleResources = await Promise.allSettled(possibleResourcePromises);
++    return possibleResources
++      .filter(promise => promise.status == "fulfilled" && promise.value !== null)
++      .map(promise => promise.value);
++  }
++
++  async _GetPasswordsResource(aProfileFolder, aProfileName) {
++    let dbPaths =
++      await lazy.YandexMigrationUtils.getLoginDbPaths(aProfileFolder);
++    if (!dbPaths.length) {
++      return null;
++    }
++
++    let count = await lazy.YandexMigrationUtils.countLogins(
++      dbPaths,
++      MigrationUtils
++    );
++    if (!count) {
++      return null;
++    }
++
++    let suffix = this._chromeUserDataPathSuffix;
++    return {
++      type: MigrationUtils.resourceTypes.PASSWORDS,
++      available: count,
++
++      async migrate(aCallback) {
++        try {
++          let { logins, total, cancelled } =
++            await lazy.YandexMigrationUtils.readAndDecryptLogins(dbPaths, {
++              userDataPathSuffix: suffix,
++              profileName: aProfileName,
++              MigrationUtils,
++              ChromeMigrationUtils: lazy.ChromeMigrationUtils,
++              NetUtil: lazy.NetUtil,
++            });
++          this.available = total;
++          if (logins.length) {
++            await MigrationUtils.insertLoginsWrapper(logins);
++          }
++          aCallback(!cancelled && (logins.length > 0 || total === 0));
++        } catch (ex) {
++          console.error("[zenith] Yandex password migration failed:", ex);
++          aCallback(false);
++        }
++      },
++    };
++  }
++}
+diff --git a/browser/components/migration/MigrationUtils.sys.mjs b/browser/components/migration/MigrationUtils.sys.mjs
+index de0a21244a..04a38f63d0 100644
+--- a/browser/components/migration/MigrationUtils.sys.mjs
++++ b/browser/components/migration/MigrationUtils.sys.mjs
+@@ -133,6 +133,11 @@ const MIGRATOR_MODULES = Object.freeze({
+       "moz-src:///browser/components/migration/ChromeProfileMigrator.sys.mjs",
+     platforms: ["linux", "macosx", "win"],
+   },
++  YandexProfileMigrator: {
++    moduleURI:
++      "moz-src:///browser/components/migration/ChromeProfileMigrator.sys.mjs",
++    platforms: ["win"],
++  },
+   OperaGXProfileMigrator: {
+     moduleURI:
+       "moz-src:///browser/components/migration/ChromeProfileMigrator.sys.mjs",
+@@ -538,6 +543,8 @@ class MigrationUtils {
+       Nightly: AppConstants.MOZ_APP_NAME,
+       Opera: "opera",
+       Vivaldi: "vivaldi",
++      Yandex: "yandex",
++      "Yandex Browser": "yandex",
+       "Opera GX": "opera-gx",
+       "Brave Web Browser": "brave", // Windows, Linux
+       Brave: "brave", // OS X
+@@ -1293,6 +1300,7 @@ class MigrationUtils {
+     "opera-gx": 14,
+     vivaldi: 13,
+     arc: 15,
++    yandex: 16,
+   });
+ 
+   getSourceIdForTelemetry(sourceName) {
+diff --git a/browser/components/migration/jar.mn b/browser/components/migration/jar.mn
+index 553daeb0b4..fef1075c34 100644
+--- a/browser/components/migration/jar.mn
++++ b/browser/components/migration/jar.mn
+@@ -10,6 +10,7 @@ browser.jar:
+    content/browser/migration/migration-wizard-constants.mjs   (content/migration-wizard-constants.mjs)
+ #ifdef XP_WIN
+    content/browser/migration/brands/360.png                   (content/brands/360.png)
++   content/browser/migration/brands/yandex.png                (content/brands/yandex.png)
+ #endif
+ 
+ #if defined(XP_MACOSX) || defined(XP_WIN)
+diff --git a/browser/components/migration/moz.build b/browser/components/migration/moz.build
+index d7f47fc56b..18ece53906 100644
+--- a/browser/components/migration/moz.build
++++ b/browser/components/migration/moz.build
+@@ -45,6 +45,7 @@ if CONFIG["OS_ARCH"] == "WINNT":
+         "EdgeProfileMigrator.sys.mjs",
+         "ESEDBReader.sys.mjs",
+         "MSMigrationUtils.sys.mjs",
++        "YandexMigrationUtils.sys.mjs",
+     ]
+ 
+     SOURCE_HEADERS += [
+diff --git a/browser/locales/en-US/browser/migrationWizard.ftl b/browser/locales/en-US/browser/migrationWizard.ftl
+index 205971b21b..0548d1c927 100644
+--- a/browser/locales/en-US/browser/migrationWizard.ftl
++++ b/browser/locales/en-US/browser/migrationWizard.ftl
+@@ -46,6 +46,7 @@ migration-wizard-migrator-display-name-opera = Opera
+ migration-wizard-migrator-display-name-opera-gx = Opera GX
+ migration-wizard-migrator-display-name-safari = Safari
+ migration-wizard-migrator-display-name-vivaldi = Vivaldi
++migration-wizard-migrator-display-name-yandex = Yandex Browser
+ 
+ migration-source-name-ie = Internet Explorer
+ migration-source-name-edge = Microsoft Edge
