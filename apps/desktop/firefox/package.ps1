@@ -1,5 +1,8 @@
-# Packages Zenith Firefox Artifact Build with bundled zenith-helper and pinned media tools.
-#   powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1
+# Packages Zenith Firefox (artifact or full -Release) with bundled zenith-helper and pinned media tools.
+#   powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1 [-Release]
+param(
+  [switch]$Release
+)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -9,7 +12,7 @@ $repoRoot = Resolve-Path (Join-Path $firefoxDir '..\..\..')
 & cargo build --release --manifest-path (Join-Path $repoRoot 'apps\companion\Cargo.toml')
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-& (Join-Path $firefoxDir 'build.ps1')
+& (Join-Path $firefoxDir 'build.ps1') -Release:$Release
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $distDir = Join-Path $repoRoot 'apps\desktop\engine\obj-zenith\dist'
@@ -21,12 +24,18 @@ if (-not (Test-Path -LiteralPath $stagedHelper -PathType Leaf)) {
 
 & (Join-Path $repoRoot 'apps\desktop\scripts\media-tools\stage.ps1') -StageRoot $distBin
 
-& (Join-Path $firefoxDir 'run-mach.ps1') package
+if ($Release) {
+  & (Join-Path $firefoxDir 'run-mach.ps1') -Release package
+} else {
+  & (Join-Path $firefoxDir 'run-mach.ps1') package
+}
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-# Also patch any generated installer executables (setup.exe, setup-stub.exe, dist/install/sea/*.exe).
-$seaDir = Join-Path $distDir 'install\sea'
-& (Join-Path $firefoxDir 'patch-icons.ps1') -SeaDir $seaDir
+if (-not $Release) {
+  # Also patch any generated installer executables (setup.exe, setup-stub.exe, dist/install/sea/*.exe).
+  $seaDir = Join-Path $distDir 'install\sea'
+  & (Join-Path $firefoxDir 'patch-icons.ps1') -SeaDir $seaDir
+}
 
 # Never ship a loose zenith-helper.exe alongside the package; it is bundled inside the archive.
 Remove-Item -LiteralPath (Join-Path $distDir 'zenith-helper.exe') -Force -ErrorAction SilentlyContinue

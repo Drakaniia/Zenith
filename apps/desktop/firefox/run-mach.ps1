@@ -1,6 +1,7 @@
 # Runs a ./mach command inside MozillaBuild against apps/desktop/engine.
-#   powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/run-mach.ps1 build
+#   powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/run-mach.ps1 [-Release] build
 param(
+  [switch]$Release,
   [Parameter(ValueFromRemainingArguments = $true)]
   [string[]]$MachArgs
 )
@@ -18,7 +19,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $engineDir 'mach'))) {
   throw "Firefox source not found at $engineDir. Run bootstrap.ps1 first."
 }
 
-$mozconfig = (Resolve-Path (Join-Path $PSScriptRoot 'mozconfig')).Path
+$mozconfigFile = if ($Release) { 'mozconfig.release' } else { 'mozconfig' }
+$mozconfig = (Resolve-Path (Join-Path $PSScriptRoot $mozconfigFile)).Path
 $env:MOZILLABUILD = $mozBuild
 $env:MOZCONFIG = $mozconfig
 $env:MSYSTEM = 'MINGW64'

@@ -44,6 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       IS_PREVIEW: ${{ contains(github.event.inputs.tag || github.ref_name, '-') }}
@@ -70,3 +71,10 @@ jobs:
             args+=(--prerelease)
           fi
           gh "${args[@]}"
+
+      - name: Refresh GitHub Pages update.xml feed (stable releases)
+        if: ${{ !contains(github.event.inputs.tag || github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run docs.yml --ref main

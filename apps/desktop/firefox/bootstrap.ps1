@@ -1,7 +1,8 @@
 # Clones pinned Mozilla Firefox release source (shallow) and syncs Zenith's overlay.
-#   powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 [-Branch release]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 [-Branch release] [-Release]
 param(
-  [string]$Branch = 'release'
+  [string]$Branch = 'release',
+  [switch]$Release
 )
 $ErrorActionPreference = 'Stop'
 
@@ -17,7 +18,15 @@ if (-not (Test-Path -LiteralPath (Join-Path $engineDir 'mach'))) {
 
 & (Join-Path $firefoxDir 'sync-overlay.ps1')
 
-if (-not (Test-Path -LiteralPath "$env:USERPROFILE\.mozbuild\mozmake\mozmake.exe")) {
+if ($Release) {
+  $primaryDer = Join-Path $firefoxDir 'src\toolkit\mozapps\update\updater\release_primary.der'
+  if (-not (Test-Path -LiteralPath $primaryDer)) {
+    throw "Missing MAR public cert at $primaryDer. Run scripts/generate-mar-keys.ps1 and commit the *.der files first."
+  }
+  Write-Output "Bootstrapping Mozilla full C++ build toolchains..."
+  & (Join-Path $firefoxDir 'run-mach.ps1') -Release --no-interactive bootstrap --application-choice=browser --no-system-changes
+  if ($LASTEXITCODE -ne 0) { throw "mach bootstrap failed ($LASTEXITCODE)" }
+} elseif (-not (Test-Path -LiteralPath "$env:USERPROFILE\.mozbuild\mozmake\mozmake.exe")) {
   Write-Output "Bootstrapping Mozilla artifact build toolchains..."
   & (Join-Path $firefoxDir 'run-mach.ps1') --no-interactive bootstrap --application-choice=browser_artifact_mode --no-system-changes
   if ($LASTEXITCODE -ne 0) { throw "mach bootstrap failed ($LASTEXITCODE)" }

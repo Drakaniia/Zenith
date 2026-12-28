@@ -37,6 +37,15 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build the docs site
         run: pnpm docs:build
+      - name: Include latest signed MAR update.xml feed
+        run: |
+          mkdir -p apps/docs/dist/updates/win64
+          if curl -fsSL -o apps/docs/dist/updates/win64/update.xml "https://github.com/${{ github.repository }}/releases/latest/download/update.xml"; then
+            echo "Included update.xml from latest release."
+          else
+            rm -f apps/docs/dist/updates/win64/update.xml
+            echo "No published update.xml yet; skipping."
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/docs/dist

@@ -20,7 +20,7 @@ jobs:
   build-windows:
     name: Windows Firefox Release Build (x64)
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,13 +46,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: apps/desktop/engine
-          key: firefox-engine-${{ runner.os }}-${{ inputs.firefox-branch }}-${{ hashFiles('apps/desktop/firefox/mozconfig') }}
+          key: firefox-engine-${{ runner.os }}-${{ inputs.firefox-branch }}-${{ hashFiles('apps/desktop/firefox/mozconfig.release') }}
 
       - name: Cache mozbuild toolchain
         uses: actions/cache@v4
         with:
           path: ~/.mozbuild
-          key: mozbuild-${{ runner.os }}-${{ hashFiles('apps/desktop/firefox/mozconfig') }}
+          key: mozbuild-${{ runner.os }}-${{ hashFiles('apps/desktop/firefox/mozconfig.release') }}
           restore-keys: |
             mozbuild-${{ runner.os }}-
 
@@ -69,15 +69,49 @@ jobs:
             throw 'MozillaBuild installation failed: C:\mozilla-build\msys2\usr\bin\bash.exe not found'
           }
 
-      - name: Bootstrap Firefox source and overlay
+      - name: Bootstrap Firefox source and overlay (full C++ release build)
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 -Branch '${{ inputs.firefox-branch }}'
+          powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/bootstrap.ps1 -Branch '${{ inputs.firefox-branch }}' -Release
 
       - name: Build and package Zenith Firefox
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1
+          powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1 -Release
+
+      - name: Build, sign, and verify MAR archive (stable releases)
+        if: ${{ !contains(inputs.tag, '-') }}
+        shell: pwsh
+        env:
+          MAR_SIGNING_KEY_DB_B64: ${{ secrets.MAR_SIGNING_KEY_DB_B64 }}
+          MAR_SIGNING_KEY_NAME: ${{ secrets.MAR_SIGNING_KEY_NAME }}
+          MAR_SIGNING_PASSWORD: ${{ secrets.MAR_SIGNING_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:MAR_SIGNING_KEY_DB_B64 -or -not $env:MAR_SIGNING_KEY_NAME) {
+            throw 'MAR_SIGNING_KEY_DB_B64 and MAR_SIGNING_KEY_NAME secrets are required for signed MAR releases.'
+          }
+          $version = '${{ inputs.tag }}' -replace '^v', ''
+          $dbZip = Join-Path $env:RUNNER_TEMP 'zenith-mar-nssdb.zip'
+          $dbDir = Join-Path $env:RUNNER_TEMP 'zenith-mar-nssdb'
+          try {
+            [System.IO.File]::WriteAllBytes($dbZip, [Convert]::FromBase64String($env:MAR_SIGNING_KEY_DB_B64.Trim()))
+            Remove-Item -LiteralPath $dbDir -Recurse -Force -ErrorAction SilentlyContinue
+            Expand-Archive -LiteralPath $dbZip -DestinationPath $dbDir -Force
+            powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/build-mar.ps1 `
+              -Version $version -NssDbDir $dbDir -CertName $env:MAR_SIGNING_KEY_NAME -NssPassword $env:MAR_SIGNING_PASSWORD
+            $marFile = "apps/desktop/engine/obj-zenith/dist/zenith-$version.en-US.win64.complete.mar"
+            $marUrl = "https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/zenith-$version.en-US.win64.complete.mar"
+            node scripts/mar-update.mjs `
+              --mar $marFile `
+              --app-ini apps/desktop/engine/obj-zenith/dist/firefox/application.ini `
+              --url $marUrl `
+              --display-version $version `
+              --details-url "https://github.com/${{ github.repository }}/releases/tag/${{ inputs.tag }}" `
+              --out apps/desktop/engine/obj-zenith/dist/update.xml
+          } finally {
+            Remove-Item -LiteralPath $dbZip, $dbDir -Recurse -Force -ErrorAction SilentlyContinue
+          }
 
       - name: Upload packaged release artifacts
         uses: actions/upload-artifact@v4
@@ -87,4 +121,6 @@ jobs:
             apps/desktop/engine/obj-zenith/dist/*.exe
             apps/desktop/engine/obj-zenith/dist/*.zip
             apps/desktop/engine/obj-zenith/dist/*.xpi
+            apps/desktop/engine/obj-zenith/dist/*.mar
+            apps/desktop/engine/obj-zenith/dist/update.xml
           if-no-files-found: error
