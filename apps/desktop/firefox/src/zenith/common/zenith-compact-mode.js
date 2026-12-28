@@ -85,11 +85,13 @@
   function scheduleSidebarHide() {
     clearTimeout(sidebarHideTimer);
     sidebarHideTimer = setTimeout(() => {
+      const urlbar = document.getElementById("urlbar");
       if (
         sidebarOpenPopups > 0 ||
         sidebarContainer?.matches(":hover") ||
         sidebarEdge.matches(":hover") ||
-        sidebarMain?.hasAttribute("zw-editing")
+        sidebarMain?.hasAttribute("zw-editing") ||
+        (urlbar && sidebarContainer?.contains(urlbar) && (urlbar.hasAttribute("open") || urlbar.hasAttribute("focused")))
       ) {
         return;
       }
@@ -120,13 +122,13 @@
   }
 
   function syncPrefs() {
-    const compact = Services.prefs.getBoolPref(PREF_COMPACT, false);
+    const compact = Services.prefs.getBoolPref(PREF_COMPACT, true);
     const hideSidebar = Services.prefs.getBoolPref(PREF_HIDE_SIDEBAR, true);
     const hideToolbar = Services.prefs.getBoolPref(PREF_HIDE_TOOLBAR, true);
     const showOnHover = Services.prefs.getBoolPref(PREF_SHOW_ON_HOVER, true);
     const hoverExpand = Services.prefs.getBoolPref(PREF_HOVER_EXPAND, false);
     const rightSide = !Services.prefs.getBoolPref(PREF_SIDEBAR_START, true);
-    const singleToolbar = Services.prefs.getBoolPref(PREF_SINGLE_TOOLBAR, false);
+    const singleToolbar = Services.prefs.getBoolPref(PREF_SINGLE_TOOLBAR, true);
     const rounded = Services.prefs.getBoolPref(PREF_ROUNDED, true);
     const pinnedWidth = Math.max(160, Math.min(460, Services.prefs.getIntPref(PREF_PINNED_WIDTH, 240)));
     const frameGap = Math.max(0, Math.min(20, Services.prefs.getIntPref(PREF_FRAME_GAP, 7)));
@@ -199,7 +201,7 @@
 
     sidebarContainer.addEventListener("mouseenter", () => {
       if (
-        Services.prefs.getBoolPref(PREF_COMPACT, false) ||
+        Services.prefs.getBoolPref(PREF_COMPACT, true) ||
         !Services.prefs.getBoolPref(PREF_HOVER_EXPAND, false)
       ) {
         return;
@@ -238,7 +240,7 @@
           !sidebarMain.hasAttribute("expanded") ||
           !sidebarMain.hasAttribute("customWidth") ||
           sidebarContainer.hasAttribute("zenith-hover-expanded") ||
-          Services.prefs.getBoolPref(PREF_COMPACT, false)
+          Services.prefs.getBoolPref(PREF_COMPACT, true)
         ) {
           return;
         }
@@ -267,12 +269,21 @@
 
     // Keep sidebar/toolbar visible while menus or workspace panels are open
     const popupset = document.getElementById("mainPopupSet");
+    const SIDEBAR_POPUPS = new Set(["zenith-workspace-panel", "tabContextMenu", "zenFolderActions"]);
+    const TOOLBAR_POPUPS = new Set([
+      "appMenu-popup",
+      "downloadsPanel",
+      "zenith-media-panel",
+      "unified-extensions-panel",
+    ]);
     popupset?.addEventListener("popupshowing", event => {
       const id = event.target?.id || "";
-      if (id === "zenith-workspace-panel" || id === "tabContextMenu" || id === "zenFolderActions") {
+      const isToolbarPopupInSidebar =
+        TOOLBAR_POPUPS.has(id) && Services.prefs.getBoolPref(PREF_SINGLE_TOOLBAR, true);
+      if (SIDEBAR_POPUPS.has(id) || isToolbarPopupInSidebar) {
         sidebarOpenPopups++;
         setBoolAttr(sidebarContainer, "has-popup-menu", true);
-      } else if (id === "appMenu-popup" || id === "downloadsPanel" || id === "zenith-media-panel") {
+      } else if (TOOLBAR_POPUPS.has(id)) {
         toolbarOpenPopups++;
         setBoolAttr(toolbox, "has-popup-menu", true);
       }
@@ -280,13 +291,15 @@
 
     popupset?.addEventListener("popuphidden", event => {
       const id = event.target?.id || "";
-      if (id === "zenith-workspace-panel" || id === "tabContextMenu" || id === "zenFolderActions") {
+      const isToolbarPopupInSidebar =
+        TOOLBAR_POPUPS.has(id) && Services.prefs.getBoolPref(PREF_SINGLE_TOOLBAR, true);
+      if (SIDEBAR_POPUPS.has(id) || isToolbarPopupInSidebar) {
         sidebarOpenPopups = Math.max(0, sidebarOpenPopups - 1);
         if (sidebarOpenPopups === 0) {
           setBoolAttr(sidebarContainer, "has-popup-menu", false);
           scheduleSidebarHide();
         }
-      } else if (id === "appMenu-popup" || id === "downloadsPanel" || id === "zenith-media-panel") {
+      } else if (TOOLBAR_POPUPS.has(id)) {
         toolbarOpenPopups = Math.max(0, toolbarOpenPopups - 1);
         if (toolbarOpenPopups === 0) {
           setBoolAttr(toolbox, "has-popup-menu", false);
@@ -343,10 +356,11 @@
       target.appendChild(btn);
     }
     compactButton = btn;
+    window.ZenithSingleToolbar?.sync?.();
   }
 
   function isEnabled() {
-    return Services.prefs.getBoolPref(PREF_COMPACT, false);
+    return Services.prefs.getBoolPref(PREF_COMPACT, true);
   }
 
   function setEnabled(value) {

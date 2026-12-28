@@ -5,8 +5,24 @@
  * and src/zen/common/styles/zen-browser-ui.css (MPL-2.0). */
 
 /* ==========================================================================
- * 1. Windows 11 Mica Translucency & Frameless Chrome Surface
+ * 1. Startup Curtain & Windows 11 Mica Translucency
  * ========================================================================== */
+:root[zenith-before-loaded="true"] :is(
+  #navigator-toolbox,
+  #sidebar-container,
+  #sidebar-launcher-splitter,
+  #sidebar-splitter,
+  #tabbrowser-tabbox,
+  #zenith-topbar-strip
+) {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+:root[zenith-before-loaded="true"] * {
+  transition: none !important;
+}
+
 #main-window[windowtype="navigator:browser"]:not([popup-window]) {
   @media (-moz-windows-mica) and -moz-pref("zenith.theme.mica", true) {
     background-color: transparent !important;
@@ -152,38 +168,9 @@ sidebar-main {
   background-color: var(--zenith-toolbar-element-bg-hover);
 }
 
-/* ==========================================================================
- * 4. Optional Single-Toolbar Mode (Compact Top Strip)
- *    Keeps #nav-bar DOM intact for #zenith-media-button & CustomizableUI
- *    while collapsing the top chrome into a minimal window-drag strip until
- *    hovered or focused.
- * ========================================================================== */
-:root[zenith-single-toolbar="true"]:not([customizing]):not([inFullscreen]):not([zenith-compact-mode="true"]) {
-  #navigator-toolbox {
-    position: relative;
-    z-index: 6;
-    max-height: 12px;
-    min-height: 12px;
-    overflow: clip;
-    opacity: 0;
-    transition:
-      max-height var(--zenith-hidden-toolbar-transition),
-      opacity var(--zenith-hidden-toolbar-transition);
-  }
+/* Single-toolbar layout rules live in zenith-single-toolbar.css. */
 
-  #navigator-toolbox:is(:hover, :focus-within, [zenith-has-hover="true"], [has-popup-menu="true"]),
-  #navigator-toolbox:has(#urlbar[open]),
-  #navigator-toolbox:has(#urlbar[focused="true"]) {
-    max-height: 110px;
-    overflow: visible;
-    opacity: 1;
-    background: var(--zenith-compact-acrylic-bg);
-    backdrop-filter: blur(var(--zenith-backdrop-blur));
-    box-shadow: var(--zenith-big-shadow);
-  }
-}
-
-/* Hide Mozilla Account sign-in and AI UI entrypoints while disabled. */
+/* Hide Mozilla Account sign-in, AI UI entrypoints, and vertical-tabs disable toggles. */
 #fxa-toolbar-menu-button,
 #appMenu-fxa-status2,
 #appMenu-fxa-sign-in-promo,
@@ -191,6 +178,8 @@ sidebar-main {
 #PanelUI-history-sync-promo,
 #smartwindow-ask-button,
 #appMenu-new-ai-window-button,
-#menu_newAIWindow {
+#menu_newAIWindow,
+#sidebar-context-menu-enable-vertical-tabs,
+#toolbar-context-toggle-vertical-tabs {
   display: none !important;
 }

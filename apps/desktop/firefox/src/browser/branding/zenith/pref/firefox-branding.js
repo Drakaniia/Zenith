@@ -22,6 +22,10 @@ pref("privacy.userContext.ui.enabled", true);
 pref("browser.tabs.unloadOnLowMemory", true);
 // Restore each window's workspace tabs unless the user chooses a fresh start.
 pref("browser.startup.page", 3);
+// Disable Firefox's stock horizontal pre-XUL skeleton and blank startup window
+// so cold start never flashes non-Zenith chrome (artifact-build safe).
+pref("browser.startup.preXulSkeletonUI", false);
+pref("browser.startup.blankWindow", false);
 pref("zenith.workspaces.routeContainers", false);
 
 // Windows 11 Mica translucency & recessed rounded chrome (Artifact Build safe).
@@ -34,17 +38,18 @@ pref("zenith.theme.frameGap", 7);
 pref("zenith.theme.contentRadius", 10);
 
 // Compact Mode, vertical sidebar & Single Toolbar preferences.
-pref("zenith.compact.enabled", false);
+pref("zenith.compact.enabled", true);
 pref("zenith.compact.hideSidebar", true);
 pref("zenith.compact.hideToolbar", true);
 pref("zenith.compact.showOnHover", true);
 pref("zenith.sidebar.hoverExpand", false);
 pref("zenith.sidebar.pinnedWidth", 240);
-pref("zenith.layout.singleToolbar", false);
+pref("zenith.layout.singleToolbar", true);
 
 // Floating URL bar preferences ("always" | "on-type" | "off").
 pref("zenith.urlbar.floating", "always");
 pref("zenith.urlbar.acrylic", true);
+pref("zenith.urlbar.replaceNewtab", true);
 
 // Tab management, Split View (up to 4 panes), Glance, and Tab Unloading.
 pref("zenith.splitView.defaultLayout", "vertical");
@@ -62,6 +67,8 @@ pref("zen.mods.updated-value-observer", false);
 // Zen Mods compatibility preference mirrors.
 pref("zen.view.compact.hide-tabbar", true);
 pref("zen.view.compact.hide-toolbar", true);
+pref("zen.view.use-single-toolbar", true);
+pref("zen.urlbar.replace-newtab", true);
 pref("zen.theme.acrylic-urlbar", true);
 pref("zen.theme.acrylic-sidebar", true);
 pref("zen.theme.content-element-separation", 7);

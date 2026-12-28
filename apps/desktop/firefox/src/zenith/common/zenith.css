@@ -3,6 +3,7 @@
 @import url("chrome://zenith/content/theme/zenith-tokens.css");
 @import url("chrome://zenith/content/theme/zenith-chrome.css");
 @import url("chrome://zenith/content/common/zenith-compact-mode.css");
+@import url("chrome://zenith/content/common/zenith-single-toolbar.css");
 @import url("chrome://zenith/content/common/zenith-urlbar.css");
 @import url("chrome://zenith/content/tabs/zenith-tabs.css");
 @import url("chrome://zenith/content/tabs/zenith-folders.css");
@@ -17,8 +18,8 @@
 
 /* Clean vertical sidebar pinned container spacing. */
 #pinned-tabs-container[orient="vertical"] {
-  gap: 4px;
-  padding-block: 4px;
+  gap: 0;
+  padding-block: 0;
 }
 
 /* Zenith Glance modal overlay. */

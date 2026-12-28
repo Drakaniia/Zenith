@@ -1,0 +1,390 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* Hide single-toolbar host containers when Multiple Toolbars mode is active. */
+:root:not([zenith-single-toolbar="true"]) {
+  #zenith-sidebar-nav,
+  #zenith-sidebar-urlbar,
+  #zenith-sidebar-tools,
+  #zenith-topbar-strip {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+ * 1. Top Window Drag Strip & Native Caption Buttons (Windows Single Toolbar)
+ * ========================================================================== */
+:root[zenith-single-toolbar="true"]:not([customizing]) {
+  --zenith-topbar-strip-height: 28px;
+
+  /* Guarantee Zen-style vertical slot order inside sidebar-main */
+  #zenith-sidebar-nav {
+    order: 1;
+  }
+  #zenith-sidebar-urlbar {
+    order: 2;
+  }
+  .zw-header {
+    order: 3;
+  }
+  #vertical-tabs {
+    order: 4;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .zw-editor {
+    order: 5;
+  }
+  #zenith-sidebar-tools {
+    order: 6;
+  }
+  .zw-footer {
+    order: 7;
+  }
+
+  /* Hide the horizontal #navigator-toolbox unless user presses Ctrl+Alt+T */
+  &:not([zenith-toolbar-shown="true"]):not([zenith-compact-mode="true"]) #navigator-toolbox {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 54;
+    transform: translateY(-120%);
+    opacity: 0;
+    pointer-events: none;
+    max-height: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  &[zenith-toolbar-shown="true"]:not([inFullscreen]):not([inDOMFullscreen="true"]) #navigator-toolbox {
+    position: fixed !important;
+    top: var(--zenith-frame-gap);
+    left: var(--zenith-frame-gap);
+    right: var(--zenith-frame-gap);
+    z-index: 55;
+    border-radius: calc(var(--zenith-content-radius) + 2px);
+    background: var(--zenith-compact-acrylic-bg) !important;
+    backdrop-filter: blur(var(--zenith-backdrop-blur));
+    outline: 1px solid var(--zenith-compact-outline-color);
+    box-shadow: var(--zenith-big-shadow) !important;
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Slim window-drag strip across the top with native min/max/close buttons */
+  #zenith-topbar-strip {
+    position: fixed;
+    top: 0;
+    left: var(--zenith-sidebar-actual-width, calc(var(--zenith-sidebar-expanded-width) + 10px));
+    right: 0;
+    height: var(--zenith-topbar-strip-height);
+    z-index: 46;
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-end;
+    -moz-window-dragging: drag;
+    background: transparent;
+  }
+
+  &:is([zenith-sidebar-hidden="true"], [zenith-right-side="true"], [zenith-compact-mode="true"]) #zenith-topbar-strip {
+    left: 0;
+  }
+
+  #zenith-topbar-strip > .titlebar-buttonbox-container {
+    display: flex !important;
+    align-items: stretch;
+    -moz-window-dragging: no-drag;
+    color: var(--toolbar-color, inherit);
+  }
+
+  #zenith-topbar-strip .titlebar-button {
+    min-height: var(--zenith-topbar-strip-height);
+    padding-block: 0;
+  }
+
+  /* Reserve slim top strip space so caption buttons never cover page headers */
+  &:not([inFullscreen]):not([inDOMFullscreen="true"]):not([zenith-compact-mode="true"]) #tabbrowser-tabbox {
+    padding-top: var(--zenith-topbar-strip-height) !important;
+  }
+
+  /* Keep right-side sidebar clear of Windows caption buttons */
+  &[zenith-right-side="true"]:not([inFullscreen]):not([inDOMFullscreen="true"]) #sidebar-container {
+    padding-top: var(--zenith-topbar-strip-height);
+    box-sizing: border-box;
+  }
+
+  &:is([inFullscreen], [inDOMFullscreen="true"]) #zenith-topbar-strip {
+    display: none !important;
+  }
+
+  &[zenith-compact-mode="true"] #zenith-topbar-strip {
+    opacity: 1;
+    pointer-events: none;
+  }
+
+  &[zenith-compact-mode="true"] #zenith-topbar-strip > .titlebar-buttonbox-container {
+    pointer-events: auto;
+    opacity: 0;
+    transition: opacity 0.14s ease;
+    background: var(--zenith-compact-acrylic-bg);
+    backdrop-filter: blur(18px);
+    border-bottom-left-radius: 8px;
+  }
+
+  &[zenith-compact-mode="true"] #zenith-topbar-strip > .titlebar-buttonbox-container:is(:hover, :focus-within) {
+    opacity: 1;
+  }
+
+  /* Match zen-browser/desktop: suppress stripped top #navigator-toolbox in Single Toolbar + Compact Mode */
+  &[zenith-compact-mode="true"]:not([zenith-toolbar-shown="true"]) #navigator-toolbox {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+ * 2. Sidebar Navigation Row, URL Bar Host, and Utility Row
+ * ========================================================================== */
+:root[zenith-single-toolbar="true"]:not([customizing]) {
+  .zenith-sidebar-toolbar {
+    appearance: none;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    min-height: 0 !important;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  #zenith-sidebar-nav {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    padding: 6px 4px 2px;
+    -moz-window-dragging: drag;
+  }
+
+  .zenith-sidebar-nav-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    -moz-window-dragging: no-drag;
+  }
+
+  :is(#zenith-sidebar-nav, #zenith-sidebar-tools) .toolbarbutton-1 {
+    appearance: none;
+    --toolbarbutton-border-radius: 7px;
+    --toolbarbutton-inner-padding: 5px;
+    padding: 0 !important;
+    margin: 0 !important;
+    flex: 0 0 28px;
+    width: 28px !important;
+    min-width: 28px !important;
+    max-width: 28px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    max-height: 28px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    overflow: hidden;
+    color: var(--toolbar-color, inherit);
+    -moz-window-dragging: no-drag;
+  }
+
+  :is(#zenith-sidebar-nav, #zenith-sidebar-tools) .toolbarbutton-1:not(#stop-button):not(#reload-button) {
+    display: inline-flex !important;
+  }
+
+  :is(#zenith-sidebar-nav, #zenith-sidebar-tools) .toolbarbutton-1 :is(.toolbarbutton-text, .toolbarbutton-multiline-text) {
+    display: none !important;
+  }
+
+  :is(#zenith-sidebar-nav, #zenith-sidebar-tools) .toolbarbutton-1:not([disabled="true"]):hover > .toolbarbutton-icon,
+  :is(#zenith-sidebar-nav, #zenith-sidebar-tools) .toolbarbutton-1:not([disabled="true"]):hover > .toolbarbutton-badge-stack,
+  :is(#zenith-sidebar-nav, #zenith-sidebar-tools) .toolbarbutton-1:not([disabled="true"]):hover > .zenith-st-icon {
+    background-color: var(--zenith-toolbar-element-bg-hover);
+    border-radius: 7px;
+  }
+
+  #zenith-sidebar-nav #PanelUI-button {
+    display: flex;
+    align-items: center;
+    flex: 0 0 28px;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #zenith-sidebar-nav #stop-reload-button {
+    display: flex;
+    align-items: center;
+    flex: 0 0 28px;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #zenith-sidebar-toggle-btn {
+    list-style-image: none;
+  }
+
+  #zenith-sidebar-toggle-btn .zenith-st-icon {
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #zenith-sidebar-toggle-btn[aria-pressed="true"] .zenith-st-icon {
+    color: var(--zenith-primary-color);
+  }
+
+  /* Compact URL bar slot inside the sidebar */
+  #zenith-sidebar-urlbar {
+    flex: none;
+    padding: 2px 4px 6px;
+    min-width: 0;
+    -moz-window-dragging: no-drag;
+  }
+
+  #zenith-sidebar-urlbar > #urlbar-container {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 34px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+
+  #zenith-sidebar-urlbar #urlbar:not([open]) {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    top: 0 !important;
+    position: relative !important;
+    inset: auto !important;
+    --urlbar-container-height: 34px;
+    --urlbar-height: 34px;
+    font-size: 0.92em;
+  }
+
+  #zenith-sidebar-urlbar #urlbar:not([open]) .urlbar-input-container {
+    padding-inline: 6px !important;
+    height: 34px !important;
+  }
+
+  #zenith-sidebar-urlbar #urlbar:not([open]) :is(
+    .searchmode-switcher,
+    #tracking-protection-icon-container,
+    #identity-icon-label,
+    #trust-label,
+    #trust-icon-tracker-count-longform-wrapper,
+    #trust-icon-tracker-count-shortform-wrapper,
+    #reader-mode-button,
+    #picture-in-picture-button,
+    #translations-button,
+    #pageActionButton,
+    #star-button-box,
+    #urlbar-zoom-button
+  ) {
+    display: none !important;
+  }
+
+  #zenith-sidebar-urlbar #urlbar:not([open]):hover #zenith-copy-url-btn {
+    opacity: 0.85;
+  }
+
+  /* Bottom-of-sidebar utility row above workspace footer */
+  #zenith-sidebar-tools {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    gap: 2px;
+    padding: 4px 5px 2px;
+    border-top: 1px solid var(--zenith-colors-border-contrast);
+  }
+
+  #zenith-sidebar-tools > [hidden="true"] {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+ * 3. Single Toolbar Sidebar Hide Toggle (Ctrl+Alt+S / edge hover reveal)
+ * ========================================================================== */
+:root[zenith-single-toolbar="true"][zenith-sidebar-hidden="true"]:not([zenith-compact-mode="true"]):not([customizing]):not([inFullscreen]):not([inDOMFullscreen="true"]) {
+  #sidebar-launcher-splitter {
+    visibility: collapse !important;
+    width: 0 !important;
+    min-width: 0 !important;
+  }
+
+  #sidebar-container {
+    position: fixed !important;
+    top: calc(var(--zenith-frame-gap) + 2px);
+    bottom: calc(var(--zenith-frame-gap) + 2px);
+    left: var(--zenith-frame-gap);
+    z-index: 50;
+    min-width: var(--zenith-sidebar-expanded-width);
+    max-width: min(360px, 42vw);
+    border-radius: calc(var(--zenith-content-radius) + 2px);
+    overflow: hidden;
+    background: var(--zenith-compact-toolbar-bg);
+    outline: 1px solid var(--zenith-compact-outline-color);
+    outline-offset: -1px;
+    box-shadow: var(--zenith-big-shadow);
+    transform: translateX(calc(-100% - var(--zenith-frame-gap) - 12px));
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform var(--zenith-spring-transition),
+      opacity 0.16s ease;
+  }
+
+  &[zenith-right-side="true"] #sidebar-container {
+    left: auto;
+    right: var(--zenith-frame-gap);
+    top: calc(var(--zenith-topbar-strip-height) + 4px);
+    transform: translateX(calc(100% + var(--zenith-frame-gap) + 12px));
+  }
+
+  @media (not (prefers-reduced-transparency: reduce)) {
+    #sidebar-container {
+      background: var(--zenith-compact-acrylic-bg);
+      backdrop-filter: blur(var(--zenith-backdrop-blur));
+    }
+  }
+
+  #sidebar-container:is(
+    [zenith-has-hover="true"],
+    [zen-has-hover="true"],
+    [has-popup-menu="true"],
+    [zenith-user-show="true"],
+    :focus-within
+  ),
+  #sidebar-container:has(sidebar-main[zw-editing]) {
+    transform: translateX(0) !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  #tabbrowser-tabbox {
+    padding-inline: var(--zenith-frame-gap) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[zenith-single-toolbar="true"] #sidebar-container,
+  :root[zenith-single-toolbar="true"] #navigator-toolbox {
+    transition: none !important;
+  }
+}

@@ -6,13 +6,6 @@
           <html:div class="zenith-settings-group">
             <html:h2>Sidebar &amp; Tabs</html:h2>
             <html:div class="zenith-settings-card">
-              <html:div class="zenith-settings-row zenith-settings-toggle-row">
-                <html:div class="zenith-settings-row-text">
-                  <html:span class="zenith-settings-row-title">Vertical tabs</html:span>
-                  <html:span class="zenith-settings-row-desc">Show tabs in the vertical sidebar with workspace switching.</html:span>
-                </html:div>
-                <html:moz-toggle data-pref="sidebar.verticalTabs"/>
-              </html:div>
               <html:div class="zenith-settings-row">
                 <html:div class="zenith-settings-row-text">
                   <html:span class="zenith-settings-row-title">Sidebar visibility</html:span>
@@ -42,14 +35,14 @@
               <html:div class="zenith-settings-row zenith-settings-toggle-row">
                 <html:div class="zenith-settings-row-text">
                   <html:span class="zenith-settings-row-title">Single toolbar layout</html:span>
-                  <html:span class="zenith-settings-row-desc">Collapse the top bar until hovered or focused for a minimal frame.</html:span>
+                  <html:span class="zenith-settings-row-desc">Place the address bar and navigation controls in the vertical sidebar.</html:span>
                 </html:div>
                 <html:moz-toggle data-pref="zenith.layout.singleToolbar"/>
               </html:div>
               <html:div class="zenith-settings-row zenith-settings-toggle-row">
                 <html:div class="zenith-settings-row-text">
                   <html:span class="zenith-settings-row-title">Split view</html:span>
-                  <html:span class="zenith-settings-row-desc">View up to 4 tabs side by side with Ctrl+Alt+S.</html:span>
+                  <html:span class="zenith-settings-row-desc">View up to 4 tabs side by side (Ctrl+Alt+H/V/G, Ctrl+Alt+U to unsplit).</html:span>
                 </html:div>
                 <html:moz-toggle data-pref="browser.tabs.splitView.enabled"/>
               </html:div>
@@ -94,6 +87,13 @@
                   <html:option value="on-type">Float when typing</html:option>
                   <html:option value="off">Disabled</html:option>
                 </html:select>
+              </html:div>
+              <html:div class="zenith-settings-row zenith-settings-toggle-row">
+                <html:div class="zenith-settings-row-text">
+                  <html:span class="zenith-settings-row-title">Floating URL bar on New Tab</html:span>
+                  <html:span class="zenith-settings-row-desc">Open the centered address bar over the current page instead of about:newtab.</html:span>
+                </html:div>
+                <html:moz-toggle data-pref="zenith.urlbar.replaceNewtab"/>
               </html:div>
             </html:div>
           </html:div>

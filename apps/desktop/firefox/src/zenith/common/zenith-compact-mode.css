@@ -39,9 +39,13 @@
     display: block;
   }
 
-  &[zenith-compact-hide-toolbar="true"] #zenith-compact-toolbar-edge {
+  &[zenith-compact-hide-toolbar="true"]:not([zenith-single-toolbar="true"]) #zenith-compact-toolbar-edge {
     display: block;
   }
+}
+
+:root[zenith-single-toolbar="true"][zenith-sidebar-hidden="true"]:not([customizing]):not([inFullscreen]):not([inDOMFullscreen="true"]) #zenith-compact-sidebar-edge {
+  display: block;
 }
 
 /* ==========================================================================

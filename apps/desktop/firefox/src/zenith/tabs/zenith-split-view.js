@@ -90,7 +90,7 @@
       mkBtn("Swap", "Rotate/swap panes", "swap"),
       mkBtn("+ Pane", "Add pane (up to 4)", "add-pane"),
       mkBtn("Reset", "Reset equal sizes", "reset-sizes"),
-      mkBtn("Unsplit", "Close Split View (Ctrl+Alt+S)", "unsplit", "zenith-split-danger")
+      mkBtn("Unsplit", "Close Split View (Ctrl+Alt+U)", "unsplit", "zenith-split-danger")
     );
     tabbox.appendChild(toolbar);
 

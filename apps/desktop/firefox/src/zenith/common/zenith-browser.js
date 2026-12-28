@@ -3,11 +3,24 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 (() => {
+  // Hide chrome and content until early layout and SessionStore restore settle,
+  // matching Zen Browser's zen-before-loaded gate with a failsafe timeout.
+  const root = document.documentElement;
+  root.setAttribute("zenith-before-loaded", "true");
+  const clearBeforeLoaded = () => {
+    clearTimeout(beforeLoadedTimer);
+    root.removeAttribute("zenith-before-loaded");
+  };
+  const beforeLoadedTimer = setTimeout(clearBeforeLoaded, 2000);
+  window.addEventListener("unload", () => clearTimeout(beforeLoadedTimer), { once: true });
+
   // SessionStore can paint a restored tab before delayed startup finishes.
   // Cover the content and tab titles until the workspace owner is known.
   if (Services.prefs.getStringPref("zenith.workspaces.list", "").includes('"locked":true')) {
-    document.documentElement.setAttribute("zenith-checking-lock", "true");
+    root.setAttribute("zenith-checking-lock", "true");
   }
+  let earlyLayoutLoaded = false;
+  let themeEngineLoaded = false;
   let glanceBackdrop = null;
   let glanceBrowser = null;
   let glanceUrlLabel = null;
@@ -168,10 +181,27 @@
       }
     }
 
-    if (e.ctrlKey && e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") {
-      e.preventDefault();
-      toggleSplitView();
-      return;
+    if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && !e.getModifierState?.("AltGraph")) {
+      const key = e.key.toLowerCase();
+      if (key === "h" || key === "v" || key === "g") {
+        e.preventDefault();
+        const layout = key === "h" ? "horizontal" : key === "v" ? "vertical" : "grid";
+        const sv = window.ZenithSplitView;
+        if (sv?.activeGroup) {
+          sv.setLayout(sv.activeGroup, layout);
+        } else {
+          toggleSplitView();
+          if (sv?.activeGroup) sv.setLayout(sv.activeGroup, layout);
+        }
+        return;
+      }
+      if (key === "u") {
+        e.preventDefault();
+        const sv = window.ZenithSplitView;
+        if (sv?.activeGroup) sv.unsplitGroup(sv.activeGroup);
+        else if (gBrowser?.selectedTab?.splitview) gBrowser.selectedTab.splitview.unsplitTabs?.();
+        return;
+      }
     }
 
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === ",") {
@@ -257,20 +287,48 @@
     }
   }
 
-  function init() {
-    if (!window.gBrowser) return;
-    window.addEventListener("keydown", onKeyDown, true);
-    window.ZenithChrome = { toggleSplitView, openGlance, closeGlance, openSettings };
-
-    try {
-      Services.scriptloader.loadSubScript("chrome://zenith/content/theme/zenith-theme-engine.js", window);
-    } catch (err) {
-      console.error("[zenith] theme engine init failed:", err);
+  function initEarlyLayout() {
+    if (!themeEngineLoaded) {
+      try {
+        Services.scriptloader.loadSubScript("chrome://zenith/content/theme/zenith-theme-engine.js", window);
+        themeEngineLoaded = true;
+      } catch (err) {
+        console.error("[zenith] theme engine init failed:", err);
+      }
+    }
+    if (earlyLayoutLoaded) return;
+    const sidebarContainer = document.getElementById("sidebar-container");
+    if (
+      !sidebarContainer?.querySelector("sidebar-main") ||
+      !document.getElementById("vertical-tabs") ||
+      !document.getElementById("nav-bar") ||
+      !document.getElementById("navigator-toolbox")
+    ) {
+      return;
     }
     try {
       Services.scriptloader.loadSubScript("chrome://zenith/content/common/zenith-compact-mode.js", window);
     } catch (err) {
       console.error("[zenith] compact mode init failed:", err);
+    }
+    try {
+      Services.scriptloader.loadSubScript("chrome://zenith/content/common/zenith-single-toolbar.js", window);
+    } catch (err) {
+      console.error("[zenith] single toolbar init failed:", err);
+    }
+    earlyLayoutLoaded = true;
+  }
+
+  function init() {
+    if (!window.gBrowser) return;
+    window.addEventListener("keydown", onKeyDown, true);
+    window.ZenithChrome = { toggleSplitView, openGlance, closeGlance, openSettings };
+
+    if (!earlyLayoutLoaded || !themeEngineLoaded) {
+      initEarlyLayout();
+    } else {
+      window.ZenithCompactMode?.refresh?.();
+      window.ZenithSingleToolbar?.refresh?.();
     }
     try {
       Services.scriptloader.loadSubScript("chrome://zenith/content/common/zenith-urlbar.js", window);
@@ -311,6 +369,7 @@
     } catch (err) {
       console.error("[zenith] media header init failed:", err);
     }
+    window.ZenithSingleToolbar?.sync?.();
     try {
       Services.scriptloader.loadSubScript("chrome://zenith/content/updates/zenith-updates.js", window);
       window.ZenithInitUpdates?.();
@@ -329,12 +388,21 @@
     }
   }
 
+  initEarlyLayout();
+  if (!earlyLayoutLoaded) {
+    window.addEventListener("DOMContentLoaded", initEarlyLayout, { once: true });
+  }
+
   window.addEventListener("load", async () => {
-    await window.delayedStartupPromise;
-    await SessionStore.promiseAllWindowsRestored;
-    if (!window.closed) {
-      init();
-      document.documentElement.removeAttribute("zenith-checking-lock");
+    try {
+      await window.delayedStartupPromise;
+      await SessionStore.promiseAllWindowsRestored;
+      if (!window.closed) {
+        init();
+        root.removeAttribute("zenith-checking-lock");
+      }
+    } finally {
+      clearBeforeLoaded();
     }
   }, { once: true });
 })();

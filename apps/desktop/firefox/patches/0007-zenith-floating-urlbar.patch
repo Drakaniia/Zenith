@@ -1,7 +1,7 @@
 diff --git a/browser/components/urlbar/content/UrlbarInputBase.mjs b/browser/components/urlbar/content/UrlbarInputBase.mjs
 --- a/browser/components/urlbar/content/UrlbarInputBase.mjs
 +++ b/browser/components/urlbar/content/UrlbarInputBase.mjs
-@@ -3204,15 +3204,68 @@
+@@ -3204,15 +3204,76 @@
      return state;
    }
  
@@ -9,13 +9,21 @@ diff --git a/browser/components/urlbar/content/UrlbarInputBase.mjs b/browser/com
 +    if (!this.#isAddressbar) {
 +      return false;
 +    }
++    if (this.hasAttribute("zenith-newtab")) {
++      return true;
++    }
++    let singleToolbar =
++      globalThis.Services?.prefs?.getBoolPref(
++        "zenith.layout.singleToolbar",
++        true
++      ) ?? true;
 +    let mode =
 +      globalThis.Services?.prefs?.getStringPref(
 +        "zenith.urlbar.floating",
 +        "always"
 +      ) ?? "always";
 +    if (mode === "off") {
-+      return false;
++      return singleToolbar;
 +    }
 +    if (mode === "on-type") {
 +      return this.hasAttribute("usertyping") || Boolean(this.valueIsTyped);

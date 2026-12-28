@@ -8,12 +8,16 @@
   const SVG_NS = "http://www.w3.org/2000/svg";
   const PREF_FLOATING = "zenith.urlbar.floating";
   const PREF_ACRYLIC = "zenith.urlbar.acrylic";
+  const PREF_REPLACE_NEWTAB = "zenith.urlbar.replaceNewtab";
+  const PREF_MIRROR_NEWTAB = "zen.urlbar.replace-newtab";
+  const PREF_SINGLE_TOOLBAR = "zenith.layout.singleToolbar";
 
   const urlbar = document.getElementById("urlbar");
   if (!urlbar) return;
 
   const FLOATING_MIN_HEIGHT = 333;
   const FLOATING_MAX_WIDTH = 750;
+  let newtabMode = false;
 
   let scrim = document.getElementById("zenith-urlbar-scrim");
   if (!scrim) {
@@ -26,6 +30,7 @@
         window.gURLBar?.view?.close();
         window.gURLBar?.blur();
       } catch {}
+      exitNewtabMode();
       syncState();
     });
     document.getElementById("main-window")?.appendChild(scrim);
@@ -35,10 +40,15 @@
     return Services.prefs.getStringPref(PREF_FLOATING, "always");
   }
 
+  function isSingleToolbar() {
+    return Services.prefs.getBoolPref(PREF_SINGLE_TOOLBAR, true);
+  }
+
   function shouldFloat() {
+    if (!urlbar.hasAttribute("open")) return false;
+    if (newtabMode || urlbar.hasAttribute("zenith-newtab")) return true;
     const mode = getMode();
     if (mode === "off") return false;
-    if (!urlbar.hasAttribute("open")) return false;
     if (mode === "on-type") {
       return (
         urlbar.hasAttribute("usertyping") ||
@@ -46,6 +56,15 @@
       );
     }
     return true;
+  }
+
+  function shouldPopout() {
+    return (
+      !shouldFloat() &&
+      urlbar.hasAttribute("open") &&
+      isSingleToolbar() &&
+      getMode() === "off"
+    );
   }
 
   // Matches Zen Browser's ZenUIManager.updateTabsToolbar geometry: centered on
@@ -60,9 +79,59 @@
     urlbar.style.setProperty("--zen-urlbar-top", `${top}px`);
   }
 
+  function updatePopoutGeometry() {
+    const host = document.getElementById("zenith-sidebar-urlbar");
+    const sidebar = document.getElementById("sidebar-container");
+    const rightSide = document.documentElement.hasAttribute("zenith-right-side");
+    const width = Math.round(Math.min(window.innerWidth * 0.88, 620));
+    const hostRect = host?.getBoundingClientRect();
+    const sbRect = sidebar?.getBoundingClientRect();
+    const top = Math.max(8, Math.round(hostRect?.top || sbRect?.top || 36));
+    const edgeOffset = Math.max(
+      12,
+      Math.round(
+        rightSide
+          ? window.innerWidth - (sbRect?.right ?? window.innerWidth) + 8
+          : (sbRect?.left ?? 0) + 8
+      )
+    );
+    urlbar.style.setProperty("--zen-urlbar-width", `${width}px`);
+    urlbar.style.setProperty("--zen-urlbar-top", `${top}px`);
+    urlbar.style.setProperty("--zen-urlbar-edge", `${edgeOffset}px`);
+  }
+
+  function exitNewtabMode() {
+    if (!newtabMode) return;
+    newtabMode = false;
+    urlbar.removeAttribute("zenith-newtab");
+    try {
+      window.gURLBar?.setURI?.();
+    } catch {}
+  }
+
+  function openFloatingNewtab() {
+    if (!window.gURLBar) return;
+    newtabMode = true;
+    urlbar.setAttribute("zenith-newtab", "true");
+    try {
+      window.gURLBar.value = "";
+      window.gURLBar.setAttribute("pageproxystate", "invalid");
+      window.gURLBar.focus();
+      window.gURLBar.startQuery?.();
+      window.gURLBar.updatePopover?.();
+    } catch {}
+    syncState();
+  }
+
   function syncState() {
+    if (newtabMode && !urlbar.hasAttribute("open") && !urlbar.hasAttribute("focused")) {
+      exitNewtabMode();
+    }
+
     const floating = shouldFloat();
+    const popout = shouldPopout();
     if (floating) {
+      urlbar.removeAttribute("zenith-popout");
       urlbar.setAttribute("zenith-floating", "true");
       urlbar.setAttribute("zen-floating-urlbar", "true");
       updateGeometry();
@@ -73,22 +142,78 @@
       requestAnimationFrame(() => {
         if (shouldFloat()) updateGeometry();
       });
+    } else if (popout) {
+      urlbar.removeAttribute("zenith-floating");
+      urlbar.removeAttribute("zen-floating-urlbar");
+      urlbar.setAttribute("zenith-popout", "true");
+      updatePopoutGeometry();
+      scrim.removeAttribute("active");
+      if (urlbar.hasAttribute("open") && !urlbar.matches(":popover-open")) {
+        window.gURLBar?.updatePopover?.();
+      }
     } else {
       urlbar.removeAttribute("zenith-floating");
       urlbar.removeAttribute("zen-floating-urlbar");
+      urlbar.removeAttribute("zenith-popout");
       scrim.removeAttribute("active");
       if (urlbar.hasAttribute("open") && urlbar.matches(":popover-open")) {
         window.gURLBar?.updatePopover?.();
       }
     }
 
-    // Mirror acrylic preference for Zen Mods
+    // Mirror acrylic & replace-newtab prefs for Zen Mods
     try {
       const acrylic = Services.prefs.getBoolPref(PREF_ACRYLIC, true);
       if (Services.prefs.getBoolPref("zen.theme.acrylic-urlbar", true) !== acrylic) {
         Services.prefs.setBoolPref("zen.theme.acrylic-urlbar", acrylic);
       }
+      const replaceNewtab = Services.prefs.getBoolPref(PREF_REPLACE_NEWTAB, true);
+      if (Services.prefs.getBoolPref(PREF_MIRROR_NEWTAB, true) !== replaceNewtab) {
+        Services.prefs.setBoolPref(PREF_MIRROR_NEWTAB, replaceNewtab);
+      }
     } catch {}
+  }
+
+  function installNewtabHooks() {
+    const controller = window.gURLBar?.controller;
+    if (controller && typeof controller.whereToOpen === "function" && !controller.whereToOpen.__zenithWrapped) {
+      const origWhereToOpen = controller.whereToOpen.bind(controller);
+      const wrappedWhere = event => {
+        if (newtabMode) {
+          return event?.shiftKey ? "window" : "tab";
+        }
+        return origWhereToOpen(event);
+      };
+      wrappedWhere.__zenithWrapped = true;
+      controller.whereToOpen = wrappedWhere;
+    }
+
+    const origOpenTab = window.BrowserCommands?.openTab;
+    if (typeof origOpenTab === "function" && !origOpenTab.__zenithWrapped) {
+      const wrappedOpenTab = function (opts = {}) {
+        const replaceNewtab = Services.prefs.getBoolPref(PREF_REPLACE_NEWTAB, true);
+        const hasExplicitUrl = Boolean(opts?.url);
+        const isMiddlePaste =
+          opts?.event?.button === 1 &&
+          Services.prefs.getBoolPref("middlemouse.paste", false);
+        const isModified = Boolean(
+          opts?.event?.shiftKey || opts?.event?.altKey
+        );
+        if (
+          replaceNewtab &&
+          !hasExplicitUrl &&
+          !isMiddlePaste &&
+          !isModified &&
+          window.gURLBar
+        ) {
+          openFloatingNewtab();
+          return;
+        }
+        return origOpenTab.call(this, opts);
+      };
+      wrappedOpenTab.__zenithWrapped = true;
+      window.BrowserCommands.openTab = wrappedOpenTab;
+    }
   }
 
   function copyCurrentUrl() {
@@ -161,11 +286,29 @@
 
   window.addEventListener("resize", () => {
     if (urlbar.hasAttribute("zenith-floating")) updateGeometry();
+    else if (urlbar.hasAttribute("zenith-popout")) updatePopoutGeometry();
   });
+
+  window.addEventListener(
+    "keydown",
+    event => {
+      if (newtabMode && event.key === "Escape") {
+        try {
+          window.gURLBar?.view?.close();
+          window.gURLBar?.blur();
+        } catch {}
+        exitNewtabMode();
+        syncState();
+      }
+    },
+    true
+  );
 
   const prefObserver = { observe: () => syncState() };
   Services.prefs.addObserver(PREF_FLOATING, prefObserver);
   Services.prefs.addObserver(PREF_ACRYLIC, prefObserver);
+  Services.prefs.addObserver(PREF_REPLACE_NEWTAB, prefObserver);
+  Services.prefs.addObserver(PREF_SINGLE_TOOLBAR, prefObserver);
   window.addEventListener(
     "unload",
     () => {
@@ -173,16 +316,20 @@
       try {
         Services.prefs.removeObserver(PREF_FLOATING, prefObserver);
         Services.prefs.removeObserver(PREF_ACRYLIC, prefObserver);
+        Services.prefs.removeObserver(PREF_REPLACE_NEWTAB, prefObserver);
+        Services.prefs.removeObserver(PREF_SINGLE_TOOLBAR, prefObserver);
       } catch {}
     },
     { once: true }
   );
 
   ensureCopyButton();
+  installNewtabHooks();
   syncState();
 
   window.ZenithUrlbar = {
     refresh: syncState,
+    openFloatingNewtab,
     copyCurrentUrl,
   };
 })();
