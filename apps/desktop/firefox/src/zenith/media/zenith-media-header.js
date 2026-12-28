@@ -248,11 +248,11 @@
       "stroke-dasharray": String(RING_CIRCUMFERENCE),
       "stroke-dashoffset": String(RING_CIRCUMFERENCE),
     });
-    const arrow = svgEl("path", {
-      d: "M12 6.5v7.2m0 0l-3.1-3.1M12 13.7l3.1-3.1M7.5 16.8h9",
+    const icon = svgEl("path", {
+      d: "M5 7.5A1.5 1.5 0 0 1 6.5 6h11A1.5 1.5 0 0 1 19 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 16.5v-9ZM10.2 9.4v5.2l4.4-2.6-4.4-2.6Z",
       class: "zenith-media-btn-icon",
     });
-    svg.append(ringTrack, ring, arrow);
+    svg.append(ringTrack, ring, icon);
 
     const badge = el("span", { className: "zenith-media-badge", hidden: true });
     wrap.append(svg, badge);
@@ -339,8 +339,15 @@
       else top = Math.max(44, Math.min(vh - estH - 10, below));
     } else if (btn) {
       const rect = btn.getBoundingClientRect();
-      left = Math.max(10, Math.min(vw - PANEL_WIDTH - 10, Math.round(rect.right - PANEL_WIDTH)));
-      top = Math.max(40, Math.round(rect.bottom + 6));
+      const below = Math.round(rect.bottom + 8);
+      const above = Math.round(rect.top - estH - 8);
+      // Flip upward when button sits near the bottom of the viewport (e.g. sidebar footer).
+      if (below + estH <= vh - 10) top = below;
+      else if (above >= 12) top = above;
+      else top = Math.max(12, Math.min(vh - estH - 10, above));
+      const inSidebar = Boolean(btn.closest("#sidebar-container"));
+      const desiredLeft = inSidebar ? Math.round(rect.left) : Math.round(rect.right - PANEL_WIDTH);
+      left = Math.max(10, Math.min(vw - PANEL_WIDTH - 10, desiredLeft));
     } else {
       left = Math.max(10, vw - PANEL_WIDTH - 16);
       top = 56;
@@ -359,6 +366,9 @@
     btn?.setAttribute("open", "true");
     renderPanel();
     positionPanel();
+    requestAnimationFrame(() => {
+      if (panelOpen) positionPanel();
+    });
     autoProbeCurrentTab();
   }
 
@@ -1557,6 +1567,11 @@
         if (/^https?:\/\//i.test(tab.url)) {
           const scanBtn = el("button", { type: "button", className: "zm-btn" }, "Deep scan this page (yt-dlp)");
           scanBtn.addEventListener("click", () => {
+            if (!helper.yt_dlp) {
+              service.installMediaTools?.();
+              showToast("Downloading yt-dlp and FFmpeg…");
+              return;
+            }
             activeDrawer = "";
             probeStreamUrl(tab.url, true, tab, service.getVideoMeta(tab.browserId));
           });
@@ -1575,6 +1590,21 @@
           el("span", { className: `zm-chip ${helper.ffmpeg ? "ok" : ""}` }, helper.ffmpeg ? "FFmpeg ready" : "FFmpeg missing")
         );
         drawer.appendChild(chips);
+        if (!helper.yt_dlp || !helper.ffmpeg) {
+          const install = service.getToolsInstallState?.() || {};
+          const dlRow = el("div", { className: "zm-drawer-row" });
+          const dlBtn = el(
+            "button",
+            { type: "button", className: "zm-btn primary", disabled: install.active ? "disabled" : null },
+            install.active ? install.message || "Downloading…" : "Download media tools"
+          );
+          dlBtn.addEventListener("click", () => service.installMediaTools?.());
+          dlRow.appendChild(dlBtn);
+          drawer.appendChild(dlRow);
+          if (install.error) {
+            drawer.appendChild(el("div", { className: "zm-prog-pct" }, install.error));
+          }
+        }
       }
     } else if (activeDrawer === "help") {
       const head = el("div", { className: "zm-drawer-head" });
@@ -1602,6 +1632,16 @@
       );
 
       const row = el("div", { className: "zm-drawer-row" });
+      if (!helper.yt_dlp || !helper.ffmpeg) {
+        const install = service.getToolsInstallState?.() || {};
+        const dlBtn = el(
+          "button",
+          { type: "button", className: "zm-btn primary", disabled: install.active ? "disabled" : null },
+          install.active ? install.message || "Downloading…" : "Download media tools"
+        );
+        dlBtn.addEventListener("click", () => service.installMediaTools?.());
+        row.appendChild(dlBtn);
+      }
       const openSet = el("button", { type: "button", className: "zm-btn" }, "Open Media Settings");
       openSet.addEventListener("click", () => {
         closePanel();
@@ -1813,9 +1853,15 @@
       );
       if (!q && (activeFilter === "all" || activeFilter === "page") && /^https?:\/\//i.test(tab.url)) {
         const scanCta = el("button", { type: "button", className: "zm-btn primary" }, "Scan page with yt-dlp");
-        scanCta.addEventListener("click", () =>
-          probeStreamUrl(tab.url, true, tab, service.getVideoMeta(tab.browserId))
-        );
+        scanCta.addEventListener("click", () => {
+          if (!helper.yt_dlp) {
+            activeDrawer = "missing";
+            showToast("yt-dlp is not installed yet — click Download media tools below.");
+            renderPanel();
+            return;
+          }
+          probeStreamUrl(tab.url, true, tab, service.getVideoMeta(tab.browserId));
+        });
         empty.appendChild(scanCta);
       }
       body.appendChild(empty);

@@ -14,9 +14,56 @@ export class ZenithSettingsMedia {
 
   init() {
     this.#renderHelperStatus();
+    this.#initMediaToolsControls();
     this.#initDownloadDirControls();
     this.#win.watchPrefs([DOWNLOAD_DIR_PREF], () => this.#renderDownloadDir());
     this.#win.watchPrefs([HIDDEN_HOSTS_PREF], () => this.#renderHiddenHosts());
+    const svc = this.#getService();
+    if (svc?.registerWindowListener) {
+      const unsub = svc.registerWindowListener(() => {
+        this.#renderHelperStatus();
+        this.#renderMediaTools();
+      });
+      window.addEventListener("unload", () => unsub(), { once: true });
+    }
+  }
+
+  #initMediaToolsControls() {
+    const btn = document.getElementById("zenith-settings-media-tools-install");
+    btn?.addEventListener("click", () => {
+      this.#getService()?.installMediaTools?.();
+    });
+    this.#renderMediaTools();
+  }
+
+  #renderMediaTools() {
+    const label = document.getElementById("zenith-settings-media-tools-status");
+    const btn = document.getElementById("zenith-settings-media-tools-install");
+    if (!label || !btn) return;
+    const svc = this.#getService();
+    if (!svc) {
+      label.textContent = "Unavailable";
+      btn.disabled = true;
+      return;
+    }
+    const status = svc.getHelperStatus();
+    const install = svc.getToolsInstallState?.() || { active: false, message: "", error: "" };
+    if (install.active) {
+      label.textContent = install.message || "Downloading media tools...";
+      btn.disabled = true;
+      btn.textContent = "Downloading…";
+    } else if (status.yt_dlp && status.ffmpeg) {
+      label.textContent = "Ready (yt-dlp and FFmpeg installed).";
+      btn.disabled = false;
+      btn.textContent = "Verify / Reinstall";
+    } else {
+      const missing = [!status.yt_dlp && "yt-dlp", !status.ffmpeg && "FFmpeg"].filter(Boolean).join(" and ");
+      label.textContent = install.error
+        ? `Error: ${install.error}`
+        : `Not installed (${missing}). Click Download to fetch pinned SHA256-verified binaries.`;
+      btn.disabled = false;
+      btn.textContent = "Download";
+    }
   }
 
   #getService() {

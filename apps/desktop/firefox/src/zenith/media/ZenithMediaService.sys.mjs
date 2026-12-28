@@ -50,6 +50,7 @@ export class HelperClient {
       let cur = exeDir;
       for (let i = 0; i < 10; i++) {
         candidates.push(PathUtils.join(cur, "zenith-helper.exe"));
+        candidates.push(PathUtils.join(cur, "apps", "companion", "target", "x86_64-pc-windows-msvc", "release", "zenith-helper.exe"));
         candidates.push(PathUtils.join(cur, "apps", "companion", "target", "release", "zenith-helper.exe"));
         candidates.push(PathUtils.join(cur, "apps", "companion", "target", "debug", "zenith-helper.exe"));
         const parent = PathUtils.parent(cur);
@@ -288,6 +289,7 @@ class ZenithMediaServiceImpl {
     this.tabVideoMeta = new Map(); // browserId -> { src, title, thumbnail, duration, width, height, ts }
     this.tabPlaybackSeen = new Set(); // Set<browserId>
     this.jobs = [];
+    this.toolsInstall = { active: false, message: "", error: "" };
     this.windows = new Set();
     this.actors = new Set();
     this.helper = new HelperClient(
@@ -653,6 +655,39 @@ class ZenithMediaServiceImpl {
     return { ...this.helper.status };
   }
 
+  getToolsInstallState() {
+    return { ...this.toolsInstall };
+  }
+
+  async installMediaTools() {
+    if (this.toolsInstall.active) {
+      return { ok: true, installing: true };
+    }
+    this.toolsInstall = { active: true, message: "Starting download...", error: "" };
+    this._broadcastAll();
+    try {
+      const res = await this.helper.call({ cmd: "install_media_tools" });
+      if (res?.ok) {
+        this.helper.status.yt_dlp = Boolean(res.yt_dlp);
+        this.helper.status.ffmpeg = Boolean(res.ffmpeg);
+        this.toolsInstall = { active: false, message: "Installed", error: "" };
+      } else {
+        this.toolsInstall = {
+          active: false,
+          message: "",
+          error: res?.error || "Failed to download media tools",
+        };
+      }
+      this._broadcastAll();
+      return res;
+    } catch (err) {
+      const error = err?.message || String(err);
+      this.toolsInstall = { active: false, message: "", error };
+      this._broadcastAll();
+      return { ok: false, error };
+    }
+  }
+
   getJobs() {
     return this.jobs.slice();
   }
@@ -757,6 +792,15 @@ class ZenithMediaServiceImpl {
   _onHelperEvent(ev) {
     if (ev.event === "jobs_snapshot" && Array.isArray(ev.jobs)) {
       this.jobs = ev.jobs;
+      this._broadcastAll();
+      return;
+    }
+    if (ev.event === "tools_progress") {
+      this.toolsInstall = {
+        active: true,
+        message: ev.message || "Downloading media tools...",
+        error: "",
+      };
       this._broadcastAll();
       return;
     }
