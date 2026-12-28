@@ -8,6 +8,7 @@ ac_add_options --enable-updater
 ac_add_options --enable-maintenance-service
 ac_add_options --enable-nss-mar
 ac_add_options --disable-crashreporter
+ac_add_options --disable-debug-symbols
 ac_add_options --disable-tests
 
 export MAR_CHANNEL_ID=zenith-release
@@ -15,3 +16,7 @@ export ACCEPTED_MAR_CHANNEL_IDS=zenith-release
 
 mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-zenith
 mk_add_options AUTOCLOBBER=1
+
+if [ -n "$MOZ_MAKE_FLAGS" ]; then
+  mk_add_options "MOZ_MAKE_FLAGS=$MOZ_MAKE_FLAGS"
+fi

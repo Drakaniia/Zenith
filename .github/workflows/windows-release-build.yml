@@ -76,6 +76,10 @@ jobs:
 
       - name: Build and package Zenith Firefox
         shell: pwsh
+        env:
+          # Cap parallelism on 16 GB windows-latest runners so clang-cl + gkrust don't exhaust the pagefile.
+          MOZ_MAKE_FLAGS: -j2
+          CARGO_BUILD_JOBS: 2
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1 -Release
 
