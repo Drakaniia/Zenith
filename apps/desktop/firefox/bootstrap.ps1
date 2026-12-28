@@ -10,8 +10,8 @@ $desktopDir = Resolve-Path (Join-Path $firefoxDir '..')
 $engineDir = Join-Path $desktopDir 'engine'
 
 if (-not (Test-Path -LiteralPath (Join-Path $engineDir 'mach'))) {
-  Write-Output "Cloning mozilla-firefox/firefox ($Branch, depth=1) into $engineDir..."
-  & git clone -c core.autocrlf=false --branch $Branch --depth 1 --single-branch https://github.com/mozilla-firefox/firefox.git $engineDir
+  Write-Output "Cloning mozilla-firefox/firefox ($Branch, depth=50) into $engineDir..."
+  & git clone -c core.autocrlf=false --branch $Branch --depth 50 --single-branch https://github.com/mozilla-firefox/firefox.git $engineDir
   if ($LASTEXITCODE -ne 0) { throw "git clone failed ($LASTEXITCODE)" }
 }
 
