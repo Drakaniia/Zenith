@@ -1,0 +1,40 @@
+diff --git a/browser/base/content/browser-commands.js b/browser/base/content/browser-commands.js
+--- a/browser/base/content/browser-commands.js
++++ b/browser/base/content/browser-commands.js
+@@ -580,11 +580,9 @@
+   },
+ 
+   downloadsUI() {
+-    if (PrivateBrowsingUtils.isWindowPrivate(window)) {
+-      openTrustedLinkIn("about:downloads", "tab");
+-    } else {
+-      PlacesCommandHook.showPlacesOrganizer("Downloads");
+-    }
++    switchToTabHavingURI("about:downloads", true, {
++      triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
++    });
+   },
+ 
+   forceEncodingDetection() {
+diff --git a/browser/components/downloads/content/contentAreaDownloadsView.xhtml b/browser/components/downloads/content/contentAreaDownloadsView.xhtml
+--- a/browser/components/downloads/content/contentAreaDownloadsView.xhtml
++++ b/browser/components/downloads/content/contentAreaDownloadsView.xhtml
+@@ -31,6 +31,10 @@
+       rel="stylesheet"
+       href="chrome://browser/skin/downloads/allDownloadsView.css"
+     />
++    <html:link
++      rel="stylesheet"
++      href="chrome://zenith/content/downloads/zenith-downloads.css"
++    />
+ 
+     <html:link rel="localization" href="toolkit/global/textActions.ftl"/>
+     <html:link rel="localization" href="browser/downloads.ftl" />
+@@ -41,6 +45,7 @@
+   <script src="chrome://browser/content/downloads/allDownloadsView.js"/>
+   <script src="chrome://global/content/contentAreaUtils.js"/>
+   <script src="chrome://global/content/editMenuOverlay.js"/>
++  <script src="chrome://zenith/content/downloads/zenith-downloads.js"/>
+ 
+ #include ../../../../toolkit/content/editMenuKeys.inc.xhtml
+ #ifdef XP_MACOSX

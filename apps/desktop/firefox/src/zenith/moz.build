@@ -4,6 +4,7 @@
 
 DIRS += [
     "common",
+    "downloads",
     "media",
     "mods",
     "settings",
