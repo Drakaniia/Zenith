@@ -13,8 +13,9 @@
     "firefox:build": "powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/build.ps1",
     "firefox:run": "powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/run-mach.ps1 run",
     "firefox:package": "powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/firefox/package.ps1",
-    "companion:test": "cargo test --manifest-path apps/companion/Cargo.toml",
-    "companion:build": "cargo build --release --manifest-path apps/companion/Cargo.toml",
+    "companion:interop": "node apps/companion/prepare-engine.mjs && cargo build --locked --manifest-path apps/companion/Cargo.toml --example zenith-torrent-interop && uv run --python 3.11 --with libtorrent==2.1.3 apps/companion/tests/interop/run.py",
+    "companion:test": "node apps/companion/prepare-engine.mjs && cargo test --manifest-path apps/companion/Cargo.toml",
+    "companion:build": "node apps/companion/prepare-engine.mjs && cargo build --release --manifest-path apps/companion/Cargo.toml",
     "release": "node scripts/release.mjs"
   },
   "packageManager": "pnpm@12.3.4"

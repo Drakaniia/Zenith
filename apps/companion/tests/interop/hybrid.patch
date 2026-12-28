@@ -1,0 +1,281 @@
+diff --git a/vendor/librqbit/src/peer_connection.rs b/vendor/librqbit/src/peer_connection.rs
+index affc15b..93b60db 100644
+--- a/vendor/librqbit/src/peer_connection.rs
++++ b/vendor/librqbit/src/peer_connection.rs
+@@ -44,6 +44,9 @@ pub trait PeerConnectionHandler {
+     fn advertises_v2(&self) -> bool {
+         false
+     }
++    fn secondary_hash(&self) -> Option<Id20> {
++        None
++    }
+     fn should_send_bitfield(&self) -> bool;
+     fn serialize_bitfield_message_to_buf(&self, buf: &mut [u8]) -> anyhow::Result<usize>;
+     fn on_handshake(&self, handshake: Handshake, ckind: ConnectionKind) -> anyhow::Result<()>;
+@@ -179,7 +182,9 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
+             .read_write_timeout
+             .unwrap_or_else(|| Duration::from_secs(10));
+ 
+-        if incoming.handshake.info_hash != self.info_hash {
++        if incoming.handshake.info_hash != self.info_hash
++            && self.handler.secondary_hash() != Some(incoming.handshake.info_hash)
++        {
+             return Err(Error::WrongInfoHash);
+         }
+ 
+@@ -193,7 +198,7 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
+         );
+ 
+         let mut write_buf = Box::new([0u8; MAX_MSG_LEN]);
+-        let mut my_handshake = Handshake::new(self.info_hash, self.peer_id);
++        let mut my_handshake = Handshake::new(incoming.handshake.info_hash, self.peer_id);
+         if self.handler.advertises_v2() {
+             my_handshake.set_supports_v2();
+         }
+@@ -277,7 +282,9 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
+                 decoded_id=?try_decode_peer_id(h.peer_id),
+                 "connected",
+             );
+-            if h.info_hash != self.info_hash {
++            if h.info_hash != self.info_hash
++                && !(self.handler.advertises_v2() && self.handler.secondary_hash() == Some(h.info_hash))
++            {
+                 return Err(Error::WrongInfoHash);
+             }
+ 
+diff --git a/vendor/librqbit/src/session.rs b/vendor/librqbit/src/session.rs
+index 526be8b..79defb5 100644
+--- a/vendor/librqbit/src/session.rs
++++ b/vendor/librqbit/src/session.rs
+@@ -125,6 +125,7 @@ pub struct Session {
+     reqwest_client: reqwest::Client,
+     udp_tracker_client: UdpTrackerClient,
+     disable_trackers: bool,
++    proxied: bool,
+ 
+     // Lifecycle management
+     cancellation_token: CancellationToken,
+@@ -741,6 +742,14 @@ impl Session {
+                 None => None,
+             };
+ 
++            if opts.connect.as_ref().is_some_and(|c| c.proxy_url.is_some()) {
++                opts.proxy_peers = true;
++                opts.proxy_trackers = true;
++                opts.proxy_hostnames = true;
++                opts.dht = None;
++                opts.disable_local_service_discovery = true;
++                opts.listen = None;
++            }
+             let listen_result = if let Some(listen_opts) = opts.listen.take() {
+                 Some(
+                     listen_opts
+@@ -848,7 +857,7 @@ impl Session {
+             let proxy_config = match proxy_url {
+                 Some(pu) if opts.proxy_peers => Some(
+                     SocksProxyConfig::parse(pu)
+-                        .with_context(|| format!("error parsing proxy url {pu}"))?,
++                        .with_context(|| "invalid proxy configuration")?,
+                 ),
+                 _ => None,
+             };
+@@ -882,6 +891,11 @@ impl Session {
+                     b
+                 };
+ 
++                #[cfg(windows)]
++                let builder = match bind_device.as_ref() {
++                    Some(dev) => builder.local_address(dev.bind_ip(false).context("interface lacks IPv4")?),
++                    None => builder,
++                };
+                 builder
+                     .user_agent(&client_name_and_version)
+                     .build()
+@@ -974,6 +988,7 @@ impl Session {
+                 ipv4_only: opts.ipv4_only,
+                 trackers: opts.trackers,
+                 disable_trackers: opts.disable_trackers,
++                proxied: proxy_url.is_some(),
+                 peer_limit: opts.peer_limit,
+                 client_name_and_version,
+                 torrent_bytes_hook: opts.torrent_bytes_hook,
+@@ -2011,13 +2026,16 @@ impl Session {
+             trackers.clear();
+         }
+ 
++        if self.proxied {
++            trackers.retain(|url| matches!(url.scheme(), "http" | "https"));
++        }
+         if is_private && trackers.len() > 1 {
+             warn!(
+                 ?info_hash,
+                 "private trackers are not fully implemented, so using only the first tracker"
+             );
+             trackers.truncate(1);
+-        } else if !self.disable_trackers {
++        } else if !is_private && !self.proxied && !self.disable_trackers {
+             trackers.extend(self.trackers.iter().cloned());
+         }
+ 
+diff --git a/vendor/librqbit/src/stream_connect.rs b/vendor/librqbit/src/stream_connect.rs
+index 8bc15ac..caf7ce2 100644
+--- a/vendor/librqbit/src/stream_connect.rs
++++ b/vendor/librqbit/src/stream_connect.rs
+@@ -90,6 +90,7 @@ impl Default for ConnectionOptions {
+ 
+ #[derive(Debug, Clone)]
+ pub(crate) struct SocksProxyConfig {
++    http: bool,
+     pub host: String,
+     pub port: u16,
+     pub username_password: Option<(String, String)>,
+@@ -110,44 +111,60 @@ impl SocksProxyConfig {
+     /// socks5h:// resolves hostnames via the proxy; socks5:// resolves them locally.
+     pub fn parse(url: &str) -> anyhow::Result<Self> {
+         let url = ::url::Url::parse(url).context("invalid proxy URL")?;
+-        match url.scheme() {
+-            "socks5" | "socks5h" => {}
+-            other => anyhow::bail!("unsupported proxy URL scheme \"{other}\""),
+-        }
+-        let host = url.host_str().context("missing host")?;
+-        let port = url.port().context("missing port")?;
+-        let up = url
+-            .password()
+-            .map(|p| (url.username().to_owned(), p.to_owned()));
+-        Ok(Self {
+-            host: host.to_owned(),
+-            port,
+-            username_password: up,
+-        })
++        let http = match url.scheme() {
++            "socks5" | "socks5h" => false,
++            "http" => true,
++            _ => bail!("unsupported proxy protocol"),
++        };
++        let host = url.host_str().context("missing proxy address")?;
++        let port = url.port_or_known_default().context("missing proxy port")?;
++        let username_password = if url.username().is_empty() && url.password().is_none() {
++            None
++        } else {
++            Some((urlencoding::decode(url.username())?.into_owned(),
++                  urlencoding::decode(url.password().unwrap_or_default())?.into_owned()))
++        };
++        Ok(Self { http, host: host.to_owned(), port, username_password })
+     }
+ 
+     async fn connect(
+         &self,
++        connector: &StreamConnector,
+         addr: SocketAddr,
+-    ) -> tokio_socks::Result<(
+-        impl tokio::io::AsyncRead + Unpin + 'static,
+-        impl tokio::io::AsyncWrite + Unpin + 'static,
+-    )> {
+-        let proxy_addr = (self.host.as_str(), self.port);
+-
+-        let stream = if let Some((username, password)) = self.username_password.as_ref() {
+-            tokio_socks::tcp::Socks5Stream::connect_with_password(
+-                proxy_addr,
+-                addr,
+-                username.as_str(),
+-                password.as_str(),
+-            )
+-            .await?
++    ) -> anyhow::Result<(tokio::net::tcp::OwnedReadHalf, tokio::net::tcp::OwnedWriteHalf)> {
++        use base64::Engine;
++        use tokio::io::{AsyncReadExt, AsyncWriteExt};
++        use tokio_socks::tcp::Socks5Stream;
++        let proxy = tokio::net::lookup_host((self.host.trim_matches(['[', ']']), self.port))
++            .await?.next().context("cannot resolve proxy")?;
++        let mut stream = connector.tcp_connect(proxy).await?;
++        if self.http {
++            let mut headers = format!("CONNECT {addr} HTTP/1.1\r\nHost: {addr}\r\n");
++            if let Some((user, password)) = &self.username_password {
++                let token = base64::engine::general_purpose::STANDARD.encode(format!("{user}:{password}"));
++                headers.push_str(&format!("Proxy-Authorization: Basic {token}\r\n"));
++            }
++            headers.push_str("\r\n");
++            stream.write_all(headers.as_bytes()).await?;
++            // Do not consume the first byte of a tunneled peer handshake.
++            let mut response = Vec::new();
++            while !response.ends_with(b"\r\n\r\n") {
++                if response.len() >= 16384 { bail!("proxy response too large"); }
++                response.push(stream.read_u8().await?);
++            }
++            let line = response.split(|b| *b == b'\r').next().unwrap_or_default();
++            let mut fields = line.split(|b| *b == b' ');
++            if !matches!(fields.next(), Some(b"HTTP/1.1" | b"HTTP/1.0")) || fields.next() != Some(b"200") {
++                bail!("proxy refused CONNECT");
++            }
+         } else {
+-            tokio_socks::tcp::Socks5Stream::connect(proxy_addr, addr).await?
+-        };
+-
+-        Ok(tokio::io::split(stream))
++            stream = if let Some((user, pass)) = &self.username_password {
++                Socks5Stream::connect_with_password_and_socket(stream, addr, user, pass).await?
++            } else {
++                Socks5Stream::connect_with_socket(stream, addr).await?
++            }.into_inner();
++        }
++        Ok(stream.into_split())
+     }
+ }
+ 
+@@ -290,9 +307,9 @@ impl StreamConnector {
+ 
+         if let Some(proxy) = self.proxy_config.as_ref() {
+             let (r, w) = self
+-                .with_stat(ConnectionKind::Socks, addr.is_ipv6(), proxy.connect(addr))
+-                .await?;
+-            debug!(?addr, "connected through SOCKS5");
++                .with_stat(ConnectionKind::Socks, addr.is_ipv6(), proxy.connect(self, addr))
++                .await.map_err(Error::Anyhow)?;
++            debug!(?addr, "connected through proxy");
+             return Ok((
+                 ConnectionKind::Socks,
+                 Box::new(r.into_vectored_compat()),
+diff --git a/vendor/librqbit/src/torrent_state/live/mod.rs b/vendor/librqbit/src/torrent_state/live/mod.rs
+index 991747b..616da3f 100644
+--- a/vendor/librqbit/src/torrent_state/live/mod.rs
++++ b/vendor/librqbit/src/torrent_state/live/mod.rs
+@@ -1325,6 +1325,9 @@ impl PeerConnectionHandler for &'_ PeerHandler {
+             .fetch_add(connection_time.as_millis() as u64, Ordering::Relaxed);
+     }
+ 
++    fn secondary_hash(&self) -> Option<librqbit_core::hash_id::Id20> {
++        self.state.shared.secondary_info_hash
++    }
+     fn advertises_v2(&self) -> bool {
+         self.state.shared.options.hash_provider.is_some()
+     }
+@@ -1821,19 +1824,16 @@ impl PeerHandler {
+                 real < request.length
+                     && request.begin + real == lengths.piece_length(piece_index)
+             });
+-        let chunk_info = match lengths.chunk_info_from_received_data(
+-            piece_index,
+-            request.begin,
+-            tail_pad.unwrap_or(request.length),
+-        ) {
+-            Some(d) => d,
+-            None => {
+-                anyhow::bail!(
+-                    "received {:?}, but it is not a valid chunk request (chunk data is invalid). Ignoring.",
+-                    request
+-                );
+-            }
+-        };
++        // BEP 52 peers may stop at a file boundary before the padding.
++        // Validate the complete aligned block first, then serve only its prefix.
++        let size = lengths.chunk_size(piece_index, request.begin / CHUNK_SIZE)
++            .context("block outside piece")?;
++        let mut chunk_info = lengths.chunk_info_from_received_data(piece_index, request.begin, size)
++            .context("unaligned block")?;
++        if request.length == 0 || (request.length > size && tail_pad.is_none()) {
++            anyhow::bail!("invalid block length");
++        }
++        chunk_info.size = size.min(request.length);
+ 
+         if !self
+             .state

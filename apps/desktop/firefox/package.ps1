@@ -9,6 +9,8 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $firefoxDir = $PSScriptRoot
 $repoRoot = Resolve-Path (Join-Path $firefoxDir '..\..\..')
 
+& node (Join-Path $repoRoot 'apps/companion/prepare-engine.mjs')
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & cargo build --release --manifest-path (Join-Path $repoRoot 'apps\companion\Cargo.toml')
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

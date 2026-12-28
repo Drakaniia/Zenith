@@ -143,14 +143,6 @@ enum Request {
         #[serde(default)]
         output_dir: Option<String>,
     },
-    AddTorrent {
-        source: String,
-    },
-    ListTorrents,
-    StreamTorrent {
-        id: usize,
-        file: usize,
-    },
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -181,8 +173,6 @@ struct Response {
     #[serde(skip_serializing_if = "Option::is_none")]
     jobs: Option<Vec<JobSnapshot>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    torrents: Option<Vec<torrents::TorrentSummary>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
 }
 
@@ -191,6 +181,10 @@ fn err_resp(msg: impl Into<String>) -> Response {
 }
 
 fn read_frame<R: Read>(reader: &mut R) -> io::Result<Option<Vec<u8>>> {
+    read_frame_limit(reader, MAX_MSG_BYTES)
+}
+
+fn read_frame_limit<R: Read>(reader: &mut R, limit: usize) -> io::Result<Option<Vec<u8>>> {
     let mut len_buf = [0u8; 4];
     match reader.read_exact(&mut len_buf) {
         Ok(()) => {}
@@ -198,7 +192,7 @@ fn read_frame<R: Read>(reader: &mut R) -> io::Result<Option<Vec<u8>>> {
         Err(e) => return Err(e),
     }
     let len = u32::from_le_bytes(len_buf) as usize;
-    if len == 0 || len > MAX_MSG_BYTES {
+    if len == 0 || len > limit {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid message length"));
     }
     let mut body = vec![0u8; len];
@@ -229,10 +223,6 @@ fn default_state_dir() -> Option<PathBuf> {
 
 fn is_http_url(url: &str) -> bool {
     url.starts_with("http://") || url.starts_with("https://")
-}
-
-fn is_valid_torrent_source(src: &str) -> bool {
-    src.starts_with("magnet:?") || is_http_url(src)
 }
 
 fn handle(req: Request, jobs: &Arc<JobManager>, default_dir: &Arc<Mutex<PathBuf>>) -> Response {
@@ -459,24 +449,6 @@ fn handle(req: Request, jobs: &Arc<JobManager>, default_dir: &Arc<Mutex<PathBuf>
                 ..Default::default()
             }
         }
-        Request::AddTorrent { source } => {
-            if !is_valid_torrent_source(&source) {
-                return err_resp("Only magnet:? or http(s):// torrent URLs are allowed");
-            }
-            match torrents::RUNTIME.block_on(torrents::add(source)) {
-                Ok(message) => Response { ok: true, message: Some(message), ..Default::default() },
-                Err(e) => err_resp(e),
-            }
-        }
-        Request::ListTorrents => Response {
-            ok: true,
-            torrents: Some(torrents::list()),
-            ..Default::default()
-        },
-        Request::StreamTorrent { id, file } => match torrents::RUNTIME.block_on(torrents::stream_url(id, file)) {
-            Ok(url) => Response { ok: true, url: Some(url), ..Default::default() },
-            Err(e) => err_resp(e),
-        },
     }
 }
 
@@ -487,6 +459,9 @@ fn send_json(writer: &Arc<Mutex<io::Stdout>>, resp: &Response) -> io::Result<()>
 }
 
 fn main() -> io::Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("--torrents") {
+        return torrents::run();
+    }
     let stdin = io::stdin();
     let writer = Arc::new(Mutex::new(io::stdout()));
     let jobs = JobManager::load(default_state_dir());
@@ -569,14 +544,6 @@ mod tests {
         );
         assert!(!resp.ok);
         assert!(resp.error.unwrap().contains("http://"));
-    }
-
-    #[test]
-    fn rejects_invalid_torrent_source() {
-        let jobs = JobManager::load(default_state_dir());
-        let resp = handle(Request::AddTorrent { source: "C:\\evil.torrent".into() }, &jobs, &test_dir());
-        assert!(!resp.ok);
-        assert!(resp.error.unwrap().contains("magnet:?"));
     }
 
     #[test]
