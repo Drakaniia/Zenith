@@ -5,9 +5,11 @@ import {
   buildApplyScript,
   compareStableVersions,
   isAllowedDownloadUrl,
+  mapNativeUpdateState,
   parseSha256Digest,
   parseStableVersion,
   selectUpdateFromRelease,
+  usesNativeUpdater,
 } from "../apps/desktop/firefox/src/zenith/updates/ZenithUpdateService.sys.mjs";
 
 const baseRelease = {
@@ -125,6 +127,49 @@ test("validates download URLs, SHA-256 digests, and apply script flags", () => {
   assert.match(script, /if \(Get-Process -Id \$ParentPid/);
   assert.match(script, /\/S/);
   assert.match(script, /\/PreventRebootRequired=true/);
-  assert.match(script, /\/InstallDirectoryPath=\$InstallDir/);
-  assert.match(script, /Start-Process -FilePath \$ExePath/);
+  assert.match(script, /`\"\/InstallDirectoryPath=\$InstallDir`\"/);
+  assert.match(script, /\} finally \{[\s\S]*Start-Process -FilePath \$ExePath/);
+  assert.match(script, /apply-update\.log/);
+});
+
+test("detects native MAR updater mode and maps Gecko updater states", () => {
+  assert.equal(
+    usesNativeUpdater({
+      updateURL: "https://drakaniia.github.io/Zenith/updates/win64/update.xml",
+      hasUpdateService: true,
+    }),
+    true,
+  );
+  assert.equal(usesNativeUpdater({ updateURL: "", hasUpdateService: true }), false);
+  assert.equal(
+    usesNativeUpdater({
+      updateURL: "https://drakaniia.github.io/Zenith/updates/win64/update.xml",
+      hasUpdateService: false,
+    }),
+    false,
+  );
+
+  const consts = {
+    STATE_IDLE: 1,
+    STATE_DOWNLOADING: 2,
+    STATE_STAGING: 4,
+    STATE_PENDING: 5,
+    STATE_SWAP: 6,
+    STATE_DOWNLOAD_FAILED: 7,
+  };
+  assert.deepEqual(mapNativeUpdateState(consts.STATE_PENDING, consts, "0.9.0"), {
+    status: "ready",
+    latestVersion: "0.9.0",
+    progress: 100,
+    error: "",
+  });
+  assert.deepEqual(
+    mapNativeUpdateState(consts.STATE_DOWNLOADING, consts, "", "0.9.0"),
+    { status: "downloading", latestVersion: "0.9.0", progress: 0, error: "" },
+  );
+  assert.equal(mapNativeUpdateState(consts.STATE_IDLE, consts), null);
+  assert.equal(
+    mapNativeUpdateState(consts.STATE_DOWNLOAD_FAILED, consts)?.status,
+    "error",
+  );
 });

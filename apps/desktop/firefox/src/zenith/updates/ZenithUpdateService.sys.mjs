@@ -26,6 +26,26 @@ const DEFAULT_API_URL =
 const DEFAULT_RELEASES_URL = "https://github.com/Drakaniia/Zenith/releases";
 const DEFAULT_INTERVAL_SEC = 6 * 60 * 60;
 
+export function usesNativeUpdater({ updateURL, hasUpdateService } = {}) {
+  return Boolean(hasUpdateService && String(updateURL ?? "").trim());
+}
+
+export function mapNativeUpdateState(state, ausConsts, readyVersion = "", downloadingVersion = "") {
+  if (state === ausConsts.STATE_PENDING) {
+    return { status: "ready", latestVersion: readyVersion, progress: 100, error: "" };
+  }
+  if (state === ausConsts.STATE_STAGING) {
+    return { status: "downloading", latestVersion: readyVersion || downloadingVersion, progress: 99, error: "" };
+  }
+  if (state === ausConsts.STATE_DOWNLOADING || state === ausConsts.STATE_SWAP) {
+    return { status: "downloading", latestVersion: downloadingVersion || readyVersion, progress: 0, error: "" };
+  }
+  if (state === ausConsts.STATE_DOWNLOAD_FAILED) {
+    return { status: "error", progress: 0, error: "Update download failed" };
+  }
+  return null;
+}
+
 export function parseStableVersion(tag) {
   const normalized = String(tag ?? "")
     .trim()
@@ -113,18 +133,34 @@ export function buildApplyScript() {
     "  [string]$ExePath",
     ")",
     "$ErrorActionPreference = 'Stop'",
+    "$logPath = Join-Path (Split-Path -Parent $InstallerPath) 'apply-update.log'",
     "Wait-Process -Id $ParentPid -Timeout 60 -ErrorAction SilentlyContinue",
-    "if (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue) { exit 0 }",
-    "if (-not (Test-Path -LiteralPath $InstallerPath -PathType Leaf)) { exit 1 }",
-    "$argsList = @('/S', '/PreventRebootRequired=true', \"/InstallDirectoryPath=$InstallDir\")",
-    "$proc = Start-Process -FilePath $InstallerPath -ArgumentList $argsList -Wait -PassThru",
-    "if ($proc.ExitCode -eq 0) {",
-    "  Remove-Item -LiteralPath $InstallerPath -Force -ErrorAction SilentlyContinue",
+    "if (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue) {",
+    "  Add-Content -LiteralPath $logPath -Value \"$(Get-Date -Format o) Timed out waiting for PID $ParentPid\" -ErrorAction SilentlyContinue",
+    "  exit 0",
     "}",
-    "if (Test-Path -LiteralPath $ExePath -PathType Leaf) {",
-    "  Start-Process -FilePath $ExePath | Out-Null",
+    "$exitCode = 1",
+    "try {",
+    "  if (-not (Test-Path -LiteralPath $InstallerPath -PathType Leaf)) {",
+    "    throw \"Installer not found: $InstallerPath\"",
+    "  }",
+    // Quote the whole switch so NSIS GetOptions keeps paths with spaces (e.g. C:\Program Files\Zenith).
+    "  $argString = \"/S /PreventRebootRequired=true `\"/InstallDirectoryPath=$InstallDir`\"\"",
+    "  $proc = Start-Process -FilePath $InstallerPath -ArgumentList $argString -Wait -PassThru",
+    "  $exitCode = $proc.ExitCode",
+    "  if ($exitCode -eq 0) {",
+    "    Remove-Item -LiteralPath $InstallerPath -Force -ErrorAction SilentlyContinue",
+    "  } else {",
+    "    Add-Content -LiteralPath $logPath -Value \"$(Get-Date -Format o) Installer exited with code $exitCode\" -ErrorAction SilentlyContinue",
+    "  }",
+    "} catch {",
+    "  Add-Content -LiteralPath $logPath -Value \"$(Get-Date -Format o) Update failed: $($_.Exception.Message)\" -ErrorAction SilentlyContinue",
+    "} finally {",
+    "  if (Test-Path -LiteralPath $ExePath -PathType Leaf) {",
+    "    Start-Process -FilePath $ExePath | Out-Null",
+    "  }",
     "}",
-    "exit $proc.ExitCode",
+    "exit $exitCode",
     "",
   ].join("\r\n");
 }
@@ -162,6 +198,8 @@ class ZenithUpdateServiceImpl {
   #checkPromise = null;
   #downloadAbort = null;
   #applying = false;
+  #nativeMode = false;
+  #nativeWatching = false;
 
   get state() {
     return {
@@ -231,6 +269,72 @@ class ZenithUpdateServiceImpl {
     };
   }
 
+  #getNativeServices() {
+    try {
+      const hasUpdateService =
+        "@mozilla.org/updates/update-service;1" in Cc &&
+        "@mozilla.org/updates/update-manager;1" in Cc &&
+        "@mozilla.org/updates/update-checker;1" in Cc;
+      if (
+        !usesNativeUpdater({
+          updateURL: Services.appinfo.updateURL,
+          hasUpdateService,
+        })
+      ) {
+        return null;
+      }
+      return {
+        aus: Cc["@mozilla.org/updates/update-service;1"].getService(
+          Ci.nsIApplicationUpdateService
+        ),
+        um: Cc["@mozilla.org/updates/update-manager;1"].getService(
+          Ci.nsIUpdateManager
+        ),
+        checker: Cc["@mozilla.org/updates/update-checker;1"].getService(
+          Ci.nsIUpdateChecker
+        ),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  #syncNativeState(native) {
+    const readyVer =
+      native.um.readyUpdate?.displayVersion ||
+      native.um.readyUpdate?.appVersion ||
+      "";
+    const dlVer =
+      native.um.downloadingUpdate?.displayVersion ||
+      native.um.downloadingUpdate?.appVersion ||
+      "";
+    const mapped = mapNativeUpdateState(
+      native.aus.currentState,
+      native.aus,
+      readyVer,
+      dlVer
+    );
+    if (mapped) {
+      this.#setState(mapped);
+    } else if (this.#state.status === "ready" || this.#state.status === "downloading") {
+      this.#setState({ status: "idle", progress: 0 });
+    }
+  }
+
+  #watchNativeState(native) {
+    if (this.#nativeWatching) {
+      return;
+    }
+    this.#nativeWatching = true;
+    const step = () => {
+      this.#syncNativeState(native);
+      Promise.resolve(native.aus.stateTransition).then(step, () => {
+        this.#nativeWatching = false;
+      });
+    };
+    step();
+  }
+
   init() {
     if (this.#initialized || typeof Services === "undefined") {
       return;
@@ -242,12 +346,24 @@ class ZenithUpdateServiceImpl {
       this.#setState({ status: "disabled" });
       return;
     }
+    const native = this.#getNativeServices();
+    if (native) {
+      this.#nativeMode = true;
+      Services.prefs.setBoolPref("app.update.auto", this.isEnabled);
+      Services.prefs.addObserver(PREF_ENABLED, this);
+      this.#watchNativeState(native);
+      return;
+    }
     Services.prefs.addObserver(PREF_ENABLED, this);
     this.#scheduleNextCheck(INITIAL_DELAY_MS);
   }
 
   observe(_subject, topic, data) {
     if (topic === "nsPref:changed" && data === PREF_ENABLED) {
+      if (this.#nativeMode) {
+        Services.prefs.setBoolPref("app.update.auto", this.isEnabled);
+        return;
+      }
       this.#scheduleNextCheck(this.isEnabled ? 2000 : null);
     }
   }
@@ -362,10 +478,59 @@ class ZenithUpdateServiceImpl {
       return this.state;
     }
 
-    this.#checkPromise = this.#runCheck(manual).finally(() => {
+    this.#checkPromise = (
+      this.#nativeMode
+        ? this.#runNativeCheck(manual)
+        : this.#runCheck(manual)
+    ).finally(() => {
       this.#checkPromise = null;
     });
     return this.#checkPromise;
+  }
+
+  async #runNativeCheck(manual) {
+    const native = this.#getNativeServices();
+    if (!native) {
+      return this.#runCheck(manual);
+    }
+    this.#setState({ status: "checking", error: "", progress: 0 });
+    try {
+      if (!manual) {
+        await native.aus.checkForBackgroundUpdates();
+        this.#syncNativeState(native);
+        return this.state;
+      }
+      const check = native.checker.checkForUpdates(
+        native.checker.FOREGROUND_CHECK
+      );
+      const result = await check.result;
+      Services.prefs.setIntPref(PREF_LAST_CHECK, Math.floor(Date.now() / 1000));
+      if (!result?.succeeded) {
+        throw new Error("Update check failed");
+      }
+      const update = await native.aus.selectUpdate(result.updates || []);
+      if (!update) {
+        this.#setState({
+          status: "up-to-date",
+          latestVersion: "",
+          progress: 0,
+          error: "",
+        });
+        return this.state;
+      }
+      const dlResult = await native.aus.downloadUpdate(update);
+      if (dlResult !== native.aus.DOWNLOAD_SUCCESS) {
+        throw new Error(`Update download failed to start (code ${dlResult})`);
+      }
+      this.#syncNativeState(native);
+      return this.state;
+    } catch (err) {
+      this.#setState({
+        status: "error",
+        error: err?.message || String(err),
+      });
+      return this.state;
+    }
   }
 
   async #runCheck(manual) {
@@ -569,6 +734,14 @@ class ZenithUpdateServiceImpl {
   async restartToUpdate() {
     if (this.#applying || this.#state.status !== "ready") {
       return false;
+    }
+    if (this.#nativeMode) {
+      this.#applying = true;
+      Services.prefs.setBoolPref("browser.sessionstore.resume_session_once", true);
+      Services.startup.quit(
+        Ci.nsIAppStartup.eAttemptQuit | Ci.nsIAppStartup.eRestart
+      );
+      return true;
     }
     const installerPath = this.#state.installerPath;
     if (!installerPath || !(await IOUtils.exists(installerPath))) {
