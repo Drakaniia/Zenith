@@ -261,6 +261,7 @@
       startNavObserver();
       startExpandedGuard();
       bindDownloadsIntercept();
+      bindExtensionsIntercept();
       wrapSidebarController();
       setBoolAttr(root, "zenith-sidebar-hidden", sidebarHidden);
       setBoolAttr(root, "zenith-toolbar-shown", toolbarShown);
@@ -322,6 +323,22 @@
     dlBtn.addEventListener("mousedown", openDownloadsPage, true);
     dlBtn.addEventListener("command", openDownloadsPage, true);
     downloadsBound = true;
+  }
+
+  let extensionsBound = false;
+  function bindExtensionsIntercept() {
+    if (extensionsBound) return;
+    const extBtn = document.getElementById("unified-extensions-button");
+    if (!extBtn) return;
+    // navigator-toolbox.js only delegates mousedown/keypress inside #navigator-toolbox
+    // and #widget-overflow, so re-bind them while the button lives in the sidebar.
+    const onExtensionsEvent = event => {
+      if (!applied || !extBtn.closest("#sidebar-container")) return;
+      window.gUnifiedExtensions?.togglePanel?.(event);
+    };
+    extBtn.addEventListener("mousedown", onExtensionsEvent);
+    extBtn.addEventListener("keypress", onExtensionsEvent, { capture: true });
+    extensionsBound = true;
   }
 
   function wrapSidebarController() {
