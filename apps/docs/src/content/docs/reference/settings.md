@@ -23,14 +23,17 @@ Passwords, payment cards and the start page have their own settings, described i
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Theme | Windows (follows the system), Light or Dark. | Windows |
-| Accent colour | Tints the current space. Choose a preset, or open **Custom** to preview a colour and select **Apply** to keep it. | |
-| Website appearance | The colour scheme websites are asked to use: Windows, Light or Dark. | Windows |
-| Sidebar position | Left, Right, Top or Bottom. Top and bottom turn the sidebar into a horizontal tab strip. You can also right-click the sidebar to move it. | Left |
-| Layout | **Single toolbar** puts the address bar in the sidebar. **Multiple toolbars** adds a toolbar above the page. **Collapsed** is an icon-only sidebar with a toolbar above the page. | Single toolbar |
-| Clear button | Shows "Clear" between pinned and regular tabs. | On |
-| Compact mode | Hides the sidebar and toolbar; they slide in from the window edges. See [Compact mode](../../guides/compact-mode/). | Off |
-| Sidebar width | 163–500 px. You can also drag the sidebar edge, and double-click it to reset. Not shown for a tab strip. | 220 px |
+| Sidebar visibility | Always show, or Hide when collapsed. | Always show |
+| Sidebar position | Place the vertical tab sidebar on the Left or Right edge. | Left |
+| Hover to expand collapsed sidebar | Automatically expand the icon sidebar on pointer hover. | On |
+| Single toolbar layout | Place the address bar and navigation controls in the vertical sidebar. | On |
+| Split view | View up to 4 tabs side by side (`Ctrl+Alt+H/V/G`, `Ctrl+Alt+U` to unsplit). | On |
+| Tab groups | Group related tabs in the sidebar. | On |
+| Enable Compact Mode | Auto-hide browser chrome and reveal smoothly on edge hover (`Ctrl+Alt+C`). See [Compact mode](../../guides/compact-mode/). | Off |
+| Hide sidebar in Compact Mode | Hides the sidebar when Compact Mode is active. | On |
+| Hide top toolbar in Compact Mode | Hides the top toolbar when Compact Mode is active. | On |
+| Floating URL bar | Center the open address bar as a floating overlay (`Always float when open`, `Float when typing`, or `Disabled`). | Always float when open |
+| Floating URL bar on New Tab | Open the centered address bar over the current page instead of `about:newtab`. | On |
 
 ## Privacy
 
@@ -78,22 +81,25 @@ Unloading a tab discards anything you typed into it that the page hasn't saved. 
 
 Under **Manage** you can open the bookmarks library, import from another browser or an HTML file, export to HTML, and back up or restore everything. See [Bookmarks](../../guides/bookmarks/).
 
-## Downloads
+## Media & Torrents
+
+Under **Settings › Media** and **Settings › Torrents**, you can configure the video downloader, on-demand media tools, and built-in torrent client:
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Save files to | The download folder. **Reset** goes back to your Windows Downloads folder. | Downloads |
-| Show a download button on videos | Adds a floating download button when you point at a video. You can hide it on individual sites. | Off |
-| Enable stream capture in new tabs | Monitors streaming APIs for videos without direct download links. Reopen the page in a new tab after changing this setting. | Off |
-| Video downloader › Advanced › FFmpeg | Converts audio to M4A, MP3 or Opus and merges tracks that the native downloader cannot combine. | On |
-| Video downloader › Advanced › yt-dlp | Checks supported video sites when native stream detection finds nothing. Turning it off does not disable native downloads. | On |
-| Download torrents in Zenith | Magnet links you click and `.torrent` files you download start in the downloads list. Off: magnet links go to another app. | On |
-| Ask which files to download | For torrents with several files. | On |
-| Seed after downloading | Share a finished torrent until it uploaded half, once, twice or five times its size, or not at all. | Its size (ratio 1) |
-| Download speed limit | KB/s for all torrents together; 0 is unlimited. | 0 |
-| Upload speed limit | KB/s for all torrents together; 0 is unlimited. | 0 |
-
-The Windows setup does not include these optional helpers. On the first normal launch, Zenith fetches enabled helpers on an unmetered connection unless a usable custom executable is selected. **Advanced** shows the download status and the executable in use. Turning a helper off keeps its custom path. **Use automatic path** clears that override; **Remove legacy copy** deletes only the old managed file. Native downloads work with both helpers off.
+| Show download button above videos | Display a docked pill above playing videos that opens the unified downloader panel. | Off |
+| Default download folder | Folder for downloaded media. **Reset** returns to your Windows Downloads folder. | Downloads |
+| Max simultaneous downloads | Number of videos downloaded at the same time before queuing (1–5). | 2 |
+| Preferred video quality | Default format pre-selected on detected video cards (`Best available`, `2160p`, `1440p`, `1080p`, `720p`, `480p`, or `Audio only`). | Best available |
+| Preferred container format | Favor `MP4` or `WEBM` when multiple containers exist at the same resolution. | Auto |
+| Auto-select subtitles when available | Automatically include the default subtitle track for video downloads. | Off |
+| Downloader panel theme | `Match browser (Auto)`, `Light`, or `Dark`. | Auto |
+| Enable DRM-controlled playback (Widevine) | Allows DRM-protected playback in supported sites. | On |
+| Media tools (yt-dlp & FFmpeg) | Shows install status and lets you download/update optional media helpers on demand into `LocalAppData\Zenith\media-tools`. | On demand |
+| Download torrents in Zenith | Magnet links you click and `.torrent` files you download start in `about:downloads`. Off: magnet links go to another app. | On |
+| Ask which files to download | Prompts to choose files for multi-file torrents. | On |
+| Seed after downloading | Share a finished torrent until it reaches the configured ratio, or turn seeding off. | Ratio 1 |
+| Download / Upload speed limit | KB/s for all torrents together; `0` is unlimited. | 0 |
 
 See [Downloads and video](../../guides/downloads-and-video/).
 

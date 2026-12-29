@@ -13,7 +13,7 @@ If Play opens a video file or the player stays blank, check that **Settings › 
 
 Files download to your Windows **Downloads** folder. Choose a different folder in **Settings › Downloads › Save files to**.
 
-The downloads button in the toolbar shows active and recent downloads. `Ctrl+Shift+Y` opens the full **Downloads** page, which is also in the app menu. Download history can be cleared in **Settings › Privacy › Clear browsing data**.
+The downloads button in the toolbar shows active and recent downloads. `Ctrl+Shift+Y` opens the full **Downloads** page (`about:downloads`), which is also in the app menu. Download history can be cleared in **Settings › Privacy › Clear browsing data**.
 
 For ten minutes after a file finishes downloading, the downloads button shows that file's type (a red sheet for a PDF, blue for a Word document, an archive for a ZIP, and so on) with its extension. Drag the button onto a page, such as a Google Classroom assignment or a Messenger chat, to attach the file as if you had picked it from your Downloads folder. Clicking the button still opens the downloads list.
 
@@ -51,7 +51,7 @@ When a torrent finishes, it keeps **seeding** (sharing with others) until it has
 
 ### Torrent settings
 
-In **Settings › Downloads › Torrents** you can turn torrent support off (magnet links then open in another app, as before), and set download and upload speed limits for all torrents together.
+In **Settings › Torrents** you can turn torrent support off (magnet links then open in another app, as before), and set download and upload speed limits for all torrents together.
 
 Zenith finds peers through trackers, the DHT network, peer exchange and local discovery, and opens its listening port on your router (UPnP) so others can connect. Other peers see your IP address, as with any torrent app. Only download what you have the right to share.
 
@@ -75,7 +75,7 @@ Media downloads appear in the regular downloads list. Finished files are named a
 
 ### FFmpeg and yt-dlp
 
-Zenith can save direct files, HLS and DASH streams and merge compatible MP4 tracks without either helper. To keep the Windows setup small, the helpers aren't part of the installer. On the first normal launch, Zenith automatically downloads and verifies the enabled helpers on an unmetered connection. There’s no second installer to run.
+Zenith can save direct files, HLS and DASH streams and merge compatible MP4 tracks without either helper. To keep the Windows setup small, the helpers aren't part of the installer. On first launch—or on demand from **Settings › Media › Media tools (yt-dlp & FFmpeg)** and the media panel—Zenith downloads and verifies the helpers into `LocalAppData\Zenith\media-tools`. There’s no second installer to run.
 
 - **[FFmpeg](https://ffmpeg.org/)**: adds MP3/Opus/M4A audio extraction from videos, `.ts` to `.mp4` conversion, and merging of audio and video tracks Zenith can't merge itself (such as WebM).
 - **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** checks supported video sites when a pasted URL has no direct stream. In the on-page picker, **Check page URL** tries this fallback if the list is empty; **More formats** checks for alternatives when streams are already listed.

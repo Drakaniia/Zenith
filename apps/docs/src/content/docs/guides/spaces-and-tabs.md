@@ -41,7 +41,7 @@ To read a page in your language, choose **Translate page** in the command palett
 
 ## Essentials and pinned tabs
 
-Right-click a tab and choose **Add to Essentials** to keep it in the icon grid across every workspace in this window. **Remove from Essentials** keeps it pinned in the current workspace.
+Right-click a tab and choose **Add to Essentials** to keep it in the icon grid across every workspace in this window. **Remove from Essentials** keeps it open as a regular tab in the current workspace. Hover over the tab and click **×** to close it.
 
 Use **Pin Tab** to keep a tab above the regular tabs in its workspace. Switching workspaces hides local pins along with regular tabs.
 

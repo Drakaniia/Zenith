@@ -35,9 +35,9 @@ Some things aren't bindable actions: `Esc` stops a page that is still loading, a
 | Action | Default keys |
 | --- | --- |
 | New window | `Ctrl+N` |
-| New incognito window | `Ctrl+Shift+P` |
+| New incognito window | `Ctrl+Shift+N`, `Ctrl+Shift+P` |
 | Close window | `Ctrl+Shift+W` |
-| Reopen closed window | `Ctrl+Shift+N` |
+| Reopen closed window | Not set |
 | Quit Zenith | `Ctrl+Q`, `Ctrl+Shift+Q` |
 
 ## Navigation

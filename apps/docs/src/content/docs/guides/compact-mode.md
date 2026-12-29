@@ -29,6 +29,8 @@ Opening the address bar (`Ctrl+L`) or the command palette works as usual: they f
 
 ## With other layouts
 
-Compact mode works with every **Sidebar position** and **Layout** in **Settings › Appearance**. In the single-toolbar layout, the window controls (minimise, maximise, close) also appear when the pointer is at the top edge.
+Compact mode works with both the **Single toolbar** layout (where the address bar and navigation controls live in the vertical sidebar) and the standard toolbar layout, as well as left or right sidebar placement in **Settings › Appearance**.
+
+In **Settings › Appearance › Compact Mode & Floating URL Bar**, you can also choose whether Compact Mode hides the sidebar, the top toolbar, or both, and configure the **Floating URL bar** (`Always float when open`, `Float when typing`, or `Disabled`). In the single-toolbar layout, the window controls (minimise, maximise, close) appear when the pointer is at the top edge.
 
 Because the floating sidebar draws over the page instead of pushing it aside, pages keep rendering underneath, and videos keep playing.
