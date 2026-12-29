@@ -54,7 +54,7 @@ sidebar-main[expanded] .zw-header .zw-indicator { padding-inline-start: 2px; }
   &:hover, &[aria-pressed="true"], &.zw-drop { opacity: 1; filter: none; }
   &[aria-pressed="true"] { box-shadow: none; background-color: var(--zw-hover); }
 }
-.zw-body .zw-choice, .zw-tools button:has(.zw-glyph) {
+.zw-tools button:has(.zw-glyph) {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -114,7 +114,7 @@ sidebar-main[zw-editing] { min-width: 226px; }
   .zw-glyph { margin-inline-end: 8px; }
   .zw-library-heading { font-weight: 600; margin-top: 5px; background: var(--zw-hover); }
 }
-.zw-search, .zw-hex, .zw-idle {
+.zw-search, .zw-hex {
   border-radius: 8px;
   padding: 7px;
   background: Field;
@@ -204,20 +204,6 @@ sidebar-main[zw-editing] { min-width: 226px; }
     .zw-svg { width: 32px; height: 32px; }
   }
   #tabbrowser-tabpanels, #tabbrowser-tabs, #urlbar, #zenith-mirror-preview { visibility: hidden !important; }
-}
-.zw-neighbor {
-  position: absolute;
-  inset: 0;
-  padding: 10px;
-  z-index: 4;
-  overflow: hidden;
-  pointer-events: none;
-  font: menu;
-  background-color: Canvas;
-  color: CanvasText;
-  border-radius: 10px;
-  & > div { padding: 9px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-  .zw-glyph { margin-inline-end: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .zw-rail .zw-space { transition: none; }

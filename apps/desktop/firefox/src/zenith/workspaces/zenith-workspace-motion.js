@@ -9,64 +9,41 @@
   const { sidebar, strip, header, editorHost, panel, editor, showLibrary } = window.ZenithSidebar;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const canStart = () => panel.state === "closed" && editorHost.hidden;
+  const moving = [header, strip];
   let oldId = ws.active.id;
   let offset = 0;
-  let direction = 0;
-  let preview;
+  let slides = [];
   let native = false;
   let committed = false;
   let last = 0;
   let timer;
   const width = () => Math.max(1, sidebar.clientWidth);
   const rtl = () => document.dir === "rtl" ? -1 : 1;
-  function slide(node, from, to) {
+  function stopSlides() {
+    for (const animation of slides) animation.cancel();
+    slides.length = 0;
+  }
+  function slide(from) {
     if (reduced.matches) return;
-    node.animate([from, to].map(x => ({ transform: "translateX(" + x + "px)" })),
-      { duration: 250, easing: "cubic-bezier(.2,.8,.2,1)" });
+    slides = moving.map(node => node.animate(
+      [{ transform: "translateX(" + from + "px)" }, { transform: "translateX(0px)" }],
+      { duration: 250, easing: "cubic-bezier(.2,.8,.2,1)" }
+    ));
   }
   function reset(animate = false) {
     clearTimeout(timer);
-    for (const item of [header, strip]) {
-      item.style.removeProperty("transform");
-      if (animate && offset) slide(item, -offset, 0);
-    }
-    preview?.remove();
-    preview = null;
-    offset = direction = 0;
+    for (const node of moving) node.style.removeProperty("transform");
+    if (animate && offset) slide(-offset);
+    offset = 0;
     native = false;
   }
   function drag(delta) {
-    offset = Math.min(width(), Math.max(-width(), offset + delta));
+    const limit = width();
+    offset = Math.min(limit, Math.max(-limit, offset + delta));
     if (reduced.matches) return;
-    const sign = Math.sign(offset);
-    if (!preview || direction !== sign) {
-      preview?.remove();
-      direction = sign;
-      const i = ws.spaces.findIndex(s => s.id === oldId);
-      const space = ws.spaces[i + sign * rtl()];
-      preview = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
-      preview.className = "zw-neighbor";
-      preview.setAttribute("aria-hidden", "true");
-      const row = (label, icon) => {
-        const item = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
-        if (icon) item.append(window.ZenithDesign.glyph(icon));
-        item.append(label);
-        preview.append(item);
-      };
-      if (space) {
-        const locked = ws.locked(space.id);
-        row(space.name, locked ? "lock-closed.svg" : space.icon);
-        if (!locked) {
-          for (const tab of ws.tabs().filter(t => ws.owner(t) === space.id && !ws.essential(t)).slice(0, 18)) {
-            row(tab.label, tab.pinned ? "ui-pin.svg" : "ui-tab.svg");
-          }
-        }
-      } else if (sign * rtl() > 0) row("New workspace", "ui-plus.svg");
-      else row("Library", "ui-library.svg");
-      document.getElementById("sidebar-container").append(preview);
-    }
-    preview.style.transform = "translateX(" + (sign * width() - offset) + "px)";
-    for (const node of [strip, header]) node.style.transform = "translateX(" + -offset + "px)";
+    // A previous slide would override the inline transform during a quick reversal.
+    stopSlides();
+    for (const node of moving) node.style.transform = "translateX(" + -offset + "px)";
   }
   function finish(sign, edges) {
     const step = sign * rtl();
@@ -81,11 +58,11 @@
   }
   window.addEventListener("ZenithWorkspaceChange", event => {
     const delta = ws.spaces.indexOf(ws.active) - ws.spaces.findIndex(s => s.id === oldId);
-    const start = (direction || Math.sign(delta) * rtl()) * width() - offset;
     oldId = ws.active.id;
     reset();
     if (event.detail.changed && !event.detail.protectedView) {
-      for (const node of [header, strip]) slide(node, start, 0);
+      stopSlides();
+      slide(Math.sign(delta) * rtl() * width());
     }
   });
   function consume(event) {

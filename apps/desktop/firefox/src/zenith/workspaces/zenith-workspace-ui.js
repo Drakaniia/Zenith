@@ -147,19 +147,48 @@
     const confirm = button(editing ? "Save changes" : "Create workspace",
       editing ? "Save changes" : "Create workspace", null, "zw-primary");
     confirm.type = "submit";
-    const validate = () => { confirm.disabled = !name.value.trim(); };
+    const initialName = (space?.name || "").trim().toLowerCase();
+    const findDuplicate = value => {
+      const normalized = value.trim().toLowerCase();
+      return normalized && ws.spaces.find(item =>
+        item.id !== space?.id && item.name.trim().toLowerCase() === normalized);
+    };
+    const nameWarning = el("p", "zw-error");
+    nameWarning.hidden = true;
+    nameWarning.setAttribute("role", "alert");
+    const validate = () => {
+      const trimmed = name.value.trim();
+      const duplicate = findDuplicate(trimmed);
+      const unchanged = editing && trimmed.toLowerCase() === initialName;
+      if (duplicate) {
+        nameWarning.textContent = "A workspace named “" + duplicate.name + "” already exists.";
+        nameWarning.hidden = false;
+        name.setAttribute("aria-invalid", "true");
+      } else {
+        nameWarning.textContent = "";
+        nameWarning.hidden = true;
+        name.removeAttribute("aria-invalid");
+      }
+      confirm.disabled = !trimmed || (!!duplicate && !unchanged);
+    };
     validate();
     name.addEventListener("input", validate);
     const cancel = () => { close(); endEditor(); };
     actions.append(confirm, button("Cancel", "Cancel", cancel));
     form.append(el("h2", "", editing ? "Edit workspace" : "New workspace"),
-      el("p", "", "Give your workspace a name and an icon."), identity,
+      el("p", "", "Give your workspace a name and an icon."), identity, nameWarning,
       control("Default container", container), theme, swatches, actions);
     form.addEventListener("submit", event => {
       event.preventDefault();
-      if (!name.value.trim()) return;
+      const trimmed = name.value.trim();
+      const unchanged = editing && trimmed.toLowerCase() === initialName;
+      if (!trimmed || (findDuplicate(trimmed) && !unchanged)) {
+        validate();
+        name.focus();
+        return;
+      }
       cancel();
-      ws.edit({ ...draft, name: name.value, containerId: Number(container.value) }, initialTabs);
+      ws.edit({ ...draft, name: trimmed, containerId: Number(container.value) }, initialTabs);
     });
     editorHost.hidden = false;
     sidebar.setAttribute("zw-editing", "true");
@@ -212,72 +241,139 @@
     const create = button("New workspace", "", () => editor());
     create.append(glyph("ui-plus.svg"));
     title.append(el("h2", "", "Workspaces"), create);
-    const list = el("div", "zw-list");
-    const action = (label, callback) => button(label, label, () => { close(); callback(); });
+    const switcher = el("div", "zw-switcher");
+    switcher.setAttribute("role", "group");
+    switcher.setAttribute("aria-label", "Switch workspace");
+    const action = (label, icon, callback, className = "") => {
+      const node = button(label, label, () => { close(); callback(); },
+        className ? "zw-menu-item " + className : "zw-menu-item");
+      node.prepend(glyph(icon));
+      return node;
+    };
+    const sep = () => {
+      const node = el("div", "zw-sep");
+      node.setAttribute("role", "separator");
+      return node;
+    };
+    const inlineRow = (label, icon, input) => {
+      const row = el("label", "zw-inline-row");
+      const text = el("span", "zw-inline-label", label);
+      row.append(glyph(icon), text, input);
+      return row;
+    };
     for (const item of ws.spaces) {
-      const choice = action(item.name, () => ws.select(item.id));
-      choice.prepend(glyph(ws.locked(item.id) ? "lock-closed.svg" : item.icon));
-      choice.className = "zw-choice";
+      const choice = button(item.name, "", () => { close(); ws.select(item.id); }, "zw-switcher-item");
+      choice.append(glyph(ws.locked(item.id) ? "lock-closed.svg" : item.icon));
       choice.style.setProperty("--item-accent", item.color);
       choice.setAttribute("aria-pressed", String(item.id === ws.active.id));
-      list.append(choice);
+      switcher.append(choice);
     }
-    const tools = el("div", "zw-tools");
+
     const index = ws.spaces.indexOf(space);
-    const remove = action("Delete workspace…", () => {
-      const target = ws.spaces.find(item => item.id !== space.id);
-      if (target && Services.prompt.confirm(window, "Delete workspace",
-        "Delete “" + space.name + "” and move its tabs to “" + target.name + "” in all windows?")) {
-        ws.remove(space.id);
-      }
-    });
-    remove.disabled = ws.spaces.length === 1;
-    const earlier = action("Move left", () => ws.reorder(space.id, ws.spaces[index - 1].id));
-    const later = action("Move right", () => ws.reorder(space.id, ws.spaces[index + 1].id));
+    const sectionHead = el("div", "zw-section-head");
+    const current = el("div", "zw-current");
+    current.append(glyph(ws.locked(space.id) ? "lock-closed.svg" : space.icon),
+      el("span", "zw-name", space.name));
+    const earlier = button("Move workspace left", "", () => {
+      close();
+      ws.reorder(space.id, ws.spaces[index - 1].id);
+    }, "zw-order-btn");
+    earlier.append(glyph("ui-arrow-left.svg"));
     earlier.disabled = index === 0;
+    const later = button("Move workspace right", "", () => {
+      close();
+      ws.reorder(space.id, ws.spaces[index + 1].id);
+    }, "zw-order-btn");
+    later.append(glyph("ui-arrow-right.svg"));
     later.disabled = index === ws.spaces.length - 1;
-    const order = el("div", "zw-row");
+    const order = el("div", "zw-order");
     order.append(earlier, later);
-    tools.append(el("span", "zw-label", space.name),
-      button("Edit workspace", "Edit workspace…", () => editor(space)), order,
-      action("Unload tabs", () => ws.unload(space.id)),
-      action("Unload other workspaces", () => ws.unload(space.id, true)),
-      action("Close unpinned tabs…", () => ws.closeRegular(space.id)), remove);
-    if (space.id === ws.active.id) {
-      const split = action("Toggle Split View", () => window.ZenithChrome.toggleSplitView());
-      split.prepend(glyph("ui-split.svg"));
-      tools.insertBefore(split, order.nextSibling);
-    }
+    sectionHead.append(current, order);
+
+    const tools = el("div", "zw-tools");
     if (ws.locked(space.id)) {
-      tools.replaceChildren(action("Unlock workspace…", async () => {
+      tools.append(action("Unlock workspace…", "lock-closed.svg", async () => {
         if (await ws.locks.unlock(window)) ws.select(space.id);
       }));
-    } else if (ws.locks.supported) {
-      const lock = action(space.locked ? "Remove workspace lock" : "Require device sign-in", () => {
-        ws.edit({ id: space.id, locked: !space.locked });
-      });
-      lock.prepend(glyph("lock-closed.svg"));
-      tools.insertBefore(lock, remove);
-      if (space.locked) {
-        tools.insertBefore(action("Lock now", () => ws.locks.lockAll()), remove);
-        const idle = el("select", "zw-idle");
-        for (const mins of [0, 1, 5, 10, 15, 30, 60]) {
-          const option = el("option", "", mins ? mins + " min" : "Never");
-          option.value = mins;
-          option.selected = ws.locks.idleMinutes === mins;
-          idle.append(option);
+    } else {
+      const editTheme = button("Edit theme…", "Edit theme…", () => {
+        const color = space.color;
+        const draft = {
+          angle: 155, grain: 0, opacity: 40, style: "linear", ...space,
+          color, stops: [...(space.stops || [color])],
+        };
+        body.replaceChildren(themePicker(controls, draft, () => {
+          ws.edit({
+            id: space.id,
+            color: draft.color,
+            stops: [...draft.stops],
+            angle: draft.angle,
+            opacity: draft.opacity,
+            grain: draft.grain,
+            style: draft.style,
+          });
+          close();
+        }));
+      }, "zw-menu-item");
+      editTheme.prepend(glyph("ui-edit-theme.svg"));
+      tools.append(action("Edit workspace…", "ui-manage.svg", () => editor(space)), editTheme);
+      const availableContainers = ws.containers();
+      if (availableContainers.length) {
+        const container = el("select", "zw-select");
+        for (const item of [{ id: 0, name: "No container" }, ...availableContainers]) {
+          const option = el("option", "", item.name);
+          option.value = String(item.id);
+          option.selected = item.id === space.containerId;
+          container.append(option);
         }
-        idle.onchange = () => { ws.locks.idleMinutes = Number(idle.value); };
-        tools.insertBefore(control("Lock after inactivity", idle), remove);
+        container.addEventListener("change", () => {
+          ws.edit({ id: space.id, containerId: Number(container.value) });
+        });
+        tools.append(inlineRow("Container", "ui-container-tab.svg", container));
       }
+      tools.append(
+        sep(),
+        action("Unload tabs", "moon.svg", () => ws.unload(space.id)),
+        action("Unload other workspaces", "moon.svg", () => ws.unload(space.id, true))
+      );
+      if (ws.locks.supported) {
+        tools.append(action(
+          space.locked ? "Remove workspace lock" : "Require device sign-in",
+          "lock-closed.svg",
+          () => ws.edit({ id: space.id, locked: !space.locked })
+        ));
+        if (space.locked) {
+          tools.append(action("Lock now", "lock-closed.svg", () => ws.locks.lockAll()));
+          const idle = el("select", "zw-select");
+          for (const mins of [0, 1, 5, 10, 15, 30, 60]) {
+            const option = el("option", "", mins ? mins + " min" : "Never");
+            option.value = mins;
+            option.selected = ws.locks.idleMinutes === mins;
+            idle.append(option);
+          }
+          idle.onchange = () => { ws.locks.idleMinutes = Number(idle.value); };
+          tools.append(inlineRow("Auto-lock", "ui-settings.svg", idle));
+        }
+      }
+      const remove = action("Delete workspace…", "ui-trash.svg", () => {
+        const target = ws.spaces.find(item => item.id !== space.id);
+        if (target && Services.prompt.confirm(window, "Delete workspace",
+          "Delete “" + space.name + "” and move its tabs to “" + target.name + "” in all windows?")) {
+          ws.remove(space.id);
+        }
+      }, "zw-danger");
+      remove.disabled = ws.spaces.length === 1;
+      tools.append(
+        sep(),
+        action("Close unpinned tabs…", "ui-close.svg", () => ws.closeRegular(space.id), "zw-danger"),
+        remove
+      );
     }
-    const route = el("input");
-    route.type = "checkbox";
-    route.checked = ws.routeContainers;
-    route.addEventListener("change", () => { ws.routeContainers = route.checked; });
-    const label = el("label", "zw-check");
-    label.append(route, "Switch to matching workspace when opening a container tab");
-    body.replaceChildren(title, list, tools, label);
+    const menuFooter = el("div", "zw-menu-footer");
+    menuFooter.append(action("Workspace settings…", "ui-settings.svg", () => {
+      window.ZenithChrome.openSettings("workspaces");
+    }, "zw-settings-link"));
+    body.replaceChildren(title, switcher, sectionHead, tools, menuFooter);
     open(anchor);
   }
 
