@@ -25,6 +25,14 @@
     { id: "seeding", label: "Seeding" },
   ];
 
+  const SORTS = [
+    { id: "newest", label: "Newest" },
+    { id: "oldest", label: "Oldest" },
+    { id: "name", label: "Name (A–Z)" },
+    { id: "size", label: "Size (largest)" },
+    { id: "state", label: "Status" },
+  ];
+
   const ACTIVE_STATES = new Set([
     DownloadsCommon.DOWNLOAD_NOTSTARTED,
     DownloadsCommon.DOWNLOAD_DOWNLOADING,
@@ -79,15 +87,18 @@
     return node;
   }
 
-  function matchesFilter(element, filterId) {
+  function downloadState(element) {
+    const download = element._shell?.download;
+    return download ? DownloadsCommon.stateOfDownload(download) : null;
+  }
+
+  function matchesFilter(state, filterId) {
     if (filterId === "all") {
       return true;
     }
-    const download = element._shell?.download;
-    if (!download) {
+    if (state == null) {
       return false;
     }
-    const state = DownloadsCommon.stateOfDownload(download);
     if (filterId === "active") {
       return ACTIVE_STATES.has(state);
     }
@@ -100,6 +111,68 @@
     return false;
   }
 
+  function getTimestamp(element) {
+    const t = element._shell?.download?.startTime;
+    return t instanceof Date ? t.getTime() : Number(t) || 0;
+  }
+
+  function getSize(element) {
+    const dl = element._shell?.download;
+    if (!dl) {
+      return 0;
+    }
+    return Math.max(0, Number(dl.totalBytes > 0 ? dl.totalBytes : dl.currentBytes) || 0);
+  }
+
+  function getName(element) {
+    const path = element._shell?.download?.target?.path || "";
+    const base = path ? path.split(/[\\/]/).pop() : "";
+    return (base || element.getAttribute("displayName") || "").toLowerCase();
+  }
+
+  function getStateRank(state) {
+    if (state === DownloadsCommon.DOWNLOAD_DOWNLOADING || state === 5 || state === 7) {
+      return 0;
+    }
+    if (state === DownloadsCommon.DOWNLOAD_PAUSED) {
+      return 1;
+    }
+    if (FAILED_STATES.has(state)) {
+      return 2;
+    }
+    if (state === DownloadsCommon.DOWNLOAD_NOTSTARTED) {
+      return 3;
+    }
+    return 4;
+  }
+
+  function getDateGroup(timestamp, now) {
+    if (!timestamp) {
+      return "Older";
+    }
+    const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const dayMs = 86400000;
+    if (timestamp >= dayStart) {
+      return "Today";
+    }
+    if (timestamp >= dayStart - dayMs) {
+      return "Yesterday";
+    }
+    if (timestamp >= dayStart - dayMs * 6) {
+      return "This week";
+    }
+    return "Older";
+  }
+
+  function formatBytesPerSec(bps) {
+    if (!bps || bps < 1) {
+      return "";
+    }
+    const units = ["B/s", "KiB/s", "MiB/s", "GiB/s"];
+    const i = Math.min(3, Math.max(0, Math.floor(Math.log2(bps) / 10)));
+    return `${(bps / 1024 ** i).toFixed(i ? 1 : 0)} ${units[i]}`;
+  }
+
   function init() {
     const root = document.getElementById("contentAreaDownloadsView");
     const listBox = document.getElementById("downloadsListBox");
@@ -108,11 +181,18 @@
     }
 
     let activeFilter = "all";
+    let sortMode = "newest";
+    let groupByDate = true;
     let filterTimer = null;
+    let scrollRaf = 0;
 
     const isPrivate = PrivateBrowsingUtils.isContentWindowPrivate(window);
 
-    const countEl = h("p", { className: "zenith-dl-subtitle", id: "zenith-downloads-count" }, "Loading…");
+    const countEl = h(
+      "p",
+      { className: "zenith-dl-subtitle", id: "zenith-downloads-count" },
+      "Loading…"
+    );
 
     const openFolderBtn = h(
       "button",
@@ -136,7 +216,7 @@
         title: "Clear finished downloads from the list",
       },
       svg(["M3 6h18", "M8 6V4h8v2", "M6 6l1 14h10l1-14"]),
-      "Clear downloads"
+      "Clear"
     );
 
     const searchInput = h("input", {
@@ -160,6 +240,15 @@
       svg(["M18 6 6 18", "M6 6l12 12"])
     );
 
+    const searchWrap = h(
+      "div",
+      { className: "zenith-dl-search-wrap" },
+      svg(["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z", "M20 20l-4-4"], "zenith-dl-search-icon"),
+      searchInput,
+      h("kbd", { className: "zenith-dl-search-kbd", "aria-hidden": "true" }, "/"),
+      searchClearBtn
+    );
+
     const filterGroup = h("div", {
       className: "zenith-dl-filters",
       role: "group",
@@ -167,7 +256,9 @@
     });
 
     const chipButtons = new Map();
+    const chipCounts = new Map();
     for (const f of FILTERS) {
+      const countSpan = h("span", { className: "zenith-dl-chip-count" });
       const btn = h(
         "button",
         {
@@ -176,7 +267,8 @@
           "data-filter": f.id,
           "aria-pressed": f.id === activeFilter ? "true" : "false",
         },
-        f.label
+        f.label,
+        countSpan
       );
       btn.addEventListener("click", () => {
         if (activeFilter === f.id) {
@@ -189,14 +281,116 @@
         applyFilters();
       });
       chipButtons.set(f.id, btn);
+      chipCounts.set(f.id, countSpan);
       filterGroup.append(btn);
     }
+
+    const sortSelect = h(
+      "select",
+      {
+        id: "zenith-downloads-sort",
+        className: "zenith-dl-select",
+        "aria-label": "Sort downloads",
+        title: "Sort downloads",
+      },
+      ...SORTS.map(s => h("option", { value: s.id }, s.label))
+    );
+    sortSelect.addEventListener("change", () => {
+      sortMode = sortSelect.value;
+      updateGroupBtn();
+      applyFilters();
+    });
+
+    const groupBtn = h(
+      "button",
+      {
+        type: "button",
+        id: "zenith-downloads-group",
+        className: "zenith-dl-btn zenith-dl-btn-sm zenith-dl-btn-icon is-active",
+        "aria-pressed": "true",
+        title: "Group files by date",
+        "aria-label": "Group files by date",
+      },
+      svg(["M3 6h18", "M3 12h12", "M3 18h8"])
+    );
+    groupBtn.addEventListener("click", () => {
+      groupByDate = !groupByDate;
+      updateGroupBtn();
+      applyFilters();
+    });
+
+    function updateGroupBtn() {
+      const canGroup = sortMode === "newest" || sortMode === "oldest";
+      groupBtn.disabled = !canGroup;
+      const pressed = canGroup && groupByDate;
+      groupBtn.setAttribute("aria-pressed", pressed ? "true" : "false");
+      groupBtn.classList.toggle("is-active", pressed);
+    }
+
+    // Bulk selection bar for native downloads
+    const bulkLabel = h("span", { className: "zenith-dl-bulk-label" });
+    const bulkSelectAllBtn = h(
+      "button",
+      { type: "button", className: "zenith-dl-btn zenith-dl-btn-sm" },
+      "Select all"
+    );
+    const bulkPauseBtn = h(
+      "button",
+      { type: "button", className: "zenith-dl-btn zenith-dl-btn-sm" },
+      "Pause"
+    );
+    const bulkResumeBtn = h(
+      "button",
+      { type: "button", className: "zenith-dl-btn zenith-dl-btn-sm" },
+      "Resume"
+    );
+    const bulkRetryBtn = h(
+      "button",
+      { type: "button", className: "zenith-dl-btn zenith-dl-btn-sm" },
+      "Retry"
+    );
+    const bulkRemoveBtn = h(
+      "button",
+      { type: "button", className: "zenith-dl-btn zenith-dl-btn-sm is-danger" },
+      "Remove"
+    );
+    const bulkClearSelBtn = h(
+      "button",
+      { type: "button", className: "zenith-dl-btn zenith-dl-btn-sm" },
+      "Cancel"
+    );
+
+    const bulkBar = h(
+      "div",
+      { id: "zenith-downloads-bulk-bar", hidden: true, role: "region", "aria-label": "Selected downloads" },
+      bulkLabel,
+      h(
+        "div",
+        { className: "zenith-dl-bulk-actions" },
+        bulkSelectAllBtn,
+        bulkPauseBtn,
+        bulkResumeBtn,
+        bulkRetryBtn,
+        bulkRemoveBtn,
+        bulkClearSelBtn
+      )
+    );
 
     const titleRow = h(
       "div",
       { className: "zenith-dl-title-row" },
       h("h1", { className: "zenith-dl-title" }, "Downloads"),
-      isPrivate ? h("span", { className: "zenith-dl-badge" }, "Private") : null
+      isPrivate
+        ? h("span", { className: "zenith-dl-badge zenith-dl-badge-private" }, "Private")
+        : null
+    );
+
+    const actionsEl = h(
+      "div",
+      { className: "zenith-dl-actions" },
+      h("span", { className: "zenith-dl-actions-divider", "aria-hidden": "true" }),
+      openFolderBtn,
+      clearBtn
     );
 
     const chrome = h(
@@ -215,69 +409,323 @@
           ),
           h("div", { className: "zenith-dl-heading-stack" }, titleRow, countEl)
         ),
-        h("div", { className: "zenith-dl-actions" }, openFolderBtn, clearBtn)
+        actionsEl
       ),
       h(
         "div",
         { className: "zenith-dl-toolbar" },
-        h(
-          "div",
-          { className: "zenith-dl-search-wrap" },
-          svg(["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z", "M20 20l-4-4"], "zenith-dl-search-icon"),
-          searchInput,
-          searchClearBtn
-        ),
-        filterGroup
-      )
+        searchWrap,
+        filterGroup,
+        h("div", { className: "zenith-dl-view-controls" }, sortSelect, groupBtn)
+      ),
+      bulkBar
     );
+
+    const torrentsMeta = h("span", { className: "zenith-dl-section-meta" });
+    const torrentsHeader = h(
+      "div",
+      { className: "zenith-dl-section-header", id: "zenith-downloads-torrents-header", hidden: true },
+      h("h2", { className: "zenith-dl-section-title" }, "Torrents"),
+      torrentsMeta
+    );
+
+    const filesMeta = h("span", { className: "zenith-dl-section-meta" });
+    const filesHeader = h(
+      "div",
+      { className: "zenith-dl-section-header", id: "zenith-downloads-files-header", hidden: true },
+      h("h2", { className: "zenith-dl-section-title" }, "Files"),
+      filesMeta
+    );
+
+    const resetBtn = h(
+      "button",
+      { type: "button", className: "zenith-dl-btn zenith-dl-btn-sm" },
+      "Reset filters"
+    );
+    resetBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      activeFilter = "all";
+      for (const [id, chip] of chipButtons) {
+        chip.setAttribute("aria-pressed", id === activeFilter ? "true" : "false");
+      }
+      applyFilters();
+    });
 
     const noMatch = h(
       "div",
       { id: "zenith-downloads-no-match", hidden: true },
+      h(
+        "div",
+        { className: "zenith-dl-empty-icon" },
+        svg(["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z", "M20 20l-4-4"])
+      ),
       h("p", { className: "zenith-dl-empty-title" }, "No matching downloads"),
-      h("p", { className: "zenith-dl-empty-hint" }, "Try a different search term or status filter.")
+      h("p", { className: "zenith-dl-empty-hint" }, "Try a different search term or status filter."),
+      resetBtn
     );
 
     // Insert before #downloadsListBox and after #downloadsListEmptyDescription
     // so Firefox's native parentNode/sibling invariants remain untouched.
     root.insertBefore(chrome, listBox);
     Services.scriptloader.loadSubScript("chrome://zenith/content/downloads/zenith-torrents.js", window);
-    const torrents = window.zenithTorrentView({ root, listBox, h, isPrivate, scheduleFilter });
+    const torrents = window.zenithTorrentView({ root, listBox, h, svg, isPrivate, scheduleFilter });
+    if (torrents.board) {
+      root.insertBefore(torrentsHeader, torrents.board);
+    }
+    root.insertBefore(filesHeader, listBox);
     root.append(noMatch);
+
+    // Hide divider if torrent actions were not mounted (e.g., torrents disabled).
+    const divider = actionsEl.querySelector(".zenith-dl-actions-divider");
+    if (divider && divider.previousElementSibling == null) {
+      divider.hidden = true;
+    }
+
+    function selectedRows() {
+      return Array.from(listBox.selectedItems || []).filter(item => item._shell?.download && !item.hidden);
+    }
+
+    function updateBulkBar() {
+      const selected = selectedRows();
+      if (!selected.length) {
+        bulkBar.hidden = true;
+        return;
+      }
+      bulkBar.hidden = false;
+      bulkLabel.textContent = `${selected.length} selected`;
+
+      let pausable = 0;
+      let resumable = 0;
+      let retryable = 0;
+      let removable = 0;
+      for (const item of selected) {
+        const dl = item._shell.download;
+        const st = downloadState(item);
+        if (st === DownloadsCommon.DOWNLOAD_DOWNLOADING) {
+          pausable++;
+        } else if (st === DownloadsCommon.DOWNLOAD_PAUSED) {
+          resumable++;
+        } else if (FAILED_STATES.has(st)) {
+          retryable++;
+        }
+        if (dl.stopped) {
+          removable++;
+        }
+      }
+
+      bulkPauseBtn.hidden = !pausable;
+      bulkResumeBtn.hidden = !resumable;
+      bulkRetryBtn.hidden = !retryable;
+      bulkRemoveBtn.disabled = !removable;
+    }
+
+    async function runBulkCommand(kind) {
+      const selected = selectedRows();
+      let list = null;
+      if (kind === "remove") {
+        list = await Downloads.getList(isPrivate ? Downloads.PRIVATE : Downloads.PUBLIC);
+      }
+      for (const item of selected) {
+        const shell = item._shell;
+        const dl = shell?.download;
+        if (!dl) {
+          continue;
+        }
+        const st = downloadState(item);
+        try {
+          if (kind === "pause" && st === DownloadsCommon.DOWNLOAD_DOWNLOADING) {
+            if (shell.doCommand) {
+              shell.doCommand("downloadsCmd_pauseResume");
+            } else {
+              await dl.cancel();
+            }
+          } else if (kind === "resume" && st === DownloadsCommon.DOWNLOAD_PAUSED) {
+            if (shell.doCommand) {
+              shell.doCommand("downloadsCmd_pauseResume");
+            } else {
+              await dl.start();
+            }
+          } else if (kind === "retry" && FAILED_STATES.has(st)) {
+            if (shell.doCommand) {
+              shell.doCommand("downloadsCmd_retry");
+            } else {
+              await dl.start();
+            }
+          } else if (kind === "remove" && dl.stopped && list) {
+            await list.remove(dl);
+          }
+        } catch (err) {
+          console.error("[zenith] bulk action failed:", kind, err);
+        }
+      }
+      scheduleFilter();
+    }
+
+    bulkSelectAllBtn.addEventListener("click", () => {
+      for (const item of listBox.childNodes) {
+        if (item._shell && !item.hidden) {
+          listBox.addItemToSelection(item);
+        }
+      }
+      updateBulkBar();
+    });
+    bulkPauseBtn.addEventListener("click", () => runBulkCommand("pause"));
+    bulkResumeBtn.addEventListener("click", () => runBulkCommand("resume"));
+    bulkRetryBtn.addEventListener("click", () => runBulkCommand("retry"));
+    bulkRemoveBtn.addEventListener("click", () => runBulkCommand("remove"));
+    bulkClearSelBtn.addEventListener("click", () => {
+      listBox.clearSelection();
+      updateBulkBar();
+    });
 
     function applyFilters() {
       const view = listBox._placesView;
       const query = searchInput.value.trim();
       searchClearBtn.hidden = !searchInput.value.length;
+      searchWrap.classList.toggle("has-value", Boolean(searchInput.value.length));
 
       if (view) {
         // Keep DownloadsPlacesView's searchTerm in sync so cmd_selectAll skips hidden rows.
         view._searchTerm = query;
       }
 
-      let { total, visible } = torrents.filter(activeFilter, query);
+      const torrentStats = torrents.filter(activeFilter, query, sortMode);
+      const counts = {
+        all: torrentStats.counts?.all ?? torrentStats.total,
+        active: torrentStats.counts?.active ?? 0,
+        completed: torrentStats.counts?.completed ?? 0,
+        failed: torrentStats.counts?.failed ?? 0,
+        torrents: torrentStats.counts?.torrents ?? torrentStats.total,
+        seeding: torrentStats.counts?.seeding ?? 0,
+      };
+
+      const entries = [];
+      let fileTotal = 0;
+      let fileVisible = 0;
+
       for (const item of listBox.childNodes) {
         if (!item._shell) {
           continue;
         }
-        total += 1;
+        fileTotal += 1;
+        counts.all += 1;
+        const state = downloadState(item);
+        if (ACTIVE_STATES.has(state)) {
+          counts.active += 1;
+        } else if (state === DownloadsCommon.DOWNLOAD_FINISHED) {
+          counts.completed += 1;
+        } else if (FAILED_STATES.has(state)) {
+          counts.failed += 1;
+        }
+
         const matchQuery = item._shell.matchesSearchTerm(query);
-        const matchStatus = matchesFilter(item, activeFilter);
+        const matchStatus = matchesFilter(state, activeFilter);
         const show = matchQuery && matchStatus;
         item.hidden = !show;
         if (show) {
-          visible += 1;
-        } else if (item.selected) {
-          listBox.removeItemFromSelection(item);
+          fileVisible += 1;
+          entries.push({ item, state, index: entries.length });
+        } else {
+          if (item.selected) {
+            listBox.removeItemFromSelection(item);
+          }
+          item.removeAttribute("data-zenith-group");
+          item.removeAttribute("data-zenith-first-group");
+          item.style.order = "";
         }
       }
 
-      if (total === 0) {
-        countEl.textContent = "No downloads yet";
-      } else if (visible === total && !query && activeFilter === "all") {
-        countEl.textContent = `${total} ${total === 1 ? "item" : "items"}`;
+      // Visual sorting via CSS order preserves DownloadsPlacesView's DOM ordering invariants.
+      if (sortMode === "newest") {
+        for (const e of entries) {
+          e.item.style.order = "";
+        }
       } else {
-        countEl.textContent = `${visible} of ${total} shown`;
+        const sorted = [...entries].sort((a, b) => {
+          if (sortMode === "oldest") {
+            return getTimestamp(a.item) - getTimestamp(b.item) || b.index - a.index;
+          }
+          if (sortMode === "name") {
+            return getName(a.item).localeCompare(getName(b.item));
+          }
+          if (sortMode === "size") {
+            return getSize(b.item) - getSize(a.item);
+          }
+          if (sortMode === "state") {
+            return getStateRank(a.state) - getStateRank(b.state) || getTimestamp(b.item) - getTimestamp(a.item);
+          }
+          return 0;
+        });
+        sorted.forEach((e, idx) => {
+          e.item.style.order = String(idx);
+        });
+        entries.splice(0, entries.length, ...sorted);
+      }
+
+      // Date group labels via CSS ::before so zero extra nodes enter #downloadsListBox.
+      const canGroup = groupByDate && (sortMode === "newest" || sortMode === "oldest");
+      const now = new Date();
+      let prevGroup = null;
+      let firstGroupSet = false;
+      for (const e of entries) {
+        e.item.removeAttribute("data-zenith-group");
+        e.item.removeAttribute("data-zenith-first-group");
+        if (!canGroup || entries.length === 0) {
+          continue;
+        }
+        const label = getDateGroup(getTimestamp(e.item), now);
+        if (label !== prevGroup) {
+          e.item.setAttribute("data-zenith-group", label);
+          if (!firstGroupSet) {
+            e.item.setAttribute("data-zenith-first-group", "true");
+            firstGroupSet = true;
+          }
+          prevGroup = label;
+        }
+      }
+
+      for (const [id, span] of chipCounts) {
+        const n = counts[id] || 0;
+        span.textContent = id === "all" || n > 0 ? String(n) : "";
+      }
+
+      const total = torrentStats.total + fileTotal;
+      const visible = torrentStats.visible + fileVisible;
+
+      const summaryParts = [];
+      if (total === 0) {
+        summaryParts.push("No downloads yet");
+      } else if (visible === total && !query && activeFilter === "all") {
+        summaryParts.push(`${total} ${total === 1 ? "item" : "items"}`);
+      } else {
+        summaryParts.push(`${visible} of ${total} shown`);
+      }
+      if (counts.active > 0) {
+        summaryParts.push(`${counts.active} active`);
+      }
+      const downText = formatBytesPerSec(torrentStats.downloadSpeed);
+      const upText = formatBytesPerSec(torrentStats.uploadSpeed);
+      if (downText) {
+        summaryParts.push(`↓ ${downText}`);
+      }
+      if (upText) {
+        summaryParts.push(`↑ ${upText}`);
+      }
+      countEl.textContent = summaryParts.join(" · ");
+
+      const showBothSections = torrentStats.visible > 0 && fileVisible > 0 && !["torrents", "seeding"].includes(activeFilter);
+      torrentsHeader.hidden = !showBothSections;
+      filesHeader.hidden = !showBothSections;
+      if (showBothSections) {
+        const tMeta = [`${torrentStats.visible}`];
+        if (downText) {
+          tMeta.push(`↓ ${downText}`);
+        }
+        if (upText) {
+          tMeta.push(`↑ ${upText}`);
+        }
+        torrentsMeta.textContent = tMeta.join(" · ");
+        filesMeta.textContent = `${fileVisible}`;
       }
 
       const showNoMatch = total > 0 && visible === 0;
@@ -288,8 +736,10 @@
         view._ensureVisibleElementsAreActive?.(false);
         clearBtn.disabled = !torrents.canClear() && !view.canClearDownloads(listBox);
       } else {
-        clearBtn.disabled = true;
+        clearBtn.disabled = !torrents.canClear();
       }
+
+      updateBulkBar();
     }
 
     function scheduleFilter() {
@@ -301,6 +751,17 @@
         applyFilters();
       }, 40);
     }
+
+    root.addEventListener("scroll", () => {
+      if (scrollRaf) {
+        return;
+      }
+      scrollRaf = window.requestAnimationFrame(() => {
+        scrollRaf = 0;
+        root.classList.toggle("zenith-is-scrolled", root.scrollTop > 4);
+        listBox._placesView?._ensureVisibleElementsAreActive?.(false);
+      });
+    });
 
     openFolderBtn.addEventListener("click", async () => {
       try {
@@ -314,7 +775,9 @@
     });
 
     clearBtn.addEventListener("click", () => {
-      if (!torrents.clear()) return;
+      if (!torrents.clear()) {
+        return;
+      }
       listBox._placesView?.downloadsCmd_clearDownloads();
       scheduleFilter();
     });
@@ -339,6 +802,8 @@
       searchInput.focus();
     });
 
+    listBox.addEventListener("select", updateBulkBar);
+
     window.addEventListener("keydown", event => {
       if (
         (event.ctrlKey || event.metaKey) &&
@@ -354,10 +819,18 @@
         !event.ctrlKey &&
         !event.metaKey &&
         !event.altKey &&
-        document.activeElement !== searchInput
+        !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)
       ) {
         event.preventDefault();
         searchInput.focus();
+      } else if (
+        event.key === "Escape" &&
+        !searchInput.value &&
+        selectedRows().length &&
+        !root.querySelector("dialog[open]")
+      ) {
+        listBox.clearSelection();
+        updateBulkBar();
       }
     });
 
@@ -377,6 +850,9 @@
         observer.disconnect();
         if (filterTimer) {
           window.clearTimeout(filterTimer);
+        }
+        if (scrollRaf) {
+          window.cancelAnimationFrame(scrollRaf);
         }
       },
       { once: true }
