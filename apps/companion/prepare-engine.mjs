@@ -21,13 +21,16 @@ if (!existsSync(stamp) || readFileSync(stamp, "utf8") !== id) {
   mkdirSync(target, {recursive: true});
   const cache = join(target, "nanotorrent.git");
   const git = (...args) => execFileSync("git", args, { cwd: base, windowsHide: true });
-  if (!existsSync(cache)) git("init", "--bare", cache);
+  if (!existsSync(join(cache, "HEAD")) || !existsSync(join(cache, "config"))) {
+    git("init", "--bare", cache);
+  }
+  const cacheGit = (...args) => git("--git-dir", cache, ...args);
   if (!existsSync(join(cache, "refs/tags", revision.slice(0, 12)))) {
-    git("-C", cache, "fetch", "--depth=1", "https://github.com/Power2All/nanotorrent.git", revision);
-    git("-C", cache, "tag", revision.slice(0, 12), revision);
+    cacheGit("fetch", "--depth=1", "https://github.com/Power2All/nanotorrent.git", revision);
+    cacheGit("tag", revision.slice(0, 12), revision);
   }
   const archive = join(target, "nano.tar");
-  git("-C", cache, "archive", "--output", archive, revision, ...inputs);
+  cacheGit("archive", "--output", archive, revision, ...inputs);
   mkdirSync(join(target, "nano"), { recursive: true });
   execFileSync("tar", ["-xf", archive, "-C", join(target, "nano")], { windowsHide: true });
   git("-C", join(base, "../.."), "apply", "--directory=apps/companion/target/nano", patch);
