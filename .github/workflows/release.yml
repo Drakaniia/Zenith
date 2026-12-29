@@ -10,6 +10,11 @@ on:
       tag:
         description: "Existing tag to (re)build, e.g. v0.8.0 or v0.8.0-preview.1"
         required: true
+      full_build:
+        description: "Build trimmed full C++/Rust Firefox instead of fast artifact build"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.event_name == 'push' && 'dispatch-' || '' }}${{ github.event.inputs.tag || github.ref_name }}
@@ -55,7 +60,7 @@ jobs:
     uses: ./.github/workflows/windows-release-build.yml
     with:
       tag: ${{ github.event.inputs.tag || github.ref_name }}
-      full-build: true
+      full-build: ${{ inputs.full_build == true }}
 
   publish:
     needs: windows-build

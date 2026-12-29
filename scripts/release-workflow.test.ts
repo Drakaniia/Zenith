@@ -35,7 +35,7 @@ test('Firefox package bundles zenith-helper and downloads media tools on demand'
   assert.match(packageManifestPatch, /@BINPATH@\/zenith-helper@BIN_SUFFIX@/);
   assert.doesNotMatch(packageManifestPatch, /@RESPATH@\/media-tools\/\*/);
   assert.match(mediaToolsStageScript, /windows-x64\.json/);
-  assert.match(releaseWorkflow, /full-build:\s*true/);
+  assert.match(releaseWorkflow, /full-build:\s*\$\{\{\s*inputs\.full_build == true\s*\}\}/);
   assert.match(releaseWorkflow, /gh workflow run release\.yml --ref main -f tag="\$TAG"/);
   assert.match(windowsBuildWorkflow, /timeout-minutes:\s*360/);
 });
