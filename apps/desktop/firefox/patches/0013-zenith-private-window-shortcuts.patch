@@ -1,0 +1,71 @@
+diff --git a/browser/base/content/browser-init.js b/browser/base/content/browser-init.js
+index dd8329d840..d02f1f1dd0 100644
+--- a/browser/base/content/browser-init.js
++++ b/browser/base/content/browser-init.js
+@@ -463,6 +463,7 @@ var gBrowserInit = {
+       // Setting disabled doesn't disable the shortcut, so we just remove
+       // the keybinding.
+       document.getElementById("key_privatebrowsing").remove();
++      document.getElementById("key_privatebrowsing_alt").remove();
+     }
+ 
+     if (BrowserUIUtils.quitShortcutDisabled) {
+diff --git a/browser/base/content/browser-sets.inc.xhtml b/browser/base/content/browser-sets.inc.xhtml
+index 01ae38c20c..5492c7157c 100644
+--- a/browser/base/content/browser-sets.inc.xhtml
++++ b/browser/base/content/browser-sets.inc.xhtml
+@@ -351,6 +351,8 @@
+ 
+     <key id="key_privatebrowsing" command="Tools:PrivateBrowsing" data-l10n-id="private-browsing-shortcut"
+          modifiers="accel,shift" reserved="true"/>
++    <key id="key_privatebrowsing_alt" command="Tools:PrivateBrowsing" data-l10n-id="window-new-shortcut"
++         modifiers="accel,shift" reserved="true"/>
+     <key id="key_screenshot" data-l10n-id="screenshot-shortcut" command="Browser:Screenshot" modifiers="accel,shift"/>
+     <key id="key_searchTabs" data-l10n-id="search-tabs-shortcut" command="Browser:SearchTabs" modifiers="accel,shift"/>
+     <key id="key_sanitize" command="Tools:Sanitize" keycode="VK_DELETE" modifiers="accel,shift"/>
+@@ -374,7 +376,7 @@
+          reserved="true"/>
+ 
+     <key id="key_restoreLastClosedTabOrWindowOrSession" command="History:RestoreLastClosedTabOrWindowOrSession" data-l10n-id="tab-new-shortcut" modifiers="accel,shift"/>
+-    <key id="key_undoCloseWindow" command="History:UndoCloseWindow" data-l10n-id="window-new-shortcut" modifiers="accel,shift"/>
++    <key id="key_undoCloseWindow" command="History:UndoCloseWindow"/>
+     <key id="key_undoCloseTab" command="History:UndoCloseTab"/>
+ 
+     <key id="key_addTabSplitView" command="Browser:AddTabSplitView"/>
+diff --git a/browser/base/content/nonbrowser-mac.js b/browser/base/content/nonbrowser-mac.js
+index b6c2c09b30..f68b32bacf 100644
+--- a/browser/base/content/nonbrowser-mac.js
++++ b/browser/base/content/nonbrowser-mac.js
+@@ -107,6 +107,7 @@ var NonBrowserWindow = {
+         document.getElementById("Tools:PrivateBrowsing").hidden = true;
+         document.getElementById("menu_newPrivateWindow").hidden = true;
+         document.getElementById("key_privatebrowsing").remove();
++        document.getElementById("key_privatebrowsing_alt").remove();
+       }
+       if (BrowserUIUtils.quitShortcutDisabled) {
+         document.getElementById("key_quitApplication").remove();
+diff --git a/browser/base/content/test/browser-general/browser_private_browsing_window.js b/browser/base/content/test/browser-general/browser_private_browsing_window.js
+index 2cc220f2bb..8ed7013332 100644
+--- a/browser/base/content/test/browser-general/browser_private_browsing_window.js
++++ b/browser/base/content/test/browser-general/browser_private_browsing_window.js
+@@ -187,6 +187,20 @@ async function checkWindowMenus(win, expectBoth) {
+   appMenu.hidePopup();
+ }
+ 
++add_task(async function testPrivateWindowShortcuts() {
++  for (const key of ["p", "n"]) {
++    await SimpleTest.promiseFocus(window);
++    const opened = BrowserTestUtils.waitForNewWindow();
++    EventUtils.synthesizeKey(key, { accelKey: true, shiftKey: true });
++    const win = await opened;
++    Assert.ok(
++      PrivateBrowsingUtils.isWindowPrivate(win),
++      `Accel+Shift+${key} opens a private window`
++    );
++    await BrowserTestUtils.closeWindow(win);
++  }
++});
++
+ add_task(async function testNewWindowMenuItems() {
+   // In non-private window, expect both menu items.
+   let win = await BrowserTestUtils.openNewBrowserWindow({
