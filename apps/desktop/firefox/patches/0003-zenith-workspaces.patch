@@ -21,7 +21,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      // When overflowing, new tabs are scrolled into view smoothly, which
      // doesn't go well together with the width and height transitions. So we
      // skip the transition in that case.
-@@ -6629,6 +6642,9 @@
+@@ -6629,7 +6642,19 @@
     */
    get #shouldCloseWindowWithLastTab() {
 +    if (this.documentGlobal.ZenithWorkspaces?.hasInactiveTabs) {
@@ -31,6 +31,40 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        !this.documentGlobal.toolbar.visible ||
        Services.prefs.getBoolPref("browser.tabs.closeWindowWithLastTab")
      );
++  }
++
++  #isEmptyNewTab(aTab) {
++    let spec = aTab.linkedBrowser?.currentURI?.spec;
++    return (
++      spec === "about:newtab" ||
++      spec === "about:home" ||
++      spec === "about:privatebrowsing"
++    );
+   }
+@@ -6789,7 +6814,21 @@
+     var closeWindow = false;
+     var newTab = false;
+     if (this.#isLastTabInWindow(aTab)) {
+-      closeWindow =
+-        closeWindowWithLastTab ?? this.#shouldCloseWindowWithLastTab;
++      let isEmptyNewTab = this.#isEmptyNewTab(aTab);
++      let hasInactiveTabs =
++        this.documentGlobal.ZenithWorkspaces?.hasInactiveTabs;
++      if (closeWindowWithLastTab === undefined) {
++        // Keep the window open on the active workspace's empty tab when other
++        // workspaces still hold hidden tabs.
++        if (isEmptyNewTab && hasInactiveTabs && !adoptedByTab) {
++          return false;
++        }
++        closeWindow =
++          isEmptyNewTab && !hasInactiveTabs
++            ? true
++            : this.#shouldCloseWindowWithLastTab;
++      } else {
++        closeWindow = closeWindowWithLastTab;
++      }
+ 
+       if (closeWindow) {
 @@ -7809,7 +7825,7 @@
    hideTab(aTab, aSource) {
      if (

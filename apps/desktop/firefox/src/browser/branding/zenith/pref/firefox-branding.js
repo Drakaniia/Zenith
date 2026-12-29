@@ -20,6 +20,7 @@ pref("browser.tabs.groups.enabled", true);
 pref("privacy.userContext.enabled", true);
 pref("privacy.userContext.ui.enabled", true);
 pref("browser.tabs.unloadOnLowMemory", true);
+pref("browser.tabs.closeWindowWithLastTab", false);
 // Restore each window's workspace tabs unless the user chooses a fresh start.
 pref("browser.startup.page", 3);
 // Disable Firefox's stock horizontal pre-XUL skeleton and blank startup window

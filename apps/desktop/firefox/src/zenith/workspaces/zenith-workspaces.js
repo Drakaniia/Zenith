@@ -229,14 +229,16 @@
 
   function toggleEssential(tab) {
     if (!tab?.isOpen || tab === guard || locked(owner(tab)) || locked(active.id)) return;
-    const shared = !essential(tab);
-    if (shared && !tab.pinned) gBrowser.pinTab(tab);
-    if (!tab.pinned) return;
-    write(tab, SHARED, shared ? "1" : "");
-    if (shared) {
-      write(tab, LAST, "");
-      if (last.get(owner(tab)) === tab) last.delete(owner(tab));
+    if (essential(tab)) {
+      // TabUnpinned clears the Essential flag and assigns the active workspace.
+      gBrowser.unpinTab(tab);
+      return;
     }
+    if (!tab.pinned) gBrowser.pinTab(tab);
+    if (!tab.pinned) return;
+    write(tab, SHARED, "1");
+    write(tab, LAST, "");
+    if (last.get(owner(tab)) === tab) last.delete(owner(tab));
     assign(tab, active.id);
     remember(gBrowser.selectedTab);
   }
