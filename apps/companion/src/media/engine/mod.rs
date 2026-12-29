@@ -418,7 +418,7 @@ pub fn execute_plan(plan: &DownloadPlan, ctl: &JobControl, sink: &ProgressSink) 
     );
     let sig_path = work.path().join("sig.txt");
     if fs::read_to_string(&sig_path).ok().as_deref() != Some(sig.as_str()) {
-        for name in ["t0", "t1", "subs", "video.part", "track0.part", "track1.part"] {
+        for name in ["t0", "t1", "subs", "video.part", "track0.part", "track1.part", "single.flag"] {
             let p = work.path().join(name);
             if p.is_dir() {
                 let _ = fs::remove_dir_all(&p);

@@ -8,6 +8,7 @@
 
 use std::ffi::c_void;
 use std::io::Write;
+use std::sync::OnceLock;
 
 use url::Url;
 use windows::core::{HSTRING, PCWSTR};
@@ -44,6 +45,7 @@ impl std::fmt::Display for Error {
             Error::Status(s @ (401 | 403)) => write!(f, "The server refused access (HTTP {s})"),
             Error::Status(404) | Error::Status(410) => write!(f, "The file is no longer available on the server"),
             Error::Status(s) => write!(f, "Server error (HTTP {s})"),
+            Error::Network(e) if e.trim().is_empty() => write!(f, "Network error (unknown cause)"),
             Error::Network(e) => write!(f, "Network error: {e}"),
             Error::Io(e) => write!(f, "Could not write the file: {e}"),
             Error::Stopped => write!(f, "Stopped"),
@@ -68,16 +70,59 @@ impl Drop for Handle {
     }
 }
 
+pub(crate) fn format_win_error(code: i32, raw_msg: &str) -> String {
+    let hr = code as u32;
+    let win32 = if hr & 0xFFFF_0000 == 0x8007_0000 { hr & 0xFFFF } else { hr };
+    let msg = raw_msg.trim();
+    if !msg.is_empty() {
+        return format!("{msg} (code {win32})");
+    }
+    let desc = match win32 {
+        12002 => "request timed out",
+        12007 => "could not resolve server name",
+        12017 => "operation canceled",
+        12029 => "cannot connect to server",
+        12030 => "connection with server was terminated abnormally",
+        12031 => "connection with server was reset",
+        12032 => "retry requested",
+        12037 => "certificate date invalid",
+        12038 => "certificate hostname mismatch",
+        12044 => "client certificate required",
+        12045 => "untrusted certificate authority",
+        12150 => "requested header not found",
+        12152 => "invalid or unrecognized response from server",
+        12157 => "TLS/secure channel error",
+        12175 => "secure connection failure",
+        _ => "WinHTTP error",
+    };
+    format!("{desc} (code {win32})")
+}
+
 fn check(h: *mut c_void, what: &str) -> Result<Handle, Error> {
     if h.is_null() {
-        Err(Error::Network(format!("{what} failed: {}", windows::core::Error::from_thread().message())))
+        let e = windows::core::Error::from_thread();
+        Err(Error::Network(format!("{what} failed: {}", format_win_error(e.code().0, &e.message()))))
     } else {
         Ok(Handle(h))
     }
 }
 
 fn net(e: windows::core::Error) -> Error {
-    Error::Network(e.message().trim().to_string())
+    Error::Network(format_win_error(e.code().0, &e.message()))
+}
+
+pub(crate) fn parse_content_range(header: &str) -> (Option<u64>, Option<u64>) {
+    let rest = header.trim().strip_prefix("bytes").map(str::trim).unwrap_or(header.trim());
+    let mut parts = rest.splitn(2, '/');
+    let range_part = parts.next().unwrap_or("").trim();
+    let total_part = parts.next().unwrap_or("").trim();
+    let start = range_part.split('-').next().and_then(|s| s.trim().parse::<u64>().ok());
+    let total = if total_part == "*" || total_part.is_empty() {
+        None
+    } else {
+        total_part.parse::<u64>().ok()
+    };
+    (start, total)
 }
 
 /// Removes characters that would let a value break out of its header line.
@@ -94,7 +139,7 @@ pub type Headers<'a> = &'a dyn Fn(&str) -> Vec<(String, String)>;
 const MAX_REDIRECTS: usize = 10;
 
 enum Transport {
-    WinHttp(Handle),
+    WinHttp { session: Handle, http1_session: OnceLock<Handle>, user_agent: String },
 }
 
 pub struct Client {
@@ -116,6 +161,8 @@ pub struct Response {
     pub status: u32,
     pub content_type: String,
     pub content_length: Option<u64>,
+    /// Start byte from Content-Range for partial responses (206).
+    pub content_range_start: Option<u64>,
     /// Size of the whole resource (from Content-Range for partial responses).
     pub total: Option<u64>,
     /// Address after redirects.
@@ -168,12 +215,11 @@ impl Client {
         Self::with_policy(user_agent, Box::new(|_| true))
     }
 
-    pub fn with_policy(user_agent: &str, allow: Policy) -> Result<Client, Error> {
-        let agent = if user_agent.trim().is_empty() { "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" } else { user_agent };
+    fn open_session(user_agent: &str, enable_http2: bool) -> Result<Handle, Error> {
         unsafe {
             let session = check(
                 WinHttpOpen(
-                    &HSTRING::from(clean(agent)),
+                    &HSTRING::from(clean(user_agent)),
                     WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                     PCWSTR::null(),
                     PCWSTR::null(),
@@ -181,26 +227,57 @@ impl Client {
                 ),
                 "WinHttpOpen",
             )?;
-            WinHttpSetTimeouts(session.0, 15_000, 15_000, 30_000, 30_000).map_err(net)?;
-            // HTTP/2 where the server offers it (many CDNs behave better with it).
-            let _ = WinHttpSetOption(
-                Some(session.0),
-                WINHTTP_OPTION_ENABLE_HTTP_PROTOCOL,
-                Some(&WINHTTP_PROTOCOL_FLAG_HTTP2.to_ne_bytes()),
-            );
-            Ok(Client { transport: Transport::WinHttp(session), allow })
+            WinHttpSetTimeouts(session.0, 15_000, 15_000, 60_000, 60_000).map_err(net)?;
+            if enable_http2 {
+                // HTTP/2 where the server offers it; retries fall back to an HTTP/1.1 session.
+                let _ = WinHttpSetOption(
+                    Some(session.0),
+                    WINHTTP_OPTION_ENABLE_HTTP_PROTOCOL,
+                    Some(&WINHTTP_PROTOCOL_FLAG_HTTP2.to_ne_bytes()),
+                );
+            }
+            Ok(session)
         }
+    }
+
+    pub fn with_policy(user_agent: &str, allow: Policy) -> Result<Client, Error> {
+        let agent = if user_agent.trim().is_empty() {
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+        } else {
+            user_agent
+        };
+        let session = Self::open_session(agent, true)?;
+        Ok(Client {
+            transport: Transport::WinHttp {
+                session,
+                http1_session: OnceLock::new(),
+                user_agent: agent.to_string(),
+            },
+            allow,
+        })
     }
 
     /// Starts a GET request, following redirects. `range` is (first byte, last byte inclusive).
     /// Error statuses are returned as `Error::Status`.
     pub fn get(&self, url: &str, headers: Headers, range: Option<(u64, Option<u64>)>, decompress: bool) -> Result<Response, Error> {
+        self.get_with_protocol(url, headers, range, decompress, true)
+    }
+
+    /// Same as `get`, allowing retries to force a dedicated HTTP/1.1 session.
+    pub fn get_with_protocol(
+        &self,
+        url: &str,
+        headers: Headers,
+        range: Option<(u64, Option<u64>)>,
+        decompress: bool,
+        enable_http2: bool,
+    ) -> Result<Response, Error> {
         let mut current = url.to_string();
         for _ in 0..=MAX_REDIRECTS {
             if !(self.allow)(&current) {
                 return Err(Error::Blocked);
             }
-            match self.request(&current, &headers(&current), range, decompress)? {
+            match self.request(&current, &headers(&current), range, decompress, enable_http2)? {
                 Hop::Done(mut r) => {
                     r.final_url = current;
                     return Ok(r);
@@ -226,8 +303,21 @@ impl Client {
         headers: &[(String, String)],
         range: Option<(u64, Option<u64>)>,
         decompress: bool,
+        enable_http2: bool,
     ) -> Result<Hop, Error> {
-        let Transport::WinHttp(session) = &self.transport;
+        let Transport::WinHttp { session, http1_session, user_agent } = &self.transport;
+        let active_session = if enable_http2 {
+            session
+        } else {
+            match http1_session.get() {
+                Some(h) => h,
+                None => {
+                    let h = Self::open_session(user_agent, false)?;
+                    let _ = http1_session.set(h);
+                    http1_session.get().unwrap()
+                }
+            }
+        };
         let u = Url::parse(url).map_err(|e| Error::Network(format!("bad address: {e}")))?;
         let secure = match u.scheme() {
             "https" => true,
@@ -242,7 +332,7 @@ impl Client {
             object.push_str(q);
         }
         unsafe {
-            let connect = check(WinHttpConnect(session.0, &HSTRING::from(host.as_str()), port, 0), "WinHttpConnect")?;
+            let connect = check(WinHttpConnect(active_session.0, &HSTRING::from(host.as_str()), port, 0), "WinHttpConnect")?;
             let flags = if secure { WINHTTP_FLAG_SECURE } else { WINHTTP_OPEN_REQUEST_FLAGS(0) };
             let request = check(
                 WinHttpOpenRequest(
@@ -299,11 +389,12 @@ impl Client {
             let content_type = query_string(request.0, WINHTTP_QUERY_CONTENT_TYPE).unwrap_or_default();
             let content_length =
                 query_string(request.0, WINHTTP_QUERY_CONTENT_LENGTH).and_then(|v| v.trim().parse::<u64>().ok());
-            let total = if status == 206 {
+            let (content_range_start, total) = if status == 206 {
                 query_string(request.0, WINHTTP_QUERY_CONTENT_RANGE)
-                    .and_then(|r| r.rsplit('/').next()?.trim().parse::<u64>().ok())
+                    .map(|r| parse_content_range(&r))
+                    .unwrap_or((None, None))
             } else {
-                content_length
+                (None, content_length)
             };
             Ok(Hop::Done(Response {
                 final_url: String::new(),
@@ -311,6 +402,7 @@ impl Client {
                 status,
                 content_type,
                 content_length,
+                content_range_start,
                 total,
             }))
         }
