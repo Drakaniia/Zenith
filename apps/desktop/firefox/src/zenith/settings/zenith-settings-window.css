@@ -10,7 +10,8 @@
   --zenith-settings-card-bg: light-dark(rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.05));
   --zenith-settings-border: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.09));
   --zenith-settings-hover: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.08));
-  --zenith-settings-active: color-mix(in srgb, AccentColor 16%, transparent);
+  --zenith-settings-active: color-mix(in srgb, AccentColor 14%, light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.07)));
+  --zenith-settings-active-border: color-mix(in srgb, AccentColor 30%, var(--zenith-settings-border));
   --zenith-settings-text: light-dark(#1b1b1f, #f2f2f5);
   --zenith-settings-muted: light-dark(rgba(27, 27, 31, 0.62), rgba(242, 242, 245, 0.6));
 
@@ -91,6 +92,7 @@
 }
 
 .zenith-settings-category {
+  position: relative;
   appearance: none;
   display: flex;
   align-items: center;
@@ -112,15 +114,33 @@
 
 .zenith-settings-category.is-active {
   background: var(--zenith-settings-active);
+  box-shadow: inset 0 0 0 1px var(--zenith-settings-active-border);
   font-weight: 600;
+}
+
+.zenith-settings-category.is-active::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  border-radius: 999px;
+  background: AccentColor;
+  transform: translateY(-50%);
 }
 
 .zenith-settings-category img {
   width: 16px;
   height: 16px;
-  -moz-context-properties: fill;
+  flex-shrink: 0;
+  -moz-context-properties: fill, fill-opacity;
   fill: currentColor;
   opacity: 0.85;
+}
+
+.zenith-settings-category.is-active img {
+  opacity: 1;
 }
 
 #zenith-settings-main {
