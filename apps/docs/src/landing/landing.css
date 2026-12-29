@@ -116,6 +116,18 @@ img, svg, video { display: block; }
 #features { position: relative; display: flex; flex-direction: column; width: 100%; padding-block: 3rem; text-align: start; }
 .title { margin-bottom: 0.5rem; font-size: 2.25rem; line-height: 2.5rem; font-weight: 700; }
 .title-line, .feature-description-text, .feature, .feature-tab { opacity: 0; }
+:root.has-motion #header h1 b,
+:root.has-motion #header p,
+:root.has-motion #header div:has(a),
+:root.has-motion #header .hero-media,
+:root.has-motion #header ul,
+:root.has-motion #built-on h3,
+:root.has-motion #built-on p,
+:root.has-motion #built-on .logos a,
+:root.has-motion #community h2 span,
+:root.has-motion #community p,
+:root.has-motion #community .community__button,
+:root.has-motion #community .values-media { opacity: 0; }
 .features-body { display: flex; flex-direction: column; gap: 1.5rem; margin-top: 1.5rem; }
 .features-col { display: flex; flex-direction: column; width: 100%; }
 .feature-tabs { display: flex; gap: 0.5rem; overflow-x: auto; overflow-y: clip; }

@@ -1,0 +1,58 @@
+---
+title: Zenith Documentation
+description: Guides, keyboard shortcuts, settings reference, and contributor docs for Zenith on Windows 11.
+tableOfContents: false
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+Zenith is a lightweight, Zen-style browser for Windows 11 built on Mozilla Firefox with a Rust native companion. Everything here covers how to install it, use its workspace and layout features, and build it from source.
+
+## Start here
+
+<CardGrid>
+  <LinkCard
+    title="Install Zenith"
+    description="Download the Windows 11 installer and verify your first launch."
+    href="../getting-started/install/"
+  />
+  <LinkCard
+    title="First run & setup"
+    description="Pick your layout, search engine, and theme in the setup assistant."
+    href="../getting-started/first-run/"
+  />
+  <LinkCard
+    title="Import from other browsers"
+    description="Bring bookmarks, history, open tabs, and passwords from Chrome, Edge, Firefox, or Yandex."
+    href="../getting-started/import-from-other-browsers/"
+  />
+  <LinkCard
+    title="Keyboard shortcuts"
+    description="Every default shortcut for tabs, spaces, compact mode, split view, and media."
+    href="../reference/keyboard-shortcuts/"
+  />
+</CardGrid>
+
+## Core features
+
+<CardGrid>
+  <Card title="Spaces & vertical tabs" icon="list-format">
+    Organize tabs in a vertical sidebar grouped into workspaces with custom names, icons, containers, and themes. [Read the guide →](../guides/spaces-and-tabs/)
+  </Card>
+  <Card title="Compact mode & single toolbar" icon="laptop">
+    Hide browser chrome with `Ctrl+Alt+C` or put the address bar right inside the sidebar. [Read the guide →](../guides/compact-mode/)
+  </Card>
+  <Card title="Glance & Split view" icon="open-book">
+    Preview links in a floating card with `Alt+Click`, or tile up to four tabs side by side with `Ctrl+Alt+V`. [Explore Split view →](../guides/split-view/)
+  </Card>
+  <Card title="Downloads, torrents & video" icon="rocket">
+    Built-in `about:downloads` manager, native torrent engine, and on-demand `yt-dlp` & `FFmpeg` media tools. [Read the guide →](../guides/downloads-and-video/)
+  </Card>
+</CardGrid>
+
+## Reference & contributing
+
+- **[Settings reference](../reference/settings/)** — every pane in `Zenith Settings` with default values.
+- **[Privacy](../reference/privacy/)** — what Zenith stores locally, what it never sends, and optional network features.
+- **[Command line](../reference/command-line/)** — launch flags and profile options.
+- **[Architecture](../contributing/architecture/)** & **[Building from source](../contributing/building/)** — how the Firefox overlay and Rust companion fit together.

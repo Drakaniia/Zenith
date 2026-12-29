@@ -1,0 +1,302 @@
+/* Zenith Documentation Theme — matches the landing page's warm paper, ink, and coral palette. */
+
+@font-face {
+	font-family: 'Bricolage Grotesque';
+	font-weight: 400;
+	font-display: swap;
+	src: url('../landing/fonts/bricolage-grotesque-latin-400.woff2') format('woff2');
+}
+@font-face {
+	font-family: 'Bricolage Grotesque';
+	font-weight: 500;
+	font-display: swap;
+	src: url('../landing/fonts/bricolage-grotesque-latin-500.woff2') format('woff2');
+}
+@font-face {
+	font-family: 'Bricolage Grotesque';
+	font-weight: 600;
+	font-display: swap;
+	src: url('../landing/fonts/bricolage-grotesque-latin-600.woff2') format('woff2');
+}
+@font-face {
+	font-family: Junicode;
+	font-display: swap;
+	src: url('../landing/fonts/JunicodeVF-Roman-latin.woff2') format('woff2');
+}
+@font-face {
+	font-family: Junicode-Italic;
+	font-display: swap;
+	src: url('../landing/fonts/JunicodeVF-Italic-latin.woff2') format('woff2');
+}
+
+/* Light mode (default: warm paper #f2f0e3 + charcoal ink #2e2e2e + coral #f76f53) */
+:root,
+:root[data-theme='light'] {
+	--zen-paper: #f2f0e3;
+	--zen-paper-elevated: #eae7d7;
+	--zen-paper-sunken: #e4e1cf;
+	--zen-ink: #2e2e2e;
+	--zen-ink-muted: #5c5a50;
+	--zen-coral: #f76f53;
+	--zen-coral-soft: rgba(247, 111, 83, 0.12);
+	--zen-hairline: rgba(46, 46, 46, 0.13);
+	--zen-hairline-strong: rgba(46, 46, 46, 0.24);
+
+	--sl-font: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+	--sl-font-mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+
+	--sl-color-white: #2e2e2e;
+	--sl-color-gray-1: #2e2e2e;
+	--sl-color-gray-2: #434139;
+	--sl-color-gray-3: #5c5a50;
+	--sl-color-gray-4: #8a877a;
+	--sl-color-gray-5: rgba(46, 46, 46, 0.16);
+	--sl-color-gray-6: #eae7d7;
+	--sl-color-gray-7: #e4e1cf;
+	--sl-color-black: #f2f0e3;
+
+	--sl-color-bg: var(--zen-paper);
+	--sl-color-bg-nav: var(--zen-paper);
+	--sl-color-bg-sidebar: var(--zen-paper);
+	--sl-color-bg-inline-code: var(--zen-paper-sunken);
+
+	--sl-color-hairline: var(--zen-hairline);
+	--sl-color-hairline-light: var(--zen-hairline);
+	--sl-color-hairline-shade: var(--zen-hairline-strong);
+
+	--sl-color-accent-low: rgba(247, 111, 83, 0.14);
+	--sl-color-accent: #d95236;
+	--sl-color-accent-high: #b93d24;
+	--sl-color-text-accent: #d14b30;
+
+	--sl-nav-height: 4rem;
+	--sl-content-width: 50rem;
+}
+
+/* Dark mode (warm charcoal #1f1f1f + parchment ink #d1cfc0 + coral #f76f53) */
+:root[data-theme='dark'] {
+	--zen-paper: #1f1f1f;
+	--zen-paper-elevated: #262624;
+	--zen-paper-sunken: #171716;
+	--zen-ink: #d1cfc0;
+	--zen-ink-muted: #9b998b;
+	--zen-coral: #f76f53;
+	--zen-coral-soft: rgba(247, 111, 83, 0.14);
+	--zen-hairline: rgba(209, 207, 192, 0.13);
+	--zen-hairline-strong: rgba(209, 207, 192, 0.24);
+
+	--sl-color-white: #e5e3d6;
+	--sl-color-gray-1: #d1cfc0;
+	--sl-color-gray-2: #b9b7a8;
+	--sl-color-gray-3: #9b998b;
+	--sl-color-gray-4: #706e63;
+	--sl-color-gray-5: rgba(209, 207, 192, 0.16);
+	--sl-color-gray-6: #262624;
+	--sl-color-gray-7: #171716;
+	--sl-color-black: #1f1f1f;
+
+	--sl-color-bg: var(--zen-paper);
+	--sl-color-bg-nav: var(--zen-paper);
+	--sl-color-bg-sidebar: var(--zen-paper);
+	--sl-color-bg-inline-code: var(--zen-paper-elevated);
+
+	--sl-color-hairline: var(--zen-hairline);
+	--sl-color-hairline-light: var(--zen-hairline);
+	--sl-color-hairline-shade: var(--zen-hairline-strong);
+
+	--sl-color-accent-low: rgba(247, 111, 83, 0.16);
+	--sl-color-accent: #f76f53;
+	--sl-color-accent-high: #ff9a85;
+	--sl-color-text-accent: #f76f53;
+}
+
+body {
+	background-color: var(--zen-paper);
+	color: var(--zen-ink);
+	font-feature-settings: 'cv02', 'cv03', 'cv04';
+}
+
+/* Header & Brand */
+header.header {
+	border-bottom: 1px solid var(--zen-hairline);
+	background: var(--zen-paper);
+}
+
+.site-title {
+	font-weight: 700;
+	letter-spacing: -0.015em;
+	color: var(--zen-ink);
+}
+
+/* Search trigger pill */
+site-search button[data-open-modal] {
+	background: var(--zen-paper-elevated);
+	border: 1px solid var(--zen-hairline-strong);
+	border-radius: 0.625rem;
+	color: var(--zen-ink-muted);
+	transition: border-color 150ms ease, color 150ms ease;
+}
+site-search button[data-open-modal]:hover {
+	border-color: var(--zen-ink);
+	color: var(--zen-ink);
+}
+site-search button[data-open-modal] > kbd {
+	background: var(--zen-paper);
+	border: 1px solid var(--zen-hairline-strong);
+	color: var(--zen-ink-muted);
+}
+
+/* Editorial Junicode heading for page title (matches landing hero) */
+.sl-markdown-content h1#_top,
+main h1#_top {
+	font-family: Junicode, Georgia, serif;
+	font-weight: 400;
+	font-size: clamp(2.25rem, 3.8vw, 3.25rem);
+	line-height: 1.04;
+	letter-spacing: -0.02em;
+	color: var(--zen-ink);
+}
+
+.sl-markdown-content h2 {
+	font-size: 1.5rem;
+	font-weight: 600;
+	letter-spacing: -0.015em;
+	padding-top: 0.75rem;
+	border-top: 1px solid var(--zen-hairline);
+}
+
+.sl-markdown-content h3 {
+	font-size: 1.15rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+}
+
+/* Links */
+.sl-markdown-content a:not([class]) {
+	color: var(--sl-color-text-accent);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	text-decoration-thickness: 1px;
+}
+.sl-markdown-content a:not([class]):hover {
+	text-decoration-thickness: 2px;
+}
+
+/* Keyboard shortcuts (<kbd> and inline shortcut code in tables) */
+.sl-markdown-content kbd {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.12rem 0.42rem;
+	border-radius: 0.375rem;
+	border: 1px solid var(--zen-hairline-strong);
+	border-bottom-width: 2px;
+	background: var(--zen-paper-elevated);
+	color: var(--zen-ink);
+	font-family: var(--sl-font-mono);
+	font-size: 0.8em;
+	font-weight: 500;
+	line-height: 1.3;
+}
+
+.sl-markdown-content code:not(pre code) {
+	border-radius: 0.35rem;
+	border: 1px solid var(--zen-hairline);
+	padding: 0.1rem 0.35rem;
+	font-size: 0.875em;
+}
+
+/* Tables */
+.sl-markdown-content table {
+	display: table;
+	width: 100%;
+	border-collapse: collapse;
+	border-radius: 0.625rem;
+	overflow: hidden;
+	border: 1px solid var(--zen-hairline-strong);
+	font-size: 0.925rem;
+}
+.sl-markdown-content th {
+	background: var(--zen-paper-elevated);
+	color: var(--zen-ink);
+	font-weight: 600;
+	text-align: left;
+	border-bottom: 1px solid var(--zen-hairline-strong);
+}
+.sl-markdown-content th,
+.sl-markdown-content td {
+	padding: 0.65rem 0.85rem;
+	border-inline: none;
+	border-bottom: 1px solid var(--zen-hairline);
+}
+.sl-markdown-content tr:last-child td {
+	border-bottom: none;
+}
+
+/* Sidebar */
+.sidebar-pane {
+	border-inline-end: 1px solid var(--zen-hairline);
+}
+.sidebar-content a {
+	border-radius: 0.5rem;
+	font-size: 0.9rem;
+	transition: background-color 140ms ease, color 140ms ease;
+}
+.sidebar-content a:hover {
+	background: var(--zen-paper-elevated);
+}
+.sidebar-content a[aria-current='page'] {
+	background: var(--zen-coral-soft);
+	color: var(--sl-color-text-accent);
+	font-weight: 600;
+}
+.sidebar-content summary {
+	font-size: 0.78rem;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--zen-ink-muted);
+}
+
+/* Right TOC */
+starlight-toc a[aria-current='true'] {
+	color: var(--sl-color-text-accent);
+	font-weight: 600;
+}
+
+/* Cards & LinkCards */
+.sl-markdown-content .card,
+.sl-markdown-content .sl-link-card {
+	background: var(--zen-paper-elevated);
+	border: 1px solid var(--zen-hairline-strong);
+	border-radius: 0.75rem;
+	box-shadow: none;
+	transition: border-color 150ms ease, transform 150ms ease;
+}
+.sl-markdown-content .sl-link-card:hover {
+	border-color: var(--zen-coral);
+	transform: translateY(-1px);
+}
+
+/* Callouts / Asides */
+.starlight-aside {
+	border-radius: 0.625rem;
+	border-inline-start-width: 3px;
+	background: var(--zen-paper-elevated);
+}
+.starlight-aside--note {
+	border-color: var(--zen-ink);
+}
+.starlight-aside--tip {
+	border-color: var(--zen-coral);
+}
+
+/* Pagination */
+.pagination-links a {
+	background: var(--zen-paper-elevated);
+	border: 1px solid var(--zen-hairline-strong);
+	border-radius: 0.75rem;
+	box-shadow: none;
+	transition: border-color 150ms ease;
+}
+.pagination-links a:hover {
+	border-color: var(--zen-coral);
+}

@@ -1,0 +1,72 @@
+---
+import EditLink from 'virtual:starlight/components/EditLink';
+import LastUpdated from 'virtual:starlight/components/LastUpdated';
+import Pagination from 'virtual:starlight/components/Pagination';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const repo = 'https://github.com/Drakaniia/Zenith';
+---
+
+<footer class="sl-flex">
+	<div class="meta sl-flex">
+		<EditLink />
+		<LastUpdated />
+	</div>
+	<Pagination />
+
+	<div class="zen-doc-footer">
+		<span>Zenith Browser — lightweight, private, Windows 11.</span>
+		<nav aria-label="Footer links">
+			<a href={base}>Home</a>
+			<a href={`${base}reference/privacy/`}>Privacy</a>
+			<a href={`${repo}/releases`} target="_blank" rel="noopener">Releases</a>
+			<a href={repo} target="_blank" rel="noopener">GitHub</a>
+		</nav>
+	</div>
+</footer>
+
+<style>
+	@layer starlight.core {
+		footer {
+			flex-direction: column;
+			gap: 1.5rem;
+		}
+		.meta {
+			gap: 0.75rem 3rem;
+			justify-content: space-between;
+			flex-wrap: wrap;
+			margin-top: 3rem;
+			font-size: var(--sl-text-sm);
+			color: var(--sl-color-gray-3);
+		}
+		.meta > :global(p:only-child) {
+			margin-inline-start: auto;
+		}
+		.zen-doc-footer {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			gap: 0.75rem 1.5rem;
+			margin-top: 1.5rem;
+			padding-top: 1.25rem;
+			border-top: 1px solid var(--zen-hairline, var(--sl-color-gray-5));
+			font-size: 0.85rem;
+			color: var(--zen-ink-muted, var(--sl-color-gray-3));
+		}
+		.zen-doc-footer nav {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 1rem;
+		}
+		.zen-doc-footer a {
+			color: var(--zen-ink-muted, var(--sl-color-gray-3));
+			text-decoration: none;
+		}
+		.zen-doc-footer a:hover {
+			color: var(--sl-color-text-accent);
+			text-decoration: underline;
+			text-underline-offset: 3px;
+		}
+	}
+</style>

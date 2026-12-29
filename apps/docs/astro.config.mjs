@@ -21,11 +21,17 @@ export default defineConfig({
 				'Documentation for Zenith, a lightweight Zen-style web browser for Windows built on Mozilla Firefox.',
 			// Shared with the desktop app through the workspace package.
 			logo: { src: '@zenith/brand/logo.svg', alt: 'Zenith' },
+			customCss: ['./src/styles/docs.css'],
+			components: {
+				Header: './src/components/Header.astro',
+				Footer: './src/components/Footer.astro',
+			},
 			social: [
 				{ icon: 'github', label: 'GitHub', href: 'https://github.com/Drakaniia/Zenith' },
 			],
 			editLink: { baseUrl: 'https://github.com/Drakaniia/Zenith/edit/main/apps/docs/' },
 			sidebar: [
+				{ label: 'Overview', slug: 'docs' },
 				{ label: 'Getting started', items: [{ autogenerate: { directory: 'getting-started' } }] },
 				{ label: 'Guides', items: [{ autogenerate: { directory: 'guides' } }] },
 				{ label: 'Reference', items: [{ autogenerate: { directory: 'reference' } }] },

@@ -26,6 +26,9 @@ const features = [
 		<script is:inline>
 			document.documentElement.dataset.theme =
 				localStorage.getItem('landing-theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+			if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+				document.documentElement.classList.add('has-motion');
+			}
 		</script>
 	</head>
 	<body>
@@ -43,7 +46,7 @@ const features = [
 				<menu class="menu">
 					<button type="button" aria-expanded="false"><span>Useful Links</span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button>
 					<div class="dropdown single" hidden>
-						<a href={`${base}guides/spaces-and-tabs/`}><b>Documentation</b><span>Learn how to use Zenith with the guides.</span></a>
+						<a href={`${base}docs/`}><b>Documentation</b><span>Learn how to use Zenith with the guides.</span></a>
 						<a href={`${base}reference/keyboard-shortcuts/`}><b>Keyboard shortcuts</b><span>Every shortcut on one page.</span></a>
 						<a href={repo} target="_blank" rel="noopener"><b>GitHub</b><span>Contribute to the development of Zenith.</span></a>
 					</div>
@@ -63,7 +66,7 @@ const features = [
 		<div class="mobile-menu">
 			<ul>
 				<li><a href={`${base}getting-started/install/`}>Install</a></li>
-				<li><a href={`${base}guides/spaces-and-tabs/`}>Documentation</a></li>
+				<li><a href={`${base}docs/`}>Documentation</a></li>
 				<li><a href={`${repo}/releases`}>Release Notes</a></li>
 				<li><a href={repo}>GitHub</a></li>
 				<li><a href={download}><b>Download</b></a></li>
@@ -120,7 +123,7 @@ const features = [
 						<p><span class="dim">Zenith stands on the shoulders of these projects. They do the heavy lifting.<br />You can be part of this journey too by <a href={repo} class="link">contributing on GitHub</a>!</span></p>
 					</div>
 					<div class="logos">
-						<a href="https://github.com/chromiumembedded/cef" target="_blank" rel="noopener">Chromium</a>
+						<a href="https://www.mozilla.org/firefox/" target="_blank" rel="noopener">Firefox</a>
 						<a href="https://www.rust-lang.org/" target="_blank" rel="noopener">Rust</a>
 					</div>
 				</div>
