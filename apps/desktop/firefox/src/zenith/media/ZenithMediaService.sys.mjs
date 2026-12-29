@@ -281,6 +281,18 @@ function streamPriority(kind) {
   return 1;
 }
 
+function normalizeMatchUrl(raw) {
+  if (!raw || typeof raw !== "string") return "";
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    u.hash = "";
+    return u.href;
+  } catch {
+    return "";
+  }
+}
+
 class ZenithMediaServiceImpl {
   constructor() {
     this.initialized = false;
@@ -289,6 +301,7 @@ class ZenithMediaServiceImpl {
     this.tabVideoMeta = new Map(); // browserId -> { src, title, thumbnail, duration, width, height, ts }
     this.tabPlaybackSeen = new Set(); // Set<browserId>
     this.jobs = [];
+    this.jobPageUrls = new Map(); // jobId -> normalized referer URL used when starting the download
     this.toolsInstall = { active: false, message: "", error: "" };
     this.windows = new Set();
     this.actors = new Set();
@@ -692,6 +705,39 @@ class ZenithMediaServiceImpl {
     return this.jobs.slice();
   }
 
+  getJobsForPage(browserId, pageUrl) {
+    const normPage = normalizeMatchUrl(pageUrl);
+    const streamUrls = new Set(
+      (browserId ? this.tabStreams.get(browserId) || [] : [])
+        .map(s => normalizeMatchUrl(s.url))
+        .filter(Boolean)
+    );
+    const videoSrc = normalizeMatchUrl(browserId ? this.tabVideoMeta.get(browserId)?.src : "");
+    const out = [];
+    for (const job of this.jobs) {
+      if (job.status !== "downloading") continue;
+      const normJobUrl = normalizeMatchUrl(job.url);
+      const normJobPage = this.jobPageUrls.get(job.id) || "";
+      const streamMatch = Boolean(normJobUrl && streamUrls.has(normJobUrl));
+      const matched =
+        (normJobUrl && (normJobUrl === normPage || normJobUrl === videoSrc || streamMatch)) ||
+        (normJobPage && normPage && normJobPage === normPage);
+      if (matched) {
+        out.push({
+          id: job.id,
+          url: job.url,
+          status: job.status,
+          is_live: job.is_live,
+          recorded_secs: job.recorded_secs,
+          percent: job.percent,
+          pageUrl: normJobPage,
+          streamMatch,
+        });
+      }
+    }
+    return out;
+  }
+
   _getUserAgent() {
     try {
       return (
@@ -773,6 +819,10 @@ class ZenithMediaServiceImpl {
       height: Number(height) > 0 ? Number(height) : null,
     });
     if (res?.job) {
+      const normPage = normalizeMatchUrl(referer);
+      if (normPage && res.job.id) {
+        this.jobPageUrls.set(res.job.id, normPage);
+      }
       this._upsertJob(res.job);
     }
     return res;
@@ -784,6 +834,7 @@ class ZenithMediaServiceImpl {
       this._upsertJob(res.job);
     } else if (Array.isArray(res?.jobs)) {
       this.jobs = res.jobs;
+      this._pruneJobPageUrls();
       this._broadcastAll();
     }
     return res;
@@ -792,6 +843,7 @@ class ZenithMediaServiceImpl {
   _onHelperEvent(ev) {
     if (ev.event === "jobs_snapshot" && Array.isArray(ev.jobs)) {
       this.jobs = ev.jobs;
+      this._pruneJobPageUrls();
       this._broadcastAll();
       return;
     }
@@ -815,9 +867,19 @@ class ZenithMediaServiceImpl {
       this.jobs[idx] = job;
     } else {
       this.jobs.unshift(job);
-      if (this.jobs.length > 60) this.jobs.length = 60;
+      if (this.jobs.length > 60) {
+        this.jobs.length = 60;
+        this._pruneJobPageUrls();
+      }
     }
     this._broadcastAll();
+  }
+
+  _pruneJobPageUrls() {
+    const alive = new Set(this.jobs.map(j => j.id));
+    for (const id of this.jobPageUrls.keys()) {
+      if (!alive.has(id)) this.jobPageUrls.delete(id);
+    }
   }
 
   _notifyWindows() {
@@ -831,14 +893,16 @@ class ZenithMediaServiceImpl {
   _broadcastAll() {
     this._notifyWindows();
     const settings = this.getSettings();
-    const jobs = this.getJobs();
     const helper = this.getHelperStatus();
     for (const actor of this.actors) {
       try {
-        const browserId = actor.browsingContext?.top?.browserId;
+        const topBc = actor.browsingContext?.top;
+        const browserId = topBc?.browserId;
+        const topPageUrl = topBc?.currentWindowGlobal?.documentURI?.spec || "";
         actor.sendAsyncMessage("ZenithMedia:StateUpdate", {
           settings,
-          jobs,
+          jobs: this.getJobsForPage(browserId, topPageUrl),
+          topPageUrl,
           helper,
           streams: this.getStreams(browserId),
           subtitles: this.getSubtitles(browserId),

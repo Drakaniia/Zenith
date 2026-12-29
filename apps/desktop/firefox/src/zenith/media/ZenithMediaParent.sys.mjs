@@ -33,7 +33,8 @@ export class ZenithMediaParent extends JSWindowActorParent {
           streams: ZenithMediaService.getStreams(browserId),
           subtitles: ZenithMediaService.getSubtitles(browserId),
           playbackSeen: ZenithMediaService.hasPlaybackSeen(browserId),
-          jobs: ZenithMediaService.getJobs(),
+          jobs: ZenithMediaService.getJobsForPage(browserId, pageUrl),
+          topPageUrl: pageUrl,
           helper: ZenithMediaService.getHelperStatus(),
         };
 

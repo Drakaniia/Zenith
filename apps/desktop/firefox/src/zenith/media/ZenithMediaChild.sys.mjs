@@ -15,7 +15,7 @@ const SHADOW_CSS = `
   all: initial;
   position: fixed;
   inset: 0;
-  z-index: 2147483645;
+  z-index: 2147483647;
   pointer-events: none;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
@@ -88,6 +88,9 @@ const SHADOW_CSS = `
   background: rgba(14, 165, 233, 0.14);
   color: #0369a1;
 }
+.z-dock-badge[hidden] {
+  display: none;
+}
 .z-dock-badge.is-active {
   background: rgba(34, 197, 94, 0.22);
   color: #4ade80;
@@ -98,16 +101,31 @@ const SHADOW_CSS = `
 }
 `;
 
+function normalizeMatchUrl(raw) {
+  if (!raw || typeof raw !== "string") return "";
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    u.hash = "";
+    return u.href;
+  } catch {
+    return "";
+  }
+}
+
 export class ZenithMediaChild extends JSWindowActorChild {
   constructor() {
     super();
     this.settings = { aboveVideoEnabled: true, hiddenHosts: [], panelTheme: "auto" };
     this.streams = [];
     this.jobs = [];
+    this.topPageUrl = "";
     this.activeVideo = null;
     this.hostEl = null;
     this.shadow = null;
     this.dockEl = null;
+    this.labelEl = null;
+    this.badgeEl = null;
     this.rafId = 0;
     this.boundReposition = null;
     this.lastThumbVideo = null;
@@ -149,6 +167,7 @@ export class ZenithMediaChild extends JSWindowActorChild {
         this.settings = state.settings || this.settings;
         this.streams = state.streams || [];
         this.jobs = state.jobs || [];
+        if (typeof state.topPageUrl === "string") this.topPageUrl = state.topPageUrl;
         this._refreshUi();
       }
     } catch {}
@@ -159,6 +178,7 @@ export class ZenithMediaChild extends JSWindowActorChild {
       this.settings = msg.data.settings || this.settings;
       this.streams = msg.data.streams || this.streams;
       this.jobs = msg.data.jobs || this.jobs;
+      if (typeof msg.data.topPageUrl === "string") this.topPageUrl = msg.data.topPageUrl;
       this._refreshUi();
     }
   }
@@ -308,7 +328,9 @@ export class ZenithMediaChild extends JSWindowActorChild {
         anchor,
         videoMeta: this._extractVideoMeta(this.activeVideo),
       });
-    } catch {}
+    } catch (err) {
+      console.error("[zenith-media] failed to open panel:", err);
+    }
   }
 
   _ensureDom() {
@@ -328,11 +350,58 @@ export class ZenithMediaChild extends JSWindowActorChild {
     dock.className = "z-dock";
     dock.hidden = true;
     dock.title = "Open Zenith Video Downloader";
-    dock.addEventListener("click", e => {
-      e.preventDefault();
-      e.stopPropagation();
-      this._openChromePanel();
-    });
+
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const ico = doc.createElement("span");
+    ico.className = "z-dock-ico";
+    const svg = doc.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 20 20");
+    svg.setAttribute("fill", "none");
+    const circle = doc.createElementNS(SVG_NS, "circle");
+    circle.setAttribute("cx", "10");
+    circle.setAttribute("cy", "10");
+    circle.setAttribute("r", "8.5");
+    circle.setAttribute("stroke", "currentColor");
+    circle.setAttribute("stroke-width", "1.6");
+    const path = doc.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", "M10 6.2v6.6m0 0-2.6-2.6M10 12.8l2.6-2.6");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.7");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.append(circle, path);
+    ico.appendChild(svg);
+
+    const label = doc.createElement("span");
+    label.textContent = "Download";
+    const badge = doc.createElement("span");
+    badge.className = "z-dock-badge";
+    badge.hidden = true;
+    dock.append(ico, label, badge);
+
+    // Keep clicks isolated from page players and immune to content capture stopPropagation().
+    const stopContentEvent = e => e.stopPropagation();
+    dock.addEventListener("pointerdown", stopContentEvent, true);
+    dock.addEventListener("mousedown", stopContentEvent, true);
+    dock.addEventListener("mouseup", stopContentEvent, true);
+    dock.addEventListener(
+      "click",
+      e => {
+        e.preventDefault();
+        e.stopPropagation();
+      },
+      true
+    );
+    dock.addEventListener(
+      "click",
+      e => {
+        if (!e.isTrusted || e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this._openChromePanel();
+      },
+      { capture: true, mozSystemGroup: true }
+    );
 
     shadow.append(style, dock);
     doc.documentElement.appendChild(host);
@@ -340,6 +409,8 @@ export class ZenithMediaChild extends JSWindowActorChild {
     this.hostEl = host;
     this.shadow = shadow;
     this.dockEl = dock;
+    this.labelEl = label;
+    this.badgeEl = badge;
 
     if (!this.boundReposition) {
       this.boundReposition = () => this._position();
@@ -405,49 +476,66 @@ export class ZenithMediaChild extends JSWindowActorChild {
     this._position();
   }
 
+  _findActiveJobForVideo(video) {
+    const downloading = this.jobs.filter(j => j.status === "downloading");
+    if (!downloading.length) return null;
+    const videoSrc = normalizeMatchUrl(video?.currentSrc || video?.src);
+    const pageUrl = normalizeMatchUrl(this.contentWindow?.location?.href);
+    let isSubframe = false;
+    try {
+      isSubframe = Boolean(this.contentWindow && this.contentWindow !== this.contentWindow.top);
+    } catch {
+      isSubframe = true;
+    }
+    const topPageUrl = isSubframe ? normalizeMatchUrl(this.topPageUrl) : "";
+
+    if (videoSrc) {
+      const exactVideo = downloading.find(j => normalizeMatchUrl(j.url) === videoSrc);
+      if (exactVideo) return exactVideo;
+      // Do not bleed a different direct video download onto sibling <video> elements on the same page.
+      return (
+        downloading.find(j => {
+          const ju = normalizeMatchUrl(j.url);
+          return ju && (ju === pageUrl || ju === topPageUrl);
+        }) || null
+      );
+    }
+
+    return (
+      downloading.find(j => {
+        const ju = normalizeMatchUrl(j.url);
+        const jp = normalizeMatchUrl(j.pageUrl);
+        return (
+          (ju && (ju === pageUrl || ju === topPageUrl)) ||
+          (jp && (jp === pageUrl || jp === topPageUrl)) ||
+          j.streamMatch
+        );
+      }) || null
+    );
+  }
+
   _renderDock() {
-    const doc = this.document;
+    if (!this.dockEl || !this.labelEl || !this.badgeEl) return;
     this.dockEl.classList.toggle("is-light", this._useLightTheme());
-    this.dockEl.textContent = "";
 
-    const SVG_NS = "http://www.w3.org/2000/svg";
-    const ico = doc.createElement("span");
-    ico.className = "z-dock-ico";
-    const svg = doc.createElementNS(SVG_NS, "svg");
-    svg.setAttribute("viewBox", "0 0 20 20");
-    svg.setAttribute("fill", "none");
-    const circle = doc.createElementNS(SVG_NS, "circle");
-    circle.setAttribute("cx", "10");
-    circle.setAttribute("cy", "10");
-    circle.setAttribute("r", "8.5");
-    circle.setAttribute("stroke", "currentColor");
-    circle.setAttribute("stroke-width", "1.6");
-    const path = doc.createElementNS(SVG_NS, "path");
-    path.setAttribute("d", "M10 6.2v6.6m0 0-2.6-2.6M10 12.8l2.6-2.6");
-    path.setAttribute("stroke", "currentColor");
-    path.setAttribute("stroke-width", "1.7");
-    path.setAttribute("stroke-linecap", "round");
-    path.setAttribute("stroke-linejoin", "round");
-    svg.append(circle, path);
-    ico.appendChild(svg);
-
-    const activeJob = this.jobs.find(j => j.status === "downloading");
-    const label = doc.createElement("span");
-    label.textContent = activeJob ? "Downloading" : "Download";
-    this.dockEl.append(ico, label);
+    // Mutate existing nodes in place so 250ms progress updates never drop an in-flight click.
+    const activeJob = this._findActiveJobForVideo(this.activeVideo);
+    this.labelEl.textContent = activeJob ? "Downloading" : "Download";
 
     if (activeJob) {
-      const badge = doc.createElement("span");
-      badge.className = "z-dock-badge is-active";
-      badge.textContent = activeJob.is_live
+      this.badgeEl.hidden = false;
+      this.badgeEl.classList.add("is-active");
+      this.badgeEl.textContent = activeJob.is_live
         ? `REC ${activeJob.recorded_secs || 0}s`
         : `${Math.round(activeJob.percent || 0)}%`;
-      this.dockEl.appendChild(badge);
     } else if (this.streams.length > 0) {
-      const badge = doc.createElement("span");
-      badge.className = "z-dock-badge";
-      badge.textContent = String(this.streams.length);
-      this.dockEl.appendChild(badge);
+      this.badgeEl.hidden = false;
+      this.badgeEl.classList.remove("is-active");
+      this.badgeEl.textContent = String(this.streams.length);
+    } else {
+      this.badgeEl.hidden = true;
+      this.badgeEl.classList.remove("is-active");
+      this.badgeEl.textContent = "";
     }
   }
 
