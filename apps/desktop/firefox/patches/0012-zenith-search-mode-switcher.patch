@@ -1,0 +1,44 @@
+diff --git a/browser/components/urlbar/content/SearchModeSwitcher.mjs b/browser/components/urlbar/content/SearchModeSwitcher.mjs
+--- a/browser/components/urlbar/content/SearchModeSwitcher.mjs
++++ b/browser/components/urlbar/content/SearchModeSwitcher.mjs
+@@ -173,13 +173,21 @@
+     );
+   }
+ 
++  // Closing the floating view moves or hides the switcher's anchor.
++  get keepsViewOpen() {
++    return (
++      this.#panelList.open &&
++      this.#input.matches("[zenith-floating], [zenith-popout]")
++    );
++  }
++
+   async #onPopupShowing() {
+     // Discard event to avoid recording an abandonment.
+     this.#input.controller.session.discard();
+-    // Close the view before anything is awaited. Closing it collapses the
+-    // urlbar, and the panel aligns itself asynchronously and abandons the open
+-    // if its anchor moves mid-alignment.
+-    this.#input.view.close({ showFocusBorder: false });
++    if (!this.keepsViewOpen) {
++      // Collapse the inline bar before the panel aligns to its anchor.
++      this.#input.view.close({ showFocusBorder: false });
++    }
+     await this.#buildSearchModeList();
+ 
+     if (this.#input.sapName == "urlbar") {
+diff --git a/browser/components/urlbar/content/UrlbarInputBase.mjs b/browser/components/urlbar/content/UrlbarInputBase.mjs
+--- a/browser/components/urlbar/content/UrlbarInputBase.mjs
++++ b/browser/components/urlbar/content/UrlbarInputBase.mjs
+@@ -5317,7 +5317,10 @@
+ 
+     // Respect the autohide preference for easier inspecting/debugging via
+     // the browser toolbox.
+-    if (!UrlbarPrefs.get("ui.popup.disable_autohide")) {
++    if (
++      !this.searchModeSwitcher.keepsViewOpen &&
++      !UrlbarPrefs.get("ui.popup.disable_autohide")
++    ) {
+       this.view.close();
+     }
+ 

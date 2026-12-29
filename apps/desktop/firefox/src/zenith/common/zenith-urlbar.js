@@ -292,7 +292,7 @@
   window.addEventListener(
     "keydown",
     event => {
-      if (newtabMode && event.key === "Escape") {
+      if (newtabMode && event.key === "Escape" && !urlbar.searchModeSwitcher?.keepsViewOpen) {
         try {
           window.gURLBar?.view?.close();
           window.gURLBar?.blur();
