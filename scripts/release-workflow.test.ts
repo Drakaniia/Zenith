@@ -36,6 +36,8 @@ test('Firefox package bundles zenith-helper and downloads media tools on demand'
   assert.doesNotMatch(packageManifestPatch, /@RESPATH@\/media-tools\/\*/);
   assert.match(mediaToolsStageScript, /windows-x64\.json/);
   assert.match(releaseWorkflow, /full-build:\s*true/);
+  assert.match(releaseWorkflow, /gh workflow run release\.yml --ref main -f tag="\$TAG"/);
+  assert.match(windowsBuildWorkflow, /timeout-minutes:\s*360/);
 });
 
 test('upstream Firefox sync pins a release tag, invalidates CI cache, and auto-releases on merge', () => {

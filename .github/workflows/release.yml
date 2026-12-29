@@ -12,14 +12,31 @@ on:
         required: true
 
 concurrency:
-  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  group: release-${{ github.event_name == 'push' && 'dispatch-' || '' }}${{ github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  # Tag-push runs write caches scoped to refs/tags/<tag>, which future tags cannot read.
+  # Re-dispatch on main so releases read and update the shared default-branch cache scope.
+  dispatch-to-main:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Dispatch release workflow on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run release.yml --ref main -f tag="$TAG"
+
   check-version:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
