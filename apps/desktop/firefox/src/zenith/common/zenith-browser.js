@@ -21,6 +21,9 @@
   }
   let earlyLayoutLoaded = false;
   let themeEngineLoaded = false;
+  let newtabSheetLoaded = false;
+  const NEWTAB_SHEET_URI = "chrome://zenith/content/common/zenith-newtab.css";
+  const NEWTAB_URIS = new Set(["about:newtab", "about:home"]);
   let glanceBackdrop = null;
   let glanceBrowser = null;
   let glanceUrlLabel = null;
@@ -287,7 +290,36 @@
     }
   }
 
+  function registerNewtabSheet() {
+    if (newtabSheetLoaded) return;
+    try {
+      const sss = Cc["@mozilla.org/content/style-sheet-service;1"].getService(
+        Ci.nsIStyleSheetService
+      );
+      const uri = Services.io.newURI(NEWTAB_SHEET_URI);
+      if (!sss.sheetRegistered(uri, sss.USER_SHEET)) {
+        sss.loadAndRegisterSheet(uri, sss.USER_SHEET);
+      }
+      newtabSheetLoaded = true;
+    } catch (err) {
+      console.error("[zenith] newtab sheet init failed:", err);
+    }
+  }
+
+  function syncNewtabTransparency(browser = window.gBrowser?.selectedBrowser) {
+    if (!browser) return;
+    const isNewtab = NEWTAB_URIS.has(browser.currentURI?.spec);
+    if (isNewtab) {
+      browser.setAttribute("transparent", "true");
+      browser.setAttribute("zenith-newtab-transparent", "true");
+    } else if (browser.hasAttribute("zenith-newtab-transparent")) {
+      browser.removeAttribute("zenith-newtab-transparent");
+      browser.removeAttribute("transparent");
+    }
+  }
+
   function initEarlyLayout() {
+    registerNewtabSheet();
     if (!themeEngineLoaded) {
       try {
         Services.scriptloader.loadSubScript("chrome://zenith/content/theme/zenith-theme-engine.js", window);
@@ -323,6 +355,24 @@
     if (!window.gBrowser) return;
     window.addEventListener("keydown", onKeyDown, true);
     window.ZenithChrome = { toggleSplitView, openGlance, closeGlance, openSettings };
+
+    const newtabProgressListener = {
+      onLocationChange(browser) {
+        syncNewtabTransparency(browser);
+      },
+    };
+    const onTabSelectNewtab = () => syncNewtabTransparency();
+    gBrowser.tabContainer.addEventListener("TabSelect", onTabSelectNewtab);
+    gBrowser.addTabsProgressListener(newtabProgressListener);
+    window.addEventListener(
+      "unload",
+      () => {
+        gBrowser.tabContainer.removeEventListener("TabSelect", onTabSelectNewtab);
+        gBrowser.removeTabsProgressListener(newtabProgressListener);
+      },
+      { once: true }
+    );
+    syncNewtabTransparency();
 
     if (!earlyLayoutLoaded || !themeEngineLoaded) {
       initEarlyLayout();

@@ -1,0 +1,79 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+@-moz-document url("about:newtab"), url("about:home") {
+  /* Blend with the browser's workspace gradient and Mica backdrop unless the
+   * user picks an Activity Stream wallpaper or custom color. */
+  :root:not(.lightWallpaper):not(.darkWallpaper) {
+    --newtab-background-color: transparent !important;
+    --newtab-overlay-color: transparent !important;
+    --newtab-background-card: light-dark(
+      rgba(255, 255, 255, 0.56),
+      rgba(28, 28, 34, 0.54)
+    ) !important;
+  }
+
+  :root:not(.lightWallpaper):not(.darkWallpaper) body.activity-stream {
+    background-color: transparent !important;
+  }
+
+  /* Center the Zenith logo and wordmark together on every viewport width. */
+  .container.nova-enabled .content .logo-and-wordmark-wrapper,
+  .logo-and-wordmark-wrapper {
+    grid-column: 1 / -1 !important;
+    display: flex !important;
+    justify-content: center !important;
+  }
+
+  .container.nova-enabled .logo-and-wordmark,
+  .logo-and-wordmark {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: auto !important;
+    margin-inline: auto !important;
+    margin-block-end: 28px !important;
+  }
+
+  .container.nova-enabled .logo-and-wordmark .logo,
+  .logo-and-wordmark .logo {
+    width: 64px !important;
+    height: 64px !important;
+    background: url("chrome://branding/content/about-logo.svg") no-repeat center / contain !important;
+  }
+
+  .container.nova-enabled .logo-and-wordmark .wordmark,
+  .logo-and-wordmark .wordmark {
+    display: inline-block !important;
+    width: 120px !important;
+    height: 34px !important;
+    margin-inline-start: 14px !important;
+    background: url("chrome://branding/content/about-wordmark.svg") no-repeat center / contain !important;
+    -moz-context-properties: fill;
+    fill: var(--newtab-wordmark-color);
+  }
+
+  /* Give the centered logo and search bar balanced vertical breathing room. */
+  .container.nova-enabled.logo-in-content .content {
+    padding-block-start: clamp(32px, 11vh, 140px);
+  }
+
+  /* Match the handoff search bar to Zenith's translucent surface tokens. */
+  .search-wrapper content-search-handoff-ui {
+    --content-search-handoff-ui-background-color: var(--newtab-background-card);
+  }
+
+  :root:not(.lightWallpaper):not(.darkWallpaper) .search-wrapper .search-inner-wrapper {
+    border-radius: 14px;
+    backdrop-filter: blur(20px);
+  }
+
+  :root:not(.lightWallpaper):not(.darkWallpaper) .nova-outer-wrapper.stuck-search::before {
+    background-color: light-dark(
+      rgba(245, 245, 248, 0.72),
+      rgba(22, 22, 27, 0.72)
+    ) !important;
+    backdrop-filter: blur(20px);
+  }
+}

@@ -81,6 +81,11 @@
     & browser[type="content"][transparent="true"] {
       background: var(--zenith-transparent-browser-background);
     }
+
+    & browser[type="content"][zenith-newtab-transparent="true"] {
+      background-color: transparent !important;
+      background-image: var(--zenith-workspace-gradient, none) !important;
+    }
   }
 }
 
